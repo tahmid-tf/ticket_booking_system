@@ -1,11 +1,11 @@
 /*
- * Offline tickets. Build assets are cached on first use (their names are
+ * Offline tickets and the gate scanner. Build assets are cached on first use (their names are
  * content-hashed, so they never go stale); My Tickets and ticket-link pages
  * are network-first with the last good copy kept for when there is no signal.
  */
 const ASSETS = 'assets-v1';
 const PAGES = 'pages-v1';
-const OFFLINE_PAGES = [/^\/tickets\/?$/, /^\/t\/[^/]+\/[^/]+\/?$/, /^\/o\/[^/]+\/[^/]+\/?$/];
+const OFFLINE_PAGES = [/^\/scan\/?$/, /^\/scan\.webmanifest$/, /^\/tickets\/?$/, /^\/t\/[^/]+\/[^/]+\/?$/, /^\/o\/[^/]+\/[^/]+\/?$/];
 
 self.addEventListener('install', () => self.skipWaiting());
 

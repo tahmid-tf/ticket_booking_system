@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\EnsureOrganizerOnboarded;
 use App\Http\Middleware\EnsurePhoneIsVerified;
+use App\Http\Middleware\EnsureScannerDevice;
 use App\Http\Middleware\EnsureTwoFactorEnabled;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\SetLocale;
@@ -32,6 +33,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'phone.verified' => EnsurePhoneIsVerified::class,
             'two-factor' => EnsureTwoFactorEnabled::class,
             'organizer' => EnsureOrganizerOnboarded::class,
+            'scanner.device' => EnsureScannerDevice::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

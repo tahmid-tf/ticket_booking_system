@@ -10,6 +10,7 @@ use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\Organizer\BillingController;
+use App\Http\Controllers\Organizer\CheckInController;
 use App\Http\Controllers\Organizer\EventController;
 use App\Http\Controllers\Organizer\OnboardingController;
 use App\Http\Controllers\Organizer\SeatMapController;
@@ -20,6 +21,7 @@ use App\Http\Controllers\Payments\PaymentReturnController;
 use App\Http\Controllers\Payments\PaymentWebhookController;
 use App\Http\Controllers\Payments\SandboxPaymentController;
 use App\Http\Controllers\PricingController;
+use App\Http\Controllers\ScanController;
 use App\Http\Controllers\SeatPickerController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SecurityController;
@@ -42,7 +44,7 @@ Route::middleware('auth')->group(function () {
     Route::delete('/organizers/{organization:slug}/follow', [OrganizerProfileController::class, 'unfollow'])->name('organizers.unfollow');
 });
 Route::get('/sitemap.xml', SitemapController::class)->name('sitemap');
-Route::get('/robots.txt', fn () => response(implode(PHP_EOL, ['User-agent: *', 'Disallow: /organizer', 'Disallow: /admin', 'Disallow: /checkout', 'Disallow: /t/', 'Disallow: /o/', '', 'Sitemap: '.route('sitemap'), '']), 200, ['Content-Type' => 'text/plain; charset=UTF-8']))->name('robots');
+Route::get('/robots.txt', fn () => response(implode(PHP_EOL, ['User-agent: *', 'Disallow: /organizer', 'Disallow: /admin', 'Disallow: /checkout', 'Disallow: /t/', 'Disallow: /o/', 'Disallow: /scan', '', 'Sitemap: '.route('sitemap'), '']), 200, ['Content-Type' => 'text/plain; charset=UTF-8']))->name('robots');
 
 Route::get('/events/{event}/seats', [SeatPickerController::class, 'show'])->name('events.seats');
 Route::post('/events/{event}/checkout', [CheckoutController::class, 'store'])->middleware('throttle:checkout')->name('checkout.store');
@@ -81,6 +83,10 @@ Route::controller(TicketController::class)->middleware('throttle:60,1')->group(f
     Route::get('/o/{order}/{token}', 'order')->name('orders.tickets');
     Route::get('/o/{order}/{token}/pdf', 'orderPdf')->name('orders.tickets.pdf');
 });
+Route::get('/scan', [ScanController::class, 'show'])->name('scan');
+Route::get('/scan/sign-in', fn () => redirect()->route('scan'))->middleware('auth')->name('scan.setup');
+Route::post('/scan/devices', [ScanController::class, 'register'])->middleware(['auth', 'phone.verified', 'organizer', 'throttle:10,1'])->name('scan.devices.store');
+
 Route::get('/pricing', [PricingController::class, 'show'])->name('pricing');
 Route::post('/pricing/calculate', [PricingController::class, 'calculate'])->middleware('throttle:120,1')->name('pricing.calculate');
 
@@ -151,6 +157,15 @@ Route::middleware(['auth', 'phone.verified'])->group(function () {
                 Route::post('/duplicate', [EventController::class, 'duplicate'])->name('duplicate');
                 Route::post('/cancel', [EventController::class, 'cancel'])->name('cancel');
                 Route::delete('/', [EventController::class, 'destroy'])->name('destroy');
+            });
+
+            Route::get('/check-in', [CheckInController::class, 'index'])->name('check-in.index');
+            Route::delete('/scanner-devices/{device:ulid}', [CheckInController::class, 'revokeDevice'])->name('scanner-devices.revoke');
+            Route::prefix('/events/{event:ulid}/check-in')->name('check-in.')->group(function () {
+                Route::get('/', [CheckInController::class, 'show'])->name('show');
+                Route::post('/gates', [CheckInController::class, 'storeGate'])->name('gates.store');
+                Route::put('/gates/{gate}', [CheckInController::class, 'updateGate'])->name('gates.update');
+                Route::delete('/gates/{gate}', [CheckInController::class, 'destroyGate'])->name('gates.destroy');
             });
 
             Route::post('/venues', [VenueController::class, 'store'])->name('venues.store');

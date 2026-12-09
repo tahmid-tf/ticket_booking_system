@@ -29,6 +29,8 @@
         "@tiptap/pm": "^3.35.2",
         "@tiptap/react": "^3.35.2",
         "@tiptap/starter-kit": "^3.35.2",
+        "@zxing/browser": "^0.2.1",
+        "@zxing/library": "^0.23.0",
         "class-variance-authority": "^0.7.1",
         "clsx": "^2.1.1",
         "jsbarcode": "^3.12.3",

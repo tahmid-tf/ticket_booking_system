@@ -67,6 +67,14 @@ class Organization extends Model implements HasMedia
     }
 
     /**
+     * @return HasMany<ScannerDevice, $this>
+     */
+    public function scannerDevices(): HasMany
+    {
+        return $this->hasMany(ScannerDevice::class);
+    }
+
+    /**
      * @return HasMany<Event, $this>
      */
     public function events(): HasMany

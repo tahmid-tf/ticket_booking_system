@@ -23,7 +23,7 @@ function SidebarNav() {
         { route: 'organizer.events.index', match: 'organizer.events.*', label: t('Events'), icon: CalendarDays },
         { route: null, label: t('Orders'), icon: Ticket },
         { route: null, label: t('Attendees'), icon: Users },
-        { route: null, label: t('Check-in'), icon: ScanLine },
+        { route: 'organizer.check-in.index', match: 'organizer.check-in.*', label: t('Check-in'), icon: ScanLine },
         { route: null, label: t('Payouts'), icon: Wallet },
         { route: 'organizer.team', label: t('Team'), icon: Users },
         ...(canBill ? [{ route: 'organizer.billing', label: t('Billing'), icon: CreditCard }] : []),

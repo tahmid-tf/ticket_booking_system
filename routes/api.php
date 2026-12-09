@@ -1,8 +1,13 @@
 <?php
 
-use Illuminate\Http\Request;
+use App\Http\Controllers\Api\Scanner\ScannerController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/user', function (Request $request) {
-    return $request->user();
-})->middleware('auth:sanctum');
+/*
+| Gate scanner API, authenticated by per-device Sanctum tokens.
+*/
+Route::middleware(['auth:sanctum', 'scanner.device', 'throttle:240,1'])->prefix('scanner')->name('api.scanner.')->group(function () {
+    Route::get('/events', [ScannerController::class, 'events'])->name('events');
+    Route::get('/events/{event:ulid}/manifest', [ScannerController::class, 'manifest'])->name('manifest');
+    Route::post('/events/{event:ulid}/scans', [ScannerController::class, 'sync'])->name('sync');
+});

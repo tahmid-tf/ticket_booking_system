@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\ScanResult;
 use App\Enums\TicketStatus;
 use App\Models\Concerns\HasPublicUlid;
 use Database\Factories\TicketFactory;
@@ -11,6 +12,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * QR payload: "T1.{ulid}.{signature}"; barcode: 12-digit short_code (Code128).
@@ -123,6 +125,16 @@ class Ticket extends Model
             ->pluck('name')
             ->values()
             ->all();
+    }
+
+    /**
+     * The scan that let this ticket in.
+     *
+     * @return HasOne<ScanLog, $this>
+     */
+    public function latestValidScan(): HasOne
+    {
+        return $this->hasOne(ScanLog::class)->ofMany(['scanned_at' => 'min', 'id' => 'min'], fn ($query) => $query->where('result', ScanResult::Valid));
     }
 
     /**
