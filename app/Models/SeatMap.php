@@ -48,4 +48,17 @@ class SeatMap extends Model
     {
         return $this->hasMany(Seat::class);
     }
+
+    /**
+     * @return HasMany<Event, $this>
+     */
+    public function events(): HasMany
+    {
+        return $this->hasMany(Event::class);
+    }
+
+    public function label(): string
+    {
+        return $this->version > 1 ? "{$this->name} (v{$this->version})" : $this->name;
+    }
 }

@@ -1,0 +1,38 @@
+<?php
+
+namespace App\Http\Requests\Organizer\Events;
+
+use App\Enums\EventVisibility;
+use Illuminate\Contracts\Validation\ValidationRule;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
+
+/**
+ * Drafts autosave, so only types and limits are checked here; what an event
+ * needs before going on sale is in the publish checklist.
+ */
+class UpdateBasicsRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    /**
+     * @return array<string, ValidationRule|array<mixed>|string>
+     */
+    public function rules(): array
+    {
+        return [
+            'title' => ['required', 'string', 'min:3', 'max:120'],
+            'category_id' => ['required', 'integer', Rule::exists('categories', 'id')->where('is_active', true)],
+            'summary' => ['nullable', 'string', 'max:300'],
+            'description' => ['nullable', 'string', 'max:50000'],
+            'tags' => ['nullable', 'array', 'max:10'],
+            'tags.*' => ['string', 'max:30'],
+            'lineup' => ['nullable', 'array', 'max:30'],
+            'lineup.*' => ['string', 'max:80'],
+            'visibility' => ['nullable', Rule::enum(EventVisibility::class)],
+        ];
+    }
+}

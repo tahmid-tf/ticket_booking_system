@@ -15,6 +15,8 @@ use App\Models\SeatMap;
 use App\Models\Subscription;
 use App\Models\User;
 use App\Models\Venue;
+use App\Support\SeatMaps\SeatMapLayout;
+use App\Support\SeatMaps\SeatMapWriter;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Str;
 
@@ -48,6 +50,7 @@ class DemoSeeder extends Seeder
 
         $dhaka = City::where('slug', 'dhaka')->firstOrFail();
         $venue = Venue::factory()->for($dhaka)->create([
+            'organization_id' => $organization->id,
             'slug' => 'riverside-arena',
             'name' => 'Riverside Arena',
             'address' => '12 Lakeview Road, Dhaka',
@@ -72,7 +75,7 @@ class DemoSeeder extends Seeder
         ];
 
         foreach ($events as [$title, $category, $city, $daysAhead, $ticketTypes, $flag]) {
-            $startsAt = now()->addDays($daysAhead)->setTime(19, 0);
+            $startsAt = now(config('brand.display_timezone'))->addDays($daysAhead)->setTime(19, 0)->utc();
             $isPast = $daysAhead < 0;
             $isSeated = $flag === 'seated';
 
@@ -116,46 +119,25 @@ class DemoSeeder extends Seeder
     }
 
     /**
-     * 4 premium rows of 9 seats and 8 standard rows of 14 seats (148 seats).
+     * 4 premium rows of 9 seats and 8 standard rows of 14 seats (148 seats),
+     * with two accessible seats in the back row.
      */
     private function createSeatMap(Venue $venue): SeatMap
     {
-        $seatMap = $venue->seatMaps()->create(['name' => 'Main hall', 'version' => 1, 'layout' => ['width' => 1000, 'height' => 700, 'stage' => ['x' => 300, 'y' => 20, 'w' => 400, 'h' => 50]]]);
+        $layout = SeatMapLayout::fromArray([
+            'width' => 1000,
+            'height' => 700,
+            'stage' => ['label' => 'Stage', 'x' => 300, 'y' => 20, 'w' => 400, 'h' => 50],
+            'zones' => [
+                ['key' => 'premium', 'name' => 'Premium', 'color' => '#7c3aed'],
+                ['key' => 'standard', 'name' => 'Standard', 'color' => '#2563eb'],
+            ],
+            'sections' => [
+                ['id' => 'premium', 'name' => 'Premium', 'zone' => 'premium', 'x' => 300, 'y' => 120, 'rows' => 4, 'seats_per_row' => 9, 'first_row' => 'A', 'first_number' => 1, 'seat_spacing' => 50, 'row_spacing' => 40],
+                ['id' => 'standard', 'name' => 'Standard', 'zone' => 'standard', 'x' => 175, 'y' => 310, 'rows' => 8, 'seats_per_row' => 14, 'first_row' => 'E', 'first_number' => 1, 'seat_spacing' => 50, 'row_spacing' => 40, 'seats' => ['L1' => 'accessible', 'L2' => 'accessible']],
+            ],
+        ]);
 
-        $sections = [
-            ['Premium', 'premium', range('A', 'D'), 9],
-            ['Standard', 'standard', range('E', 'L'), 14],
-        ];
-
-        $y = 120;
-
-        foreach ($sections as $order => [$name, $zone, $rows, $perRow]) {
-            $section = $seatMap->sections()->create(['name' => $name, 'price_zone' => $zone, 'sort_order' => $order]);
-
-            foreach ($rows as $row) {
-                $startX = 500 - ($perRow - 1) * 25;
-
-                for ($number = 1; $number <= $perRow; $number++) {
-                    $section->seats()->create([
-                        'seat_map_id' => $seatMap->id,
-                        'row' => $row,
-                        'number' => $number,
-                        'label' => $row.$number,
-                        'x' => $startX + ($number - 1) * 50,
-                        'y' => $y,
-                        'price_zone' => $zone,
-                        'is_accessible' => $row === 'L' && $number <= 2,
-                    ]);
-                }
-
-                $y += 40;
-            }
-
-            $y += 30;
-        }
-
-        $seatMap->update(['seat_count' => $seatMap->seats()->count()]);
-
-        return $seatMap;
+        return app(SeatMapWriter::class)->create($venue, 'Main hall', $layout);
     }
 }

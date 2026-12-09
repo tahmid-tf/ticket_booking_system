@@ -19,6 +19,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Str;
+use Spatie\MediaLibrary\HasMedia;
+use Spatie\MediaLibrary\InteractsWithMedia;
 
 #[Fillable([
     'organization_id', 'category_id', 'city_id', 'venue_id', 'seat_map_id', 'plan_id',
@@ -26,13 +28,13 @@ use Illuminate\Support\Str;
     'status', 'visibility', 'is_online', 'is_featured',
     'starts_at', 'ends_at', 'doors_at', 'timezone', 'sales_start_at', 'sales_end_at',
     'fee_mode', 'fee_snapshot', 'capacity', 'requires_phone_otp', 'requires_attendee_names',
-    'published_at', 'cancelled_at', 'cancellation_reason',
+    'published_at', 'submitted_at', 'cancelled_at', 'cancellation_reason', 'review_notes',
 ])]
 #[Hidden(['ticket_secret'])]
-class Event extends Model
+class Event extends Model implements HasMedia
 {
     /** @use HasFactory<EventFactory> */
-    use HasFactory, HasPublicUlid, SoftDeletes;
+    use HasFactory, HasPublicUlid, InteractsWithMedia, SoftDeletes;
 
     protected static function booted(): void
     {
@@ -64,6 +66,7 @@ class Event extends Model
             'sales_start_at' => 'datetime',
             'sales_end_at' => 'datetime',
             'published_at' => 'datetime',
+            'submitted_at' => 'datetime',
             'cancelled_at' => 'datetime',
         ];
     }
@@ -185,6 +188,37 @@ class Event extends Model
     public function gates(): HasMany
     {
         return $this->hasMany(Gate::class);
+    }
+
+    public function registerMediaCollections(): void
+    {
+        $this->addMediaCollection('cover')
+            ->useDisk('public')
+            ->singleFile()
+            ->acceptsMimeTypes(['image/jpeg', 'image/png', 'image/webp']);
+    }
+
+    public function coverUrl(): ?string
+    {
+        return $this->getFirstMediaUrl('cover') ?: null;
+    }
+
+    public function isDraft(): bool
+    {
+        return $this->status === EventStatus::Draft;
+    }
+
+    /**
+     * Whether buyers can still be affected by changes (in review or live).
+     */
+    public function isLive(): bool
+    {
+        return in_array($this->status, [EventStatus::InReview, EventStatus::Published], true);
+    }
+
+    public function hasSales(): bool
+    {
+        return $this->ticketTypes()->where('quantity_sold', '>', 0)->exists();
     }
 
     public function isOnSale(?CarbonInterface $at = null): bool

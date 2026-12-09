@@ -18,6 +18,7 @@
         "spatie/laravel-data": "^4.23",
         "spatie/laravel-medialibrary": "^11.23",
         "spatie/laravel-permission": "^8.6",
+        "symfony/html-sanitizer": "^8.2",
         "tightenco/ziggy": "^2.7"
     },
     "require-dev": {

@@ -91,6 +91,16 @@ class Organization extends Model implements HasMedia
     }
 
     /**
+     * Venues this organizer added (shared venues have no organization).
+     *
+     * @return HasMany<Venue, $this>
+     */
+    public function venues(): HasMany
+    {
+        return $this->hasMany(Venue::class);
+    }
+
+    /**
      * @return HasMany<SubscriptionInvoice, $this>
      */
     public function subscriptionInvoices(): HasMany

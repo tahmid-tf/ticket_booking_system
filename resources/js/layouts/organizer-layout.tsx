@@ -17,10 +17,10 @@ function SidebarNav() {
     const { organization } = usePage<SharedProps>().props;
     const canBill = organization?.role === 'owner' || organization?.role === 'finance';
 
-    // Items without a route yet arrive in later phases (events: 5, orders/attendees: 10, check-in: 9).
+    // Items without a route yet arrive in later phases (orders/attendees: 10, check-in: 9).
     const items = [
         { route: 'organizer.dashboard', label: t('Overview'), icon: BarChart3 },
-        { route: null, label: t('Events'), icon: CalendarDays },
+        { route: 'organizer.events.index', match: 'organizer.events.*', label: t('Events'), icon: CalendarDays },
         { route: null, label: t('Orders'), icon: Ticket },
         { route: null, label: t('Attendees'), icon: Users },
         { route: null, label: t('Check-in'), icon: ScanLine },
@@ -32,8 +32,8 @@ function SidebarNav() {
 
     return (
         <nav className="flex flex-col gap-1" aria-label={t('Organizer')}>
-            {items.map(({ route: name, label, icon: Icon }) => {
-                const current = name !== null && route().current(name + '*');
+            {items.map(({ route: name, label, icon: Icon, ...item }) => {
+                const current = name !== null && route().current(('match' in item && item.match) || name + '*');
                 const classes = cn(
                     'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground',
                     name ? 'hover:bg-muted hover:text-foreground' : 'cursor-default opacity-60',
@@ -138,9 +138,11 @@ export default function OrganizerLayout({ children, title }: { children: ReactNo
                     <div className="ml-auto flex items-center gap-1">
                         <LocaleSwitcher className="hidden sm:inline-flex" />
                         <ThemeToggle />
-                        <span className={cn(buttonVariants({ size: 'sm' }), 'pointer-events-none opacity-60')} title={t('Coming soon')}>
-                            <Plus /> <span className="hidden sm:inline">{t('Create event')}</span>
-                        </span>
+                        {(organization?.role === 'owner' || organization?.role === 'manager') && (
+                            <Link href={route('organizer.events.create')} className={buttonVariants({ size: 'sm' })}>
+                                <Plus /> <span className="hidden sm:inline">{t('Create event')}</span>
+                            </Link>
+                        )}
                         <UserMenu />
                     </div>
                 </header>
