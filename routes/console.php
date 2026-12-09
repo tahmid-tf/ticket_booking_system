@@ -10,3 +10,5 @@ Artisan::command('inspire', function () {
 
 Schedule::command('billing:renew-subscriptions')->hourly()->withoutOverlapping();
 Schedule::command('events:mark-ended')->everyFifteenMinutes()->withoutOverlapping();
+Schedule::command('holds:release')->everyMinute()->withoutOverlapping();
+Schedule::command('payments:reconcile')->everyFiveMinutes()->withoutOverlapping();

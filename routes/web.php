@@ -3,10 +3,12 @@
 use App\Http\Controllers\Admin\KycDocumentController;
 use App\Http\Controllers\Auth\OtpLoginController;
 use App\Http\Controllers\Auth\PhoneVerificationController;
+use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\EventController as PublicEventController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\LocaleController;
+use App\Http\Controllers\OrderController;
 use App\Http\Controllers\Organizer\BillingController;
 use App\Http\Controllers\Organizer\EventController;
 use App\Http\Controllers\Organizer\OnboardingController;
@@ -14,17 +16,18 @@ use App\Http\Controllers\Organizer\SeatMapController;
 use App\Http\Controllers\Organizer\TeamController;
 use App\Http\Controllers\Organizer\VenueController;
 use App\Http\Controllers\OrganizerProfileController;
+use App\Http\Controllers\Payments\PaymentReturnController;
+use App\Http\Controllers\Payments\PaymentWebhookController;
 use App\Http\Controllers\Payments\SandboxPaymentController;
 use App\Http\Controllers\PricingController;
+use App\Http\Controllers\SeatPickerController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SecurityController;
 use App\Http\Controllers\SitemapController;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
-use Inertia\Inertia;
 
 /*
-| Checkout, seat picking and tickets still render mock screens until Phases 7–8.
+| Public site. My Tickets still renders a mock screen until Phase 8.
 */
 
 Route::get('/', HomeController::class)->name('home');
@@ -38,20 +41,23 @@ Route::middleware('auth')->group(function () {
 Route::get('/sitemap.xml', SitemapController::class)->name('sitemap');
 Route::get('/robots.txt', fn () => response(implode(PHP_EOL, ['User-agent: *', 'Disallow: /organizer', 'Disallow: /admin', 'Disallow: /checkout', '', 'Sitemap: '.route('sitemap'), '']), 200, ['Content-Type' => 'text/plain; charset=UTF-8']))->name('robots');
 
-Route::get('/events/{slug}/seats', fn (Request $request, string $slug) => Inertia::render('events/seats', [
-    'slug' => $slug,
-    'tickets' => (array) $request->query('tickets', []),
-]))->name('events.seats');
+Route::get('/events/{event}/seats', [SeatPickerController::class, 'show'])->name('events.seats');
+Route::post('/events/{event}/checkout', [CheckoutController::class, 'store'])->middleware('throttle:checkout')->name('checkout.store');
 
-Route::get('/checkout/{slug}', fn (Request $request, string $slug) => Inertia::render('checkout/show', [
-    'slug' => $slug,
-    'tickets' => (array) $request->query('tickets', []),
-    'seats' => $request->query('seats'),
-]))->name('checkout.show');
+Route::prefix('checkout/{order}')->name('checkout.')->controller(CheckoutController::class)->group(function () {
+    Route::get('/', 'show')->name('show');
+    Route::put('/details', 'updateDetails')->name('details');
+    Route::post('/promo', 'applyPromo')->middleware('throttle:10,1')->name('promo');
+    Route::delete('/promo', 'removePromo')->name('promo.destroy');
+    Route::post('/otp', 'sendOtp')->middleware('throttle:6,1')->name('otp.send');
+    Route::post('/otp/verify', 'verifyOtp')->middleware('throttle:10,1')->name('otp.verify');
+    Route::post('/pay', 'pay')->middleware('throttle:checkout')->name('pay');
+    Route::delete('/', 'cancel')->name('cancel');
+});
 
-Route::get('/checkout/{slug}/success', fn (string $slug) => Inertia::render('checkout/success', [
-    'slug' => $slug,
-]))->name('checkout.success');
+Route::get('/orders/{order}', [OrderController::class, 'show'])->name('orders.show');
+Route::get('/payments/{payment}/return', PaymentReturnController::class)->name('payments.return');
+Route::post('/webhooks/payments/{gateway}', PaymentWebhookController::class)->middleware('throttle:120,1')->name('payments.webhook');
 
 Route::inertia('/tickets', 'tickets/index')->name('tickets.index');
 Route::get('/pricing', [PricingController::class, 'show'])->name('pricing');
@@ -79,7 +85,8 @@ Route::middleware('auth')->group(function () {
     Route::post('/verify-phone', [PhoneVerificationController::class, 'store'])->middleware('throttle:10,1')->name('phone.verify.store');
 });
 
-Route::middleware('auth')->prefix('payments/sandbox')->name('payments.sandbox.')->group(function () {
+// Guests pay here too: the reference is a random token, and the page 404s when the sandbox is off.
+Route::prefix('payments/sandbox')->name('payments.sandbox.')->group(function () {
     Route::get('/{reference}', [SandboxPaymentController::class, 'show'])->name('show');
     Route::post('/{reference}', [SandboxPaymentController::class, 'complete'])->name('complete');
 });

@@ -3,7 +3,9 @@
 namespace App\Support\Payments;
 
 use App\Enums\PaymentStatus;
+use App\Enums\RefundStatus;
 use Illuminate\Contracts\Cache\Repository;
+use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
 /**
@@ -50,6 +52,19 @@ class SandboxGateway implements GatewayDriver
             method: $this->gateway,
             payload: $checkout,
         );
+    }
+
+    public function refund(string $transactionId, string $gatewayReference, int $amount, string $reason): RefundResult
+    {
+        return new RefundResult(RefundStatus::Succeeded, 'SBXR'.strtoupper(Str::random(10)), ['transaction_id' => $transactionId, 'amount' => $amount]);
+    }
+
+    /**
+     * The sandbox has no webhooks: its checkout page returns the buyer directly.
+     */
+    public function parseWebhook(Request $request): ?WebhookNotice
+    {
+        return null;
     }
 
     /**

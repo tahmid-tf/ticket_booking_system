@@ -25,6 +25,9 @@ return Application::configure(basePath: dirname(__DIR__))
             AddLinkHeadersForPreloadedAssets::class,
         ]);
 
+        // Gateways sign their webhooks; they cannot send our CSRF token.
+        $middleware->validateCsrfTokens(except: ['webhooks/*']);
+
         $middleware->alias([
             'phone.verified' => EnsurePhoneIsVerified::class,
             'two-factor' => EnsureTwoFactorEnabled::class,

@@ -115,6 +115,7 @@ class EventController extends Controller
                     'min_per_order' => $type->min_per_order,
                     'max_per_order' => $type->max_per_order,
                     'sold_out' => $type->isSoldOut(),
+                    'is_seated' => $type->is_seated,
                     'on_sale' => $onSale && ($type->sales_start_at === null || $type->sales_start_at->isPast()) && ($type->sales_end_at === null || $type->sales_end_at->isFuture()),
                     'sales_start_at' => $type->sales_start_at?->toIso8601String(),
                 ]),

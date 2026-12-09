@@ -6,8 +6,11 @@ use App\Models\User;
 use App\Support\Billing\FeeCalculator;
 use App\Support\Payments\PaymentManager;
 use App\Support\Sms\SmsManager;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Fortify\Events\TwoFactorAuthenticationConfirmed;
 use Laravel\Fortify\Events\TwoFactorAuthenticationDisabled;
@@ -31,5 +34,11 @@ class AppServiceProvider extends ServiceProvider
 
         Event::listen(TwoFactorAuthenticationDisabled::class, fn ($event) => activity('security')
             ->causedBy($event->user)->performedOn($event->user)->log('two_factor_disabled'));
+
+        // Holding tickets and starting payments: generous for people, tight for bots.
+        RateLimiter::for('checkout', fn (Request $request) => [
+            Limit::perMinute(20)->by('checkout-ip:'.$request->ip()),
+            Limit::perMinute(10)->by('checkout-session:'.$request->session()->getId()),
+        ]);
     }
 }

@@ -24,6 +24,7 @@ type PublicTicketType = {
     min_per_order: number;
     max_per_order: number;
     sold_out: boolean;
+    is_seated: boolean;
     on_sale: boolean;
     sales_start_at: string | null;
 };
@@ -79,9 +80,17 @@ export default function EventShow({ event, isPreview, related }: { event: Public
                   ? t('Ticket sales have closed.')
                   : null;
 
+    const [holding, setHolding] = useState(false);
+    const hasGeneralAdmission = event.ticket_types.some((type) => !type.is_seated);
+
     const checkout = () => {
+        if (count === 0 && event.is_seated) {
+            router.get(route('events.seats', event.slug));
+            return;
+        }
+
         const tickets = Object.fromEntries(selected.map((line) => [line.type.id, line.quantity]));
-        router.get(route(event.is_seated ? 'events.seats' : 'checkout.show', event.slug), { tickets });
+        router.post(route('checkout.store', event.slug), { tickets }, { onStart: () => setHolding(true), onFinish: () => setHolding(false), preserveScroll: true });
     };
 
     const share = async () => {
@@ -303,6 +312,10 @@ export default function EventShow({ event, isPreview, related }: { event: Public
                                         </div>
                                         {type.sold_out ? (
                                             <Badge variant="secondary">{t('Sold out')}</Badge>
+                                        ) : type.is_seated && type.on_sale ? (
+                                            <Link href={route('events.seats', event.slug)} className={cn(buttonVariants({ variant: 'outline', size: 'sm' }))}>
+                                                <Armchair /> {t('Pick seats')}
+                                            </Link>
                                         ) : !type.on_sale ? (
                                             <Badge variant="secondary">{type.sales_start_at && event.is_on_sale ? t('Soon') : t('Not on sale')}</Badge>
                                         ) : (
@@ -323,8 +336,8 @@ export default function EventShow({ event, isPreview, related }: { event: Public
                                 <span className="text-sm text-muted-foreground">{t(':count tickets', { count })}</span>
                                 <span className="text-xl font-bold tabular-nums">{formatMoney(total, { locale })}</span>
                             </div>
-                            <Button size="lg" className="mt-4 w-full" disabled={count === 0 || !purchasable} onClick={checkout}>
-                                {event.is_seated ? t('Choose seats') : t('Get tickets')}
+                            <Button size="lg" className="mt-4 w-full" disabled={!purchasable || holding || (count === 0 && !event.is_seated)} onClick={checkout}>
+                                {count === 0 && event.is_seated ? t('Choose seats') : holding ? t('Holding your tickets…') : t('Get tickets')}
                             </Button>
                         </div>
                     </Card>
@@ -352,8 +365,12 @@ export default function EventShow({ event, isPreview, related }: { event: Public
                             <p className="text-lg font-bold tabular-nums">{count > 0 ? formatMoney(total, { locale }) : '—'}</p>
                         </div>
                         {count > 0 ? (
+                            <Button size="lg" onClick={checkout} disabled={holding}>
+                                {holding ? t('Holding your tickets…') : t('Get tickets')}
+                            </Button>
+                        ) : event.is_seated && !hasGeneralAdmission ? (
                             <Button size="lg" onClick={checkout}>
-                                {event.is_seated ? t('Choose seats') : t('Get tickets')}
+                                {t('Choose seats')}
                             </Button>
                         ) : (
                             <a href="#tickets" className={cn(buttonVariants({ size: 'lg' }))}>

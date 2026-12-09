@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['event_id', 'ticket_type_id', 'seat_id', 'user_id', 'session_id', 'quantity', 'expires_at'])]
+#[Fillable(['event_id', 'order_id', 'ticket_type_id', 'seat_id', 'user_id', 'session_id', 'quantity', 'expires_at'])]
 class InventoryHold extends Model
 {
     use HasPublicUlid;
@@ -47,6 +47,14 @@ class InventoryHold extends Model
     public function seat(): BelongsTo
     {
         return $this->belongsTo(Seat::class);
+    }
+
+    /**
+     * @return BelongsTo<Order, $this>
+     */
+    public function order(): BelongsTo
+    {
+        return $this->belongsTo(Order::class);
     }
 
     /**

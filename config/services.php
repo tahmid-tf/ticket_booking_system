@@ -62,7 +62,7 @@ return [
 
     'bkash' => [
         'sandbox' => env('BKASH_SANDBOX', true),
-        'base_url' => env('BKASH_BASE_URL'),
+        'base_url' => env('BKASH_BASE_URL', 'https://tokenized.sandbox.bka.sh/v1.2.0-beta'),
         'app_key' => env('BKASH_APP_KEY'),
         'app_secret' => env('BKASH_APP_SECRET'),
         'username' => env('BKASH_USERNAME'),
@@ -71,7 +71,7 @@ return [
 
     'eps' => [
         'sandbox' => env('EPS_SANDBOX', true),
-        'base_url' => env('EPS_BASE_URL'),
+        'base_url' => env('EPS_BASE_URL', 'https://sandboxpgapi.eps.com.bd/v1'),
         'merchant_id' => env('EPS_MERCHANT_ID'),
         'store_id' => env('EPS_STORE_ID'),
         'username' => env('EPS_USERNAME'),

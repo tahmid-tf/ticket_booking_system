@@ -8,8 +8,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
- * Pages still on mock data (seat picker, checkout, tickets) plus the shells of
- * the discovery pages. Discovery behaviour lives in tests/Feature/Discovery.
+ * Static pages, pages still on mock data (tickets) and the shells of the
+ * discovery pages. Discovery lives in tests/Feature/Discovery, checkout in tests/Feature/Checkout.
  */
 class PublicPagesTest extends TestCase
 {
@@ -23,9 +23,6 @@ class PublicPagesTest extends TestCase
         return [
             'home' => ['/', 'home'],
             'browse' => ['/events', 'events/index'],
-            'seats' => ['/events/stand-up-dhaka-live/seats', 'events/seats'],
-            'checkout' => ['/checkout/winter-sound-festival', 'checkout/show'],
-            'success' => ['/checkout/winter-sound-festival/success', 'checkout/success'],
             'tickets' => ['/tickets', 'tickets/index'],
             'pricing' => ['/pricing', 'pricing'],
             'styleguide' => ['/styleguide', 'styleguide'],
@@ -52,18 +49,5 @@ class PublicPagesTest extends TestCase
                     'price' => 'free',
                 ])
             );
-    }
-
-    public function test_checkout_receives_ticket_and_seat_selection(): void
-    {
-        $this->get('/checkout/winter-sound-festival?tickets[ga]=2&tickets[vip]=1')
-            ->assertInertia(fn (Assert $page) => $page
-                ->where('slug', 'winter-sound-festival')
-                ->where('tickets', ['ga' => '2', 'vip' => '1'])
-                ->where('seats', null)
-            );
-
-        $this->get('/checkout/stand-up-dhaka-live?seats=A1,A2')
-            ->assertInertia(fn (Assert $page) => $page->where('seats', 'A1,A2')->where('tickets', []));
     }
 }

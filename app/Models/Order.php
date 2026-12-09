@@ -18,7 +18,7 @@ use Illuminate\Support\Str;
 
 #[Fillable([
     'reference', 'event_id', 'organization_id', 'user_id', 'buyer_name', 'buyer_email', 'buyer_phone', 'status',
-    'subtotal', 'discount', 'platform_fee', 'gateway_fee', 'vat', 'total', 'organizer_net', 'fee_snapshot',
+    'subtotal', 'discount', 'platform_fee', 'gateway_fee', 'vat', 'total', 'organizer_net', 'fee_snapshot', 'checkout_data', 'failure_reason',
     'promo_code_id', 'gateway', 'idempotency_key', 'locale', 'ip_address', 'paid_at', 'expires_at',
 ])]
 class Order extends Model
@@ -66,6 +66,7 @@ class Order extends Model
             'total' => 'integer',
             'organizer_net' => 'integer',
             'fee_snapshot' => 'array',
+            'checkout_data' => 'array',
             'paid_at' => 'datetime',
             'expires_at' => 'datetime',
         ];
@@ -133,6 +134,27 @@ class Order extends Model
     public function refunds(): HasMany
     {
         return $this->hasMany(Refund::class);
+    }
+
+    /**
+     * @return HasMany<InventoryHold, $this>
+     */
+    public function holds(): HasMany
+    {
+        return $this->hasMany(InventoryHold::class);
+    }
+
+    public function isPending(): bool
+    {
+        return $this->status === OrderStatus::Pending;
+    }
+
+    /**
+     * A pending order whose holds have run out.
+     */
+    public function isExpired(): bool
+    {
+        return $this->isPending() && $this->expires_at !== null && $this->expires_at->isPast();
     }
 
     public function isPaid(): bool

@@ -9,6 +9,7 @@ use App\Models\Plan;
 use App\Models\PlanCommissionTier;
 use App\Models\TaxRule;
 use App\Models\TicketType;
+use App\Support\Billing\FeeBreakdown;
 use App\Support\Billing\FeeCalculator;
 use App\Support\Billing\FeeQuote;
 use App\Support\Billing\TicketLine;
@@ -39,16 +40,34 @@ class EventPricing
             return [];
         }
 
-        [$calculator, $paymentMix, $plan] = $this->ratesFor($event);
+        $lines = $types->map(fn (TicketType $type) => new TicketLine($type->name, $type->price, max(1, $type->quantity)))->values()->all();
+        $breakdown = $this->breakdown($event, $lines);
 
-        if ($plan === null) {
+        if ($breakdown === null) {
             return $types->mapWithKeys(fn (TicketType $type) => [$type->id => $type->price])->all();
         }
 
-        $lines = $types->map(fn (TicketType $type) => new TicketLine($type->name, $type->price, max(1, $type->quantity)))->values()->all();
-        $breakdown = $calculator->calculate(new FeeQuote($plan, $lines, $event->fee_mode, $paymentMix));
-
         return $types->values()->mapWithKeys(fn (TicketType $type, int $index) => [$type->id => $breakdown->lines[$index]->buyerPrice])->all();
+    }
+
+    /**
+     * Fees for some tickets of this event. The commission tier always follows the
+     * event's full capacity, so a buyer's price never depends on their basket size.
+     * Null when the event has no plan (nothing to charge).
+     *
+     * @param  list<TicketLine>  $lines
+     */
+    public function breakdown(Event $event, array $lines): ?FeeBreakdown
+    {
+        [$calculator, $paymentMix, $plan] = $this->ratesFor($event);
+
+        if ($plan === null || $lines === []) {
+            return null;
+        }
+
+        $capacity = (int) ($event->relationLoaded('ticketTypes') ? $event->ticketTypes : $event->ticketTypes()->get())->sum('quantity');
+
+        return $calculator->calculate(new FeeQuote($plan, $lines, $event->fee_mode, $paymentMix, expectedAttendees: max(1, $capacity)));
     }
 
     /**

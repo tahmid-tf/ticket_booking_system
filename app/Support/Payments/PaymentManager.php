@@ -8,9 +8,9 @@ use InvalidArgumentException;
 use RuntimeException;
 
 /**
- * Resolves the driver for each gateway from services.payments.drivers.
- * Real bKash, EPS and Stripe drivers arrive in Phase 7; until then every
- * gateway uses the sandbox outside production.
+ * Resolves the driver for each gateway from services.payments.drivers:
+ * "bkash", "eps" or "stripe" for the real APIs, "sandbox" for the local
+ * stand-in (never available in production).
  */
 class PaymentManager extends Manager
 {
@@ -37,6 +37,31 @@ class PaymentManager extends Manager
     public static function sandboxEnabled(): bool
     {
         return (bool) config('services.payments.sandbox', false);
+    }
+
+    protected function createBkashDriver(): GatewayDriver
+    {
+        return new BkashGateway($this->config->get('services.bkash'), $this->container->make('cache.store'));
+    }
+
+    protected function createEpsDriver(): GatewayDriver
+    {
+        return new EpsGateway($this->config->get('services.eps'), $this->container->make('cache.store'));
+    }
+
+    protected function createStripeDriver(): GatewayDriver
+    {
+        return new StripeGateway($this->config->get('services.stripe'));
+    }
+
+    /**
+     * Gateways a buyer can choose at checkout.
+     *
+     * @return list<PaymentGateway>
+     */
+    public function checkoutGateways(): array
+    {
+        return [PaymentGateway::Bkash, PaymentGateway::Eps, PaymentGateway::Stripe];
     }
 
     protected function createDriver($driver): GatewayDriver

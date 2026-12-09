@@ -142,7 +142,9 @@ class BillingController extends Controller
     {
         $this->authorizeInvoice($request, $invoice);
 
-        $reference = (string) $request->query('reference');
+        // Sandbox and Stripe send ?reference=; bKash and EPS send their own parameters,
+        // so fall back to the reference stored when checkout started.
+        $reference = (string) $request->query('reference', $invoice->gateway_reference);
 
         if ($reference === '' || $reference !== $invoice->gateway_reference || $invoice->gateway !== $gateway) {
             return redirect()->route('organizer.billing.invoices.show', $invoice)->with('error', __('We could not match this payment to the invoice.'));
