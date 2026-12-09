@@ -1,18 +1,30 @@
 import { router } from '@inertiajs/react';
 import { MapPin, Search } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { CITIES } from '@/data/mock';
 import { useTrans } from '@/hooks/use-trans';
+import type { CityOption, SearchFilters } from '@/lib/discovery';
 import { cn } from '@/lib/utils';
 
-export function SearchBar({ className, defaultQuery = '', defaultCity = '', size = 'md' }: { className?: string; defaultQuery?: string; defaultCity?: string; size?: 'md' | 'lg' }) {
+type SearchBarProps = {
+    cities: CityOption[];
+    className?: string;
+    defaultQuery?: string;
+    defaultCity?: string;
+    size?: 'md' | 'lg';
+    /** Other active filters to keep when searching from the browse page. */
+    keep?: SearchFilters;
+};
+
+export function SearchBar({ cities, className, defaultQuery = '', defaultCity = '', size = 'md', keep = {} }: SearchBarProps) {
     const { t } = useTrans();
     const [query, setQuery] = useState(defaultQuery);
     const [city, setCity] = useState(defaultCity);
 
     const submit = (event: FormEvent) => {
         event.preventDefault();
-        router.get(route('events.index'), { q: query || undefined, city: city || undefined }, { preserveState: true });
+        const filters = { ...keep, q: query.trim() || undefined, city: city || undefined };
+
+        router.get(route('events.index'), Object.fromEntries(Object.entries(filters).filter(([, value]) => value)), { preserveState: true });
     };
 
     return (
@@ -33,9 +45,9 @@ export function SearchBar({ className, defaultQuery = '', defaultCity = '', size
                 <span className="sr-only">{t('City')}</span>
                 <select value={city} onChange={(e) => setCity(e.target.value)} className="h-10 bg-transparent pr-2 text-sm outline-none">
                     <option value="">{t('All cities')}</option>
-                    {CITIES.map((c) => (
-                        <option key={c} value={c}>
-                            {t(c)}
+                    {cities.map((option) => (
+                        <option key={option.slug} value={option.slug}>
+                            {option.name}
                         </option>
                     ))}
                 </select>

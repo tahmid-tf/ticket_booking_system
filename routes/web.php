@@ -3,6 +3,8 @@
 use App\Http\Controllers\Admin\KycDocumentController;
 use App\Http\Controllers\Auth\OtpLoginController;
 use App\Http\Controllers\Auth\PhoneVerificationController;
+use App\Http\Controllers\EventController as PublicEventController;
+use App\Http\Controllers\HomeController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\Organizer\BillingController;
@@ -11,28 +13,30 @@ use App\Http\Controllers\Organizer\OnboardingController;
 use App\Http\Controllers\Organizer\SeatMapController;
 use App\Http\Controllers\Organizer\TeamController;
 use App\Http\Controllers\Organizer\VenueController;
+use App\Http\Controllers\OrganizerProfileController;
 use App\Http\Controllers\Payments\SandboxPaymentController;
 use App\Http\Controllers\PricingController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SecurityController;
+use App\Http\Controllers\SitemapController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
 /*
-| Phase 1: screens render with mock data from resources/js/data. Controllers
-| and real props replace these closures from Phase 5 onwards.
+| Checkout, seat picking and tickets still render mock screens until Phases 7–8.
 */
 
-Route::inertia('/', 'home')->name('home');
-
-Route::get('/events', fn (Request $request) => Inertia::render('events/index', [
-    'filters' => $request->only('q', 'city', 'category', 'when', 'price'),
-]))->name('events.index');
-
-Route::get('/events/{slug}', fn (string $slug) => Inertia::render('events/show', [
-    'slug' => $slug,
-]))->name('events.show');
+Route::get('/', HomeController::class)->name('home');
+Route::get('/events', [PublicEventController::class, 'index'])->name('events.index');
+Route::get('/events/{event}', [PublicEventController::class, 'show'])->name('events.show');
+Route::get('/organizers/{organization:slug}', [OrganizerProfileController::class, 'show'])->name('organizers.show');
+Route::middleware('auth')->group(function () {
+    Route::post('/organizers/{organization:slug}/follow', [OrganizerProfileController::class, 'follow'])->name('organizers.follow');
+    Route::delete('/organizers/{organization:slug}/follow', [OrganizerProfileController::class, 'unfollow'])->name('organizers.unfollow');
+});
+Route::get('/sitemap.xml', SitemapController::class)->name('sitemap');
+Route::get('/robots.txt', fn () => response(implode(PHP_EOL, ['User-agent: *', 'Disallow: /organizer', 'Disallow: /admin', 'Disallow: /checkout', '', 'Sitemap: '.route('sitemap'), '']), 200, ['Content-Type' => 'text/plain; charset=UTF-8']))->name('robots');
 
 Route::get('/events/{slug}/seats', fn (Request $request, string $slug) => Inertia::render('events/seats', [
     'slug' => $slug,

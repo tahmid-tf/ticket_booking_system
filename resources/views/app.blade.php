@@ -4,9 +4,31 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="theme-color" content="{{ config('brand.colors.primary') }}">
-        <meta name="description" content="{{ config('brand.tagline') }}">
+        @isset($meta)
+            <meta name="description" content="{{ $meta['description'] }}">
+            <meta name="robots" content="{{ $meta['robots'] }}">
+            <link rel="canonical" href="{{ $meta['url'] }}">
+            <meta property="og:site_name" content="{{ config('brand.name') }}">
+            <meta property="og:type" content="{{ $meta['type'] }}">
+            <meta property="og:title" content="{{ $meta['title'] }}">
+            <meta property="og:description" content="{{ $meta['description'] }}">
+            <meta property="og:url" content="{{ $meta['url'] }}">
+            <meta property="og:locale" content="{{ app()->getLocale() === 'bn' ? 'bn_BD' : 'en_US' }}">
+            <meta name="twitter:card" content="{{ $meta['image'] ? 'summary_large_image' : 'summary' }}">
+            <meta name="twitter:title" content="{{ $meta['title'] }}">
+            <meta name="twitter:description" content="{{ $meta['description'] }}">
+            @if ($meta['image'])
+                <meta property="og:image" content="{{ $meta['image'] }}">
+                <meta name="twitter:image" content="{{ $meta['image'] }}">
+            @endif
+            @if ($meta['json_ld'])
+                <script type="application/ld+json">{!! json_encode($meta['json_ld'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) !!}</script>
+            @endif
+        @else
+            <meta name="description" content="{{ config('brand.tagline') }}">
+        @endisset
 
-        <title inertia>{{ config('brand.name') }}</title>
+        <title inertia>{{ $meta['title'] ?? config('brand.name') }}</title>
 
         <script>
             (function () {

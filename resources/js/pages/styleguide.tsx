@@ -9,7 +9,7 @@ import { CountdownTimer, QuantityStepper, Stepper, Toggle } from '@/components/u
 import { Field, Input, NativeSelect } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogTrigger, Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/overlay';
 import { Badge, Card, EmptyState, Skeleton, StatCard } from '@/components/ui/primitives';
-import { EVENTS } from '@/data/mock';
+import { EVENTS, toCard } from '@/data/mock';
 import PublicLayout from '@/layouts/public-layout';
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -170,7 +170,7 @@ export default function Styleguide() {
                 <Section title="Event cards">
                     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                         {EVENTS.slice(0, 4).map((event) => (
-                            <EventCard key={event.id} event={event} />
+                            <EventCard key={event.id} event={toCard(event)} />
                         ))}
                     </div>
                 </Section>

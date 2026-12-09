@@ -6,6 +6,7 @@ use App\Enums\EventStatus;
 use App\Enums\EventVisibility;
 use App\Enums\FeeMode;
 use App\Models\Concerns\HasPublicUlid;
+use App\Support\Discovery\EventCatalog;
 use Carbon\CarbonInterface;
 use Database\Factories\EventFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -21,6 +22,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Str;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
+use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 #[Fillable([
     'organization_id', 'category_id', 'city_id', 'venue_id', 'seat_map_id', 'plan_id',
@@ -41,6 +43,9 @@ class Event extends Model implements HasMedia
         static::creating(function (Event $event) {
             $event->ticket_secret ??= Str::random(64);
         });
+
+        static::saved(fn () => EventCatalog::flush());
+        static::deleted(fn () => EventCatalog::flush());
     }
 
     /**
@@ -196,6 +201,43 @@ class Event extends Model implements HasMedia
             ->useDisk('public')
             ->singleFile()
             ->acceptsMimeTypes(['image/jpeg', 'image/png', 'image/webp']);
+    }
+
+    /**
+     * Responsive cover sizes: cards (480/800 wide) and the event page (1600).
+     * WebP everywhere; AVIF for the large hero where the savings matter most.
+     */
+    public function registerMediaConversions(?Media $media = null): void
+    {
+        foreach (['card' => 480, 'card_2x' => 800, 'hero' => 1600] as $name => $width) {
+            $this->addMediaConversion($name)->performOnCollections('cover')->width($width)->format('webp')->quality(80)->nonQueued();
+        }
+
+        $this->addMediaConversion('hero_avif')->performOnCollections('cover')->width(1600)->format('avif')->quality(60)->nonQueued();
+    }
+
+    /**
+     * Cover URLs for <picture>/srcset, or null when there is no cover.
+     *
+     * @return array{original: string, card: string, card_2x: string, hero: string, hero_avif: string|null}|null
+     */
+    public function coverImages(): ?array
+    {
+        $media = $this->getFirstMedia('cover');
+
+        if ($media === null) {
+            return null;
+        }
+
+        $url = fn (string $conversion) => $media->hasGeneratedConversion($conversion) ? $media->getUrl($conversion) : $media->getUrl();
+
+        return [
+            'original' => $media->getUrl(),
+            'card' => $url('card'),
+            'card_2x' => $url('card_2x'),
+            'hero' => $url('hero'),
+            'hero_avif' => $media->hasGeneratedConversion('hero_avif') ? $media->getUrl('hero_avif') : null,
+        ];
     }
 
     public function coverUrl(): ?string

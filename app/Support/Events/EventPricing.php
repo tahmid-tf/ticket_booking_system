@@ -1,0 +1,113 @@
+<?php
+
+namespace App\Support\Events;
+
+use App\Enums\PaymentGateway;
+use App\Models\Event;
+use App\Models\GatewayFeeRule;
+use App\Models\Plan;
+use App\Models\PlanCommissionTier;
+use App\Models\TaxRule;
+use App\Models\TicketType;
+use App\Support\Billing\FeeCalculator;
+use App\Support\Billing\FeeQuote;
+use App\Support\Billing\TicketLine;
+use Illuminate\Support\Collection;
+
+/**
+ * All-in buyer prices for an event's tickets.
+ *
+ * Published events price from the rates frozen in fee_snapshot at publish
+ * time, so later changes to plans or gateway fees never move a live price.
+ * Drafts use the rates in force today.
+ */
+class EventPricing
+{
+    /** @var array{FeeCalculator, array<string, int>}|null */
+    private ?array $current = null;
+
+    /**
+     * Buyer price per ticket type id.
+     *
+     * @return array<int, int>
+     */
+    public function buyerPrices(Event $event): array
+    {
+        $types = $event->relationLoaded('ticketTypes') ? $event->ticketTypes : $event->ticketTypes()->get();
+
+        if ($types->isEmpty()) {
+            return [];
+        }
+
+        [$calculator, $paymentMix, $plan] = $this->ratesFor($event);
+
+        if ($plan === null) {
+            return $types->mapWithKeys(fn (TicketType $type) => [$type->id => $type->price])->all();
+        }
+
+        $lines = $types->map(fn (TicketType $type) => new TicketLine($type->name, $type->price, max(1, $type->quantity)))->values()->all();
+        $breakdown = $calculator->calculate(new FeeQuote($plan, $lines, $event->fee_mode, $paymentMix));
+
+        return $types->values()->mapWithKeys(fn (TicketType $type, int $index) => [$type->id => $breakdown->lines[$index]->buyerPrice])->all();
+    }
+
+    /**
+     * @return array{FeeCalculator, array<string, int>, Plan|null}
+     */
+    private function ratesFor(Event $event): array
+    {
+        $snapshot = $event->fee_snapshot;
+
+        if (is_array($snapshot) && isset($snapshot['commission_bps'])) {
+            $rules = collect($snapshot['gateway_rules'] ?? [])->map(fn (array $rule) => new GatewayFeeRule([
+                'gateway' => PaymentGateway::from($rule['gateway']),
+                'method' => $rule['method'],
+                'percent_bps' => $rule['percent_bps'],
+                'fixed' => $rule['fixed'],
+                'is_active' => true,
+            ]));
+
+            return [...$this->calculator($rules, (int) ($snapshot['vat_bps'] ?? 0)), $this->planFromSnapshot($snapshot)];
+        }
+
+        $this->current ??= $this->calculator(GatewayFeeRule::where('is_active', true)->get(), TaxRule::inForce('vat')?->rate_bps ?? 0);
+        $event->plan?->loadMissing('commissionTiers');
+
+        return [...$this->current, $event->plan];
+    }
+
+    /**
+     * A calculator plus the default checkout mix limited to the methods that have
+     * a fee rule. With no rules at all, gateway fees are taken as zero.
+     *
+     * @param  Collection<int, GatewayFeeRule>  $rules
+     * @return array{FeeCalculator, array<string, int>}
+     */
+    private function calculator(Collection $rules, int $vatBps): array
+    {
+        if ($rules->isEmpty()) {
+            $rules = collect([new GatewayFeeRule(['gateway' => PaymentGateway::Bkash, 'method' => 'none', 'percent_bps' => 0, 'fixed' => 0, 'is_active' => true])]);
+        }
+
+        $methods = $rules->pluck('method')->all();
+        $paymentMix = array_intersect_key(FeeCalculator::DEFAULT_PAYMENT_MIX, array_flip($methods)) ?: [$methods[0] => 100];
+
+        return [new FeeCalculator($rules, [], $vatBps), $paymentMix];
+    }
+
+    /**
+     * @param  array<string, mixed>  $snapshot
+     */
+    private function planFromSnapshot(array $snapshot): Plan
+    {
+        $plan = new Plan([
+            'slug' => $snapshot['plan'],
+            'commission_bps' => $snapshot['commission_bps'],
+            'per_ticket_fixed' => $snapshot['per_ticket_fixed'],
+            'per_ticket_cap' => $snapshot['per_ticket_cap'],
+            'per_event_price' => $snapshot['per_event_price'] ?? null,
+        ]);
+
+        return $plan->setRelation('commissionTiers', collect($snapshot['tiers'] ?? [])->map(fn (array $tier) => new PlanCommissionTier($tier)));
+    }
+}

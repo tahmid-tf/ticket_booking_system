@@ -1,86 +1,66 @@
-import { Head, router } from '@inertiajs/react';
+import { Head, InfiniteScroll, router } from '@inertiajs/react';
 import { SearchX, SlidersHorizontal } from 'lucide-react';
-import { useMemo, type ReactNode } from 'react';
-import { EventCard } from '@/components/event-card';
+import type { ReactNode } from 'react';
+import { EventCard, EventCardSkeleton } from '@/components/event-card';
 import { SearchBar } from '@/components/search-bar';
 import { Button } from '@/components/ui/button';
-import { Field, NativeSelect } from '@/components/ui/input';
+import { Field, Input, NativeSelect } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogTrigger } from '@/components/ui/overlay';
 import { EmptyState } from '@/components/ui/primitives';
-import { CATEGORIES, CITIES, EVENTS, lowestPrice } from '@/data/mock';
 import { useTrans } from '@/hooks/use-trans';
 import PublicLayout from '@/layouts/public-layout';
+import type { CategoryOption, CityOption, EventCardData, SearchFilters } from '@/lib/discovery';
 import { cn } from '@/lib/utils';
 
-interface Filters {
-    q?: string;
-    city?: string;
-    category?: string;
-    when?: string;
-    price?: string;
-}
+type Paginated<T> = { data: T[]; next_cursor: string | null };
+
+type EventsIndexProps = {
+    filters: SearchFilters;
+    events: Paginated<EventCardData>;
+    cities: CityOption[];
+    categories: CategoryOption[];
+};
 
 const WHEN = ['today', 'weekend', 'week', 'month'] as const;
 
-function matchesWhen(iso: string, when?: string): boolean {
-    if (!when) {
-        return true;
-    }
-
-    const start = new Date(iso);
-    const now = new Date();
-    const days = (start.getTime() - now.getTime()) / 86_400_000;
-
-    switch (when) {
-        case 'today':
-            return start.toDateString() === now.toDateString();
-        case 'weekend':
-            return days <= 7 && [5, 6].includes(start.getDay());
-        case 'week':
-            return days <= 7;
-        case 'month':
-            return days <= 31;
-        default:
-            return true;
-    }
-}
-
-export default function EventsIndex({ filters }: { filters: Filters }) {
+export default function EventsIndex({ filters, events, cities, categories }: EventsIndexProps) {
     const { t } = useTrans();
 
-    const results = useMemo(() => {
-        const q = filters.q?.toLowerCase().trim();
+    const apply = (changes: Partial<SearchFilters>) => {
+        const next: SearchFilters = { ...filters, ...changes };
 
-        return EVENTS.filter((event) => {
-            const price = lowestPrice(event);
+        if (changes.when) {
+            delete next.from;
+            delete next.to;
+        }
 
-            return (
-                (!q || `${event.title} ${event.venue} ${event.organizer.name}`.toLowerCase().includes(q)) &&
-                (!filters.city || event.city === filters.city) &&
-                (!filters.category || event.category === filters.category) &&
-                matchesWhen(event.startsAt, filters.when) &&
-                (!filters.price || (filters.price === 'free' ? price === 0 : price <= Number(filters.price) * 100))
-            );
-        }).sort((a, b) => a.startsAt.localeCompare(b.startsAt));
-    }, [filters]);
+        if (changes.from !== undefined || changes.to !== undefined) {
+            delete next.when;
+        }
 
-    const apply = (changes: Partial<Filters>) => {
-        const next = { ...filters, ...changes };
         const query = Object.fromEntries(Object.entries(next).filter(([, value]) => value));
 
-        router.get(route('events.index'), query, { preserveState: true, preserveScroll: true, replace: true });
+        router.get(route('events.index'), query, { preserveState: true, preserveScroll: true, replace: true, reset: ['events'] });
     };
 
-    const activeCount = ['city', 'category', 'when', 'price'].filter((key) => filters[key as keyof Filters]).length;
+    const activeCount = (['city', 'category', 'price', 'online', 'from', 'to'] as const).filter((key) => filters[key]).length;
+    const city = cities.find((option) => option.slug === filters.city);
+    const category = categories.find((option) => option.slug === filters.category);
+    const heading =
+        category && city
+            ? t(':category in :city', { category: category.name, city: city.name })
+            : city
+              ? t('Events in :city', { city: city.name })
+              : (category?.name ?? (filters.q ? t('Results for “:query”', { query: filters.q }) : t('Browse events')));
 
     const filterControls = (
         <div className="grid gap-5">
             <Field label={t('City')} htmlFor="filter-city">
                 <NativeSelect id="filter-city" value={filters.city ?? ''} onChange={(e) => apply({ city: e.target.value })}>
                     <option value="">{t('All cities')}</option>
-                    {CITIES.map((city) => (
-                        <option key={city} value={city}>
-                            {t(city)}
+                    {cities.map((option) => (
+                        <option key={option.slug} value={option.slug}>
+                            {option.name}
                         </option>
                     ))}
                 </NativeSelect>
@@ -88,9 +68,9 @@ export default function EventsIndex({ filters }: { filters: Filters }) {
             <Field label={t('Category')} htmlFor="filter-category">
                 <NativeSelect id="filter-category" value={filters.category ?? ''} onChange={(e) => apply({ category: e.target.value })}>
                     <option value="">{t('All categories')}</option>
-                    {CATEGORIES.map((category) => (
-                        <option key={category.id} value={category.id}>
-                            {t(category.label)}
+                    {categories.map((option) => (
+                        <option key={option.slug} value={option.slug}>
+                            {option.name}
                         </option>
                     ))}
                 </NativeSelect>
@@ -104,15 +84,33 @@ export default function EventsIndex({ filters }: { filters: Filters }) {
                     <option value="3000">{t('Under ৳3,000')}</option>
                 </NativeSelect>
             </Field>
+            <fieldset className="grid grid-cols-2 gap-3">
+                <legend className="col-span-2 mb-1.5 text-sm font-medium">{t('Dates')}</legend>
+                <Field label={t('From')} htmlFor="filter-from">
+                    <Input id="filter-from" type="date" value={filters.from ?? ''} onChange={(e) => apply({ from: e.target.value })} />
+                </Field>
+                <Field label={t('To')} htmlFor="filter-to">
+                    <Input id="filter-to" type="date" value={filters.to ?? ''} min={filters.from} onChange={(e) => apply({ to: e.target.value })} />
+                </Field>
+            </fieldset>
+            <label className="flex items-center gap-2 text-sm font-medium">
+                <input type="checkbox" className="size-4 accent-primary" checked={filters.online === '1'} onChange={(e) => apply({ online: e.target.checked ? '1' : '' })} />
+                {t('Online events only')}
+            </label>
+            {activeCount > 0 && (
+                <Button variant="ghost" size="sm" className="justify-self-start" onClick={() => router.get(route('events.index'), filters.q ? { q: filters.q } : {}, { reset: ['events'] })}>
+                    {t('Clear filters')}
+                </Button>
+            )}
         </div>
     );
 
     return (
         <>
-            <Head title={t('Browse events')} />
+            <Head title={heading} />
 
             <div className="mx-auto max-w-7xl px-4 py-6 sm:py-10">
-                <SearchBar defaultQuery={filters.q} defaultCity={filters.city} />
+                <SearchBar cities={cities} defaultQuery={filters.q} defaultCity={filters.city} keep={{ ...filters, q: undefined, city: undefined }} />
 
                 <div className="mt-4 flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
                     <Dialog>
@@ -129,7 +127,7 @@ export default function EventsIndex({ filters }: { filters: Filters }) {
                         <button
                             key={when}
                             type="button"
-                            onClick={() => apply({ when: filters.when === when ? undefined : when })}
+                            onClick={() => apply({ when: filters.when === when ? '' : when })}
                             className={cn(
                                 'h-9 shrink-0 rounded-full border px-4 text-sm font-medium',
                                 filters.when === when ? 'border-primary bg-primary text-primary-foreground' : 'hover:border-foreground/40',
@@ -146,21 +144,34 @@ export default function EventsIndex({ filters }: { filters: Filters }) {
                         <div className="sticky top-24">{filterControls}</div>
                     </aside>
 
-                    <section aria-live="polite">
-                        <p className="mb-4 text-sm text-muted-foreground">{t(':count events', { count: results.length })}</p>
-                        {results.length > 0 ? (
-                            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                                {results.map((event, index) => (
-                                    <EventCard key={event.id} event={event} priority={index < 3} />
+                    <section aria-labelledby="results-heading">
+                        <h1 id="results-heading" className="mb-4 text-2xl font-bold tracking-tight">
+                            {heading}
+                        </h1>
+                        {events.data.length > 0 ? (
+                            <InfiniteScroll
+                                data="events"
+                                buffer={600}
+                                className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
+                                loading={() => (
+                                    <>
+                                        <EventCardSkeleton />
+                                        <EventCardSkeleton />
+                                        <EventCardSkeleton />
+                                    </>
+                                )}
+                            >
+                                {events.data.map((event, index) => (
+                                    <EventCard key={event.ulid} event={event} priority={index < 3} />
                                 ))}
-                            </div>
+                            </InfiniteScroll>
                         ) : (
                             <EmptyState
                                 icon={<SearchX />}
                                 title={t('No events match')}
                                 body={t('Try another city or date, or clear the filters.')}
                                 action={
-                                    <Button variant="outline" onClick={() => router.get(route('events.index'))}>
+                                    <Button variant="outline" onClick={() => router.get(route('events.index'), {}, { reset: ['events'] })}>
                                         {t('Clear filters')}
                                     </Button>
                                 }

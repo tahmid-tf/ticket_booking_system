@@ -2,12 +2,19 @@
 
 namespace Tests\Feature;
 
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
+/**
+ * Pages still on mock data (seat picker, checkout, tickets) plus the shells of
+ * the discovery pages. Discovery behaviour lives in tests/Feature/Discovery.
+ */
 class PublicPagesTest extends TestCase
 {
+    use RefreshDatabase;
+
     /**
      * @return array<string, array{string, string}>
      */
@@ -16,7 +23,6 @@ class PublicPagesTest extends TestCase
         return [
             'home' => ['/', 'home'],
             'browse' => ['/events', 'events/index'],
-            'event' => ['/events/winter-sound-festival', 'events/show'],
             'seats' => ['/events/stand-up-dhaka-live/seats', 'events/seats'],
             'checkout' => ['/checkout/winter-sound-festival', 'checkout/show'],
             'success' => ['/checkout/winter-sound-festival/success', 'checkout/success'],
@@ -36,11 +42,11 @@ class PublicPagesTest extends TestCase
 
     public function test_browse_passes_only_known_filters(): void
     {
-        $this->get('/events?q=jazz&city=Dhaka&category=concerts&when=week&price=free&evil=1')
+        $this->get('/events?q=jazz&city=dhaka&category=concerts&when=week&price=free&evil=1')
             ->assertInertia(fn (Assert $page) => $page
                 ->where('filters', [
                     'q' => 'jazz',
-                    'city' => 'Dhaka',
+                    'city' => 'dhaka',
                     'category' => 'concerts',
                     'when' => 'week',
                     'price' => 'free',

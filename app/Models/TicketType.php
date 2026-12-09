@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Discovery\EventCatalog;
 use Database\Factories\TicketTypeFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -18,6 +19,12 @@ class TicketType extends Model
 {
     /** @use HasFactory<TicketTypeFactory> */
     use HasFactory, SoftDeletes;
+
+    protected static function booted(): void
+    {
+        static::saved(fn () => EventCatalog::flush());
+        static::deleted(fn () => EventCatalog::flush());
+    }
 
     /**
      * @return array<string, string>

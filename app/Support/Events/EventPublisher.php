@@ -10,6 +10,7 @@ use App\Models\GatewayFeeRule;
 use App\Models\Plan;
 use App\Models\TaxRule;
 use App\Models\User;
+use App\Support\Discovery\EventCatalog;
 use App\Support\RichText;
 use App\Support\SeatMaps\SeatMapLayout;
 use Illuminate\Support\Facades\DB;
@@ -164,12 +165,18 @@ class EventPublisher
      */
     public function markEnded(): int
     {
-        return Event::query()
+        $ended = Event::query()
             ->where('status', EventStatus::Published)
             ->where(fn ($query) => $query
                 ->where('ends_at', '<', now())
                 ->orWhere(fn ($query) => $query->whereNull('ends_at')->where('starts_at', '<', now()->subHours(6))))
             ->update(['status' => EventStatus::Ended]);
+
+        if ($ended > 0) {
+            EventCatalog::flush();
+        }
+
+        return $ended;
     }
 
     public static function uniqueSlug(string $title): string

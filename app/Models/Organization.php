@@ -91,6 +91,16 @@ class Organization extends Model implements HasMedia
     }
 
     /**
+     * Buyers following this organizer.
+     *
+     * @return BelongsToMany<User, $this>
+     */
+    public function followers(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'organization_follows')->withTimestamps();
+    }
+
+    /**
      * Venues this organizer added (shared venues have no organization).
      *
      * @return HasMany<Venue, $this>

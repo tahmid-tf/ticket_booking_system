@@ -118,4 +118,14 @@ class User extends Authenticatable implements FilamentUser
     {
         return $this->two_factor_confirmed_at !== null;
     }
+
+    /**
+     * Organizers this user follows.
+     *
+     * @return BelongsToMany<Organization, $this>
+     */
+    public function followedOrganizations(): BelongsToMany
+    {
+        return $this->belongsToMany(Organization::class, 'organization_follows')->withTimestamps();
+    }
 }

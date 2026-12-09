@@ -1,31 +1,103 @@
-import { Head, Link } from '@inertiajs/react';
-import { ArrowRight, BadgeCheck, Calculator, QrCode, ScanLine, ShieldCheck, Wallet, Zap } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { Head, Link, router } from '@inertiajs/react';
+import { ArrowRight, BadgeCheck, CalendarX, Calculator, LocateFixed, QrCode, ScanLine, ShieldCheck, Wallet, Zap } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { toast } from 'sonner';
 import { EventCard } from '@/components/event-card';
 import { SearchBar } from '@/components/search-bar';
 import { buttonVariants } from '@/components/ui/button';
-import { SectionHeading } from '@/components/ui/primitives';
-import { CATEGORIES, CITIES, EVENTS } from '@/data/mock';
+import { EmptyState, SectionHeading } from '@/components/ui/primitives';
 import { useTrans } from '@/hooks/use-trans';
 import PublicLayout from '@/layouts/public-layout';
+import type { CategoryCount, CategoryOption, CityOption, EventCardData } from '@/lib/discovery';
 import { cn } from '@/lib/utils';
 
-function within(days: number) {
-    const limit = Date.now() + days * 86_400_000;
+type Feed = {
+    featured: EventCardData[];
+    this_weekend: EventCardData[];
+    near_you: EventCardData[];
+    trending: EventCardData[];
+    categories: CategoryCount[];
+};
 
-    return EVENTS.filter((event) => new Date(event.startsAt).getTime() <= limit);
+type HomeProps = {
+    feed: Feed;
+    city: { slug: string; name: string } | null;
+    cities: CityOption[];
+    categories: CategoryOption[];
+};
+
+function SeeAll({ href }: { href: string }) {
+    const { t } = useTrans();
+
+    return (
+        <Link href={href} className="flex shrink-0 items-center gap-1 text-sm font-semibold text-primary hover:underline">
+            {t('See all')} <ArrowRight className="size-4" aria-hidden />
+        </Link>
+    );
 }
 
-export default function Home() {
+/**
+ * Horizontal swipe rail on phones, grid from tablet up.
+ */
+function EventRail({ events, priorityCount = 0 }: { events: EventCardData[]; priorityCount?: number }) {
+    return (
+        <div className="-mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-2 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-4">
+            {events.map((event, index) => (
+                <div key={event.ulid} className="w-72 shrink-0 snap-start sm:w-auto">
+                    <EventCard event={event} priority={index < priorityCount} />
+                </div>
+            ))}
+        </div>
+    );
+}
+
+function nearestCity(cities: CityOption[], latitude: number, longitude: number): CityOption | undefined {
+    const distance = (city: CityOption) => (city.latitude! - latitude) ** 2 + ((city.longitude! - longitude) * Math.cos((latitude * Math.PI) / 180)) ** 2;
+
+    return cities.filter((city) => city.latitude !== null && city.longitude !== null).sort((a, b) => distance(a) - distance(b))[0];
+}
+
+export default function Home({ feed, city, cities }: HomeProps) {
     const { t } = useTrans();
-    const thisWeek = within(7);
-    const trending = EVENTS.filter((event) => event.sellingFast);
+    const [locating, setLocating] = useState(false);
+
+    const chooseCity = (slug: string | null) => {
+        router.get(route('home'), { city: slug ?? '' }, { preserveScroll: true, only: ['feed', 'city'] });
+    };
+
+    const locate = () => {
+        if (!('geolocation' in navigator)) {
+            toast.error(t('Location is not available on this device.'));
+            return;
+        }
+
+        setLocating(true);
+        navigator.geolocation.getCurrentPosition(
+            ({ coords }) => {
+                setLocating(false);
+                const closest = nearestCity(cities, coords.latitude, coords.longitude);
+
+                if (closest) {
+                    chooseCity(closest.slug);
+                }
+            },
+            () => {
+                setLocating(false);
+                toast.error(t('We could not get your location. Pick a city instead.'));
+            },
+            { maximumAge: 600_000, timeout: 10_000 },
+        );
+    };
 
     const promises = [
         { icon: Wallet, title: t('Every fee shown upfront'), body: t('The price you see is the price you pay. No surprises at checkout.') },
         { icon: QrCode, title: t('QR code and barcode'), body: t('Tickets by email, SMS and phone wallet, scannable by any device.') },
         { icon: ShieldCheck, title: t('Fair access'), body: t('Purchase limits and verified phones keep scalpers out.') },
     ];
+
+    const lead = feed.featured.length > 0 ? 'featured' : feed.this_weekend.length > 0 ? 'this_weekend' : 'trending';
+    const isEmpty = feed.featured.length + feed.this_weekend.length + feed.trending.length + feed.near_you.length === 0;
+    const activeCategories = feed.categories.filter((category) => category.count > 0);
 
     return (
         <>
@@ -36,65 +108,103 @@ export default function Home() {
                 <div className="mx-auto max-w-7xl px-4 pt-10 pb-12 sm:pt-20 sm:pb-16">
                     <h1 className="max-w-3xl text-4xl font-bold tracking-tight text-balance sm:text-6xl">{t("What's on in Bangladesh")}</h1>
                     <p className="mt-4 max-w-xl text-lg text-muted-foreground">{t('Concerts, comedy, festivals and more. Pay with bKash or card, get your ticket in seconds.')}</p>
-                    <SearchBar size="lg" className="mt-8 max-w-3xl" />
-                    <div className="mt-5 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]" aria-label={t('Popular cities')}>
-                        {CITIES.map((city) => (
-                            <Link
-                                key={city}
-                                href={route('events.index', { city })}
-                                className="shrink-0 rounded-full border bg-background px-4 py-1.5 text-sm font-medium hover:border-primary hover:text-primary"
-                            >
-                                {t(city)}
-                            </Link>
-                        ))}
+                    <SearchBar cities={cities} defaultCity={city?.slug} size="lg" className="mt-8 max-w-3xl" />
+                    <div className="mt-5 flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none]" role="group" aria-label={t('Choose your city')}>
+                        <button
+                            type="button"
+                            onClick={locate}
+                            disabled={locating}
+                            className="flex shrink-0 items-center gap-1.5 rounded-full border bg-background px-4 py-1.5 text-sm font-medium hover:border-primary hover:text-primary disabled:opacity-60"
+                        >
+                            <LocateFixed className={cn('size-4', locating && 'animate-pulse')} aria-hidden /> {t('Near me')}
+                        </button>
+                        {cities.map((option) => {
+                            const active = city?.slug === option.slug;
+
+                            return (
+                                <button
+                                    key={option.slug}
+                                    type="button"
+                                    onClick={() => chooseCity(active ? null : option.slug)}
+                                    aria-pressed={active}
+                                    className={cn(
+                                        'shrink-0 rounded-full border px-4 py-1.5 text-sm font-medium',
+                                        active ? 'border-primary bg-primary text-primary-foreground' : 'bg-background hover:border-primary hover:text-primary',
+                                    )}
+                                >
+                                    {option.name}
+                                </button>
+                            );
+                        })}
                     </div>
                 </div>
             </section>
 
             <div className="mx-auto max-w-7xl space-y-14 px-4 py-12">
-                <section>
-                    <SectionHeading
-                        title={t('This week')}
+                {isEmpty && (
+                    <EmptyState
+                        icon={<CalendarX />}
+                        title={t('No upcoming events yet')}
+                        body={t('New events are added every day. Check back soon, or list your own.')}
                         action={
-                            <Link href={route('events.index', { when: 'week' })} className="flex items-center gap-1 text-sm font-semibold text-primary hover:underline">
-                                {t('See all')} <ArrowRight className="size-4" aria-hidden />
+                            <Link href={route('pricing')} className={cn(buttonVariants({ variant: 'outline' }))}>
+                                {t('Sell tickets')}
                             </Link>
                         }
                     />
-                    <div className="-mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-2 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-4">
-                        {thisWeek.map((event, index) => (
-                            <div key={event.id} className="w-72 shrink-0 snap-start sm:w-auto">
-                                <EventCard event={event} priority={index < 2} />
-                            </div>
-                        ))}
-                    </div>
-                </section>
+                )}
 
-                <section>
-                    <SectionHeading title={t('Browse by category')} />
-                    <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                        {CATEGORIES.map((category) => (
-                            <li key={category.id}>
-                                <Link
-                                    href={route('events.index', { category: category.id })}
-                                    className="flex h-20 items-end rounded-2xl p-4 font-semibold text-white transition-transform hover:-translate-y-0.5"
-                                    style={{ background: `linear-gradient(135deg, oklch(0.62 0.17 ${category.hue}), oklch(0.4 0.15 ${(category.hue + 40) % 360}))` }}
-                                >
-                                    {t(category.label)}
-                                </Link>
-                            </li>
-                        ))}
-                    </ul>
-                </section>
+                {feed.featured.length > 0 && (
+                    <section>
+                        <SectionHeading title={t('Featured')} action={<SeeAll href={route('events.index')} />} />
+                        <EventRail events={feed.featured} priorityCount={lead === 'featured' ? 2 : 0} />
+                    </section>
+                )}
 
-                <section>
-                    <SectionHeading title={t('Trending now')} />
-                    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                        {trending.map((event) => (
-                            <EventCard key={event.id} event={event} />
-                        ))}
-                    </div>
-                </section>
+                {city && (
+                    <section>
+                        <SectionHeading title={t('Near you in :city', { city: city.name })} action={feed.near_you.length > 0 && <SeeAll href={route('events.index', { city: city.slug })} />} />
+                        {feed.near_you.length > 0 ? (
+                            <EventRail events={feed.near_you} />
+                        ) : (
+                            <p className="rounded-2xl border border-dashed p-6 text-sm text-muted-foreground">{t('No upcoming events in :city yet. Try another city.', { city: city.name })}</p>
+                        )}
+                    </section>
+                )}
+
+                {feed.this_weekend.length > 0 && (
+                    <section>
+                        <SectionHeading title={t('This weekend')} action={<SeeAll href={route('events.index', { when: 'weekend' })} />} />
+                        <EventRail events={feed.this_weekend} priorityCount={lead === 'this_weekend' ? 2 : 0} />
+                    </section>
+                )}
+
+                {activeCategories.length > 0 && (
+                    <section>
+                        <SectionHeading title={t('Browse by category')} />
+                        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                            {activeCategories.map((category) => (
+                                <li key={category.slug}>
+                                    <Link
+                                        href={route('events.index', { category: category.slug })}
+                                        className="flex h-20 flex-col justify-end rounded-2xl p-4 text-white transition-transform hover:-translate-y-0.5"
+                                        style={{ background: `linear-gradient(135deg, oklch(0.55 0.17 ${category.hue}), oklch(0.38 0.15 ${(category.hue + 40) % 360}))` }}
+                                    >
+                                        <span className="font-semibold">{category.name}</span>
+                                        <span className="text-xs text-white/85">{t(':count events', { count: category.count })}</span>
+                                    </Link>
+                                </li>
+                            ))}
+                        </ul>
+                    </section>
+                )}
+
+                {feed.trending.length > 0 && (
+                    <section>
+                        <SectionHeading title={t('Trending now')} />
+                        <EventRail events={feed.trending} priorityCount={lead === 'trending' ? 2 : 0} />
+                    </section>
+                )}
 
                 <section aria-label={t('Why buy here')}>
                     <ul className="grid gap-4 sm:grid-cols-3">

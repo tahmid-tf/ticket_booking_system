@@ -1,33 +1,87 @@
-import { Head, router } from '@inertiajs/react';
-import { Armchair, BadgeCheck, CalendarDays, Clock, Info, MapPin, Share2, ShieldCheck, Ticket } from 'lucide-react';
+import { Head, Link, router } from '@inertiajs/react';
+import { AlertTriangle, Armchair, BadgeCheck, CalendarDays, Eye, Info, MapPin, Share2, ShieldCheck, Ticket, Video } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
-import { EventPoster } from '@/components/event-card';
+import { EventCard, EventPoster } from '@/components/event-card';
+import { ClientMap } from '@/components/event-wizard/shared';
+import { FollowButton } from '@/components/follow-button';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { QuantityStepper } from '@/components/ui/controls';
 import { Badge, Card } from '@/components/ui/primitives';
-import { findEvent } from '@/data/mock';
 import { useTrans } from '@/hooks/use-trans';
 import PublicLayout from '@/layouts/public-layout';
-import { formatEventDate, formatTime } from '@/lib/dates';
+import { formatEventDate, formatLongDate, formatTime } from '@/lib/dates';
+import type { CoverImages, EventCardData } from '@/lib/discovery';
 import { formatMoney } from '@/lib/money';
 import { cn } from '@/lib/utils';
 
-export default function EventShow({ slug }: { slug: string }) {
+type PublicTicketType = {
+    id: number;
+    name: string;
+    description: string | null;
+    buyer_price: number;
+    remaining: number;
+    min_per_order: number;
+    max_per_order: number;
+    sold_out: boolean;
+    on_sale: boolean;
+    sales_start_at: string | null;
+};
+
+type PublicEvent = {
+    ulid: string;
+    slug: string;
+    title: string;
+    summary: string | null;
+    description: string | null;
+    lineup: string[];
+    tags: string[];
+    status: 'draft' | 'in_review' | 'published' | 'cancelled' | 'ended';
+    starts_at: string | null;
+    ends_at: string | null;
+    doors_at: string | null;
+    sessions: { name: string; starts_at: string; ends_at: string | null }[];
+    is_online: boolean;
+    venue: { name: string; address: string | null; latitude: number | null; longitude: number | null } | null;
+    city: { slug: string; name: string } | null;
+    category: { slug: string; name: string; hue: number } | null;
+    organizer: { name: string; slug: string; logo_url: string | null; verified: boolean; events_count: number; followers_count: number; is_following: boolean };
+    cover: CoverImages | null;
+    is_on_sale: boolean;
+    sales_start_at: string | null;
+    is_seated: boolean;
+    cancellation_reason: string | null;
+    ticket_types: PublicTicketType[];
+};
+
+export default function EventShow({ event, isPreview, related }: { event: PublicEvent; isPreview: boolean; related: EventCardData[] }) {
     const { t, locale } = useTrans();
-    const event = findEvent(slug);
-    const [quantities, setQuantities] = useState<Record<string, number>>({});
+    const [quantities, setQuantities] = useState<Record<number, number>>({});
+    const [showMap, setShowMap] = useState(false);
 
     const selected = useMemo(
-        () => event.ticketTypes.map((type) => ({ type, quantity: quantities[type.id] ?? 0 })).filter((line) => line.quantity > 0),
+        () => event.ticket_types.map((type) => ({ type, quantity: quantities[type.id] ?? 0 })).filter((line) => line.quantity > 0),
         [event, quantities],
     );
     const count = selected.reduce((sum, line) => sum + line.quantity, 0);
-    const total = selected.reduce((sum, line) => sum + line.type.buyerPrice * line.quantity, 0);
+    const total = selected.reduce((sum, line) => sum + line.type.buyer_price * line.quantity, 0);
+    const purchasable = event.is_on_sale && event.ticket_types.some((type) => type.on_sale && !type.sold_out);
+    const place = event.venue ? [event.venue.name, event.venue.address].filter(Boolean).join(', ') : null;
+
+    const closedNotice =
+        event.status === 'cancelled'
+            ? t('This event has been cancelled.')
+            : event.status === 'ended'
+              ? t('This event has ended.')
+              : !event.is_on_sale && event.sales_start_at
+                ? t('Tickets go on sale :date at :time.', { date: formatLongDate(event.sales_start_at, locale), time: formatTime(event.sales_start_at, locale) })
+                : !event.is_on_sale && event.status === 'published'
+                  ? t('Ticket sales have closed.')
+                  : null;
 
     const checkout = () => {
         const tickets = Object.fromEntries(selected.map((line) => [line.type.id, line.quantity]));
-        router.get(route(event.seated ? 'events.seats' : 'checkout.show', event.slug), { tickets });
+        router.get(route(event.is_seated ? 'events.seats' : 'checkout.show', event.slug), { tickets });
     };
 
     const share = async () => {
@@ -44,41 +98,70 @@ export default function EventShow({ slug }: { slug: string }) {
 
     return (
         <>
-            <Head title={event.title}>
-                <meta name="description" content={event.description} />
-            </Head>
+            <Head title={event.title} />
+
+            {isPreview && (
+                <div className="border-b bg-warning/15 px-4 py-2.5 text-center text-sm font-medium">
+                    <Eye className="mr-1.5 inline size-4" aria-hidden />
+                    {t('Preview: only your team can see this page until the event is published.')}
+                </div>
+            )}
 
             <div className="mx-auto max-w-7xl px-0 sm:px-4 sm:pt-6">
-                <EventPoster event={event} size="lg" className="aspect-[16/9] sm:aspect-[21/8] sm:rounded-3xl" />
+                <EventPoster title={event.title} hue={event.category?.hue} cover={event.cover} size="lg" priority className="aspect-[16/9] sm:aspect-[21/8] sm:rounded-3xl" />
             </div>
 
             <div className="mx-auto grid max-w-7xl gap-10 px-4 pt-6 pb-32 lg:grid-cols-[1fr_24rem] lg:pb-16">
                 <article className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                        {event.sellingFast && <Badge>{t('Selling fast')}</Badge>}
-                        {event.seated && (
+                        {event.category && (
+                            <Link href={route('events.index', { category: event.category.slug })} className="rounded-full bg-accent px-3 py-1 text-xs font-semibold text-accent-foreground hover:underline">
+                                {event.category.name}
+                            </Link>
+                        )}
+                        {event.is_seated && (
                             <Badge variant="secondary">
                                 <Armchair /> {t('Reserved seating')}
                             </Badge>
                         )}
+                        {event.is_online && (
+                            <Badge variant="secondary">
+                                <Video /> {t('Online event')}
+                            </Badge>
+                        )}
                     </div>
                     <h1 className="mt-3 text-3xl font-bold tracking-tight text-balance sm:text-4xl">{event.title}</h1>
+                    {event.summary && <p className="mt-3 text-lg text-muted-foreground">{event.summary}</p>}
+
+                    {closedNotice && (
+                        <p className={cn('mt-6 flex items-start gap-2 rounded-2xl p-4 text-sm font-medium', event.status === 'cancelled' ? 'bg-destructive/10 text-destructive' : 'bg-muted')} role="status">
+                            <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
+                            <span>
+                                {closedNotice}
+                                {event.cancellation_reason && <span className="mt-1 block font-normal">{event.cancellation_reason}</span>}
+                            </span>
+                        </p>
+                    )}
 
                     <ul className="mt-6 grid gap-4 sm:grid-cols-2">
+                        {event.starts_at && (
+                            <li className="flex gap-3">
+                                <CalendarDays className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden />
+                                <div>
+                                    <p className="font-medium">{formatEventDate(event.starts_at, locale)}</p>
+                                    <p className="text-sm text-muted-foreground">
+                                        {formatTime(event.starts_at, locale)}
+                                        {event.ends_at && ` – ${formatTime(event.ends_at, locale)}`}
+                                        {event.doors_at && ` · ${t('Doors :time', { time: formatTime(event.doors_at, locale) })}`}
+                                    </p>
+                                </div>
+                            </li>
+                        )}
                         <li className="flex gap-3">
-                            <CalendarDays className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden />
+                            {event.is_online ? <Video className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden /> : <MapPin className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden />}
                             <div>
-                                <p className="font-medium">{formatEventDate(event.startsAt, locale)}</p>
-                                <p className="text-sm text-muted-foreground">
-                                    {formatTime(event.startsAt, locale)} · {t('Doors :time', { time: formatTime(event.doorsAt, locale) })}
-                                </p>
-                            </div>
-                        </li>
-                        <li className="flex gap-3">
-                            <MapPin className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden />
-                            <div>
-                                <p className="font-medium">{event.venue}</p>
-                                <p className="text-sm text-muted-foreground">{event.address}</p>
+                                <p className="font-medium">{event.is_online ? t('Online event') : (event.venue?.name ?? t('Venue to be announced'))}</p>
+                                <p className="text-sm text-muted-foreground">{event.is_online ? t('The joining link arrives with your ticket.') : [event.venue?.address, event.city?.name].filter(Boolean).join(', ')}</p>
                             </div>
                         </li>
                     </ul>
@@ -87,20 +170,45 @@ export default function EventShow({ slug }: { slug: string }) {
                         <Button variant="outline" size="sm" onClick={share}>
                             <Share2 /> {t('Share')}
                         </Button>
-                        <a
-                            className={cn(buttonVariants({ variant: 'outline', size: 'sm' }))}
-                            href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${event.venue}, ${event.address}`)}`}
-                            target="_blank"
-                            rel="noreferrer"
-                        >
-                            <MapPin /> {t('Directions')}
-                        </a>
+                        {place && (
+                            <a
+                                className={cn(buttonVariants({ variant: 'outline', size: 'sm' }))}
+                                href={
+                                    event.venue?.latitude
+                                        ? `https://www.google.com/maps/search/?api=1&query=${event.venue.latitude},${event.venue.longitude}`
+                                        : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}`
+                                }
+                                target="_blank"
+                                rel="noreferrer"
+                            >
+                                <MapPin /> {t('Directions')}
+                            </a>
+                        )}
                     </div>
 
-                    <section className="mt-10">
-                        <h2 className="text-xl font-bold">{t('About')}</h2>
-                        <p className="mt-3 leading-relaxed text-muted-foreground">{event.description}</p>
-                    </section>
+                    {event.sessions.length > 1 && (
+                        <section className="mt-10">
+                            <h2 className="text-xl font-bold">{t('Schedule')}</h2>
+                            <ul className="mt-3 divide-y rounded-2xl border">
+                                {event.sessions.map((session) => (
+                                    <li key={session.starts_at} className="flex flex-wrap justify-between gap-2 p-4 text-sm">
+                                        <span className="font-medium">{session.name}</span>
+                                        <span className="text-muted-foreground">
+                                            {formatEventDate(session.starts_at, locale)} · {formatTime(session.starts_at, locale)}
+                                        </span>
+                                    </li>
+                                ))}
+                            </ul>
+                        </section>
+                    )}
+
+                    {event.description && (
+                        <section className="mt-10">
+                            <h2 className="text-xl font-bold">{t('About')}</h2>
+                            {/* Sanitised to an allowlist on save (App\Support\RichText). */}
+                            <div className="rich-text mt-3 text-muted-foreground" dangerouslySetInnerHTML={{ __html: event.description }} />
+                        </section>
+                    )}
 
                     {event.lineup.length > 0 && (
                         <section className="mt-10">
@@ -115,17 +223,50 @@ export default function EventShow({ slug }: { slug: string }) {
                         </section>
                     )}
 
+                    {event.venue?.latitude && event.venue.longitude && (
+                        <section className="mt-10">
+                            <h2 className="text-xl font-bold">{t('Venue')}</h2>
+                            {showMap ? (
+                                <ClientMap
+                                    center={{ lat: event.venue.latitude, lng: event.venue.longitude }}
+                                    pin={{ lat: event.venue.latitude, lng: event.venue.longitude }}
+                                    className="mt-3 h-64 overflow-hidden rounded-2xl border"
+                                />
+                            ) : (
+                                <button
+                                    type="button"
+                                    onClick={() => setShowMap(true)}
+                                    className="mt-3 flex h-40 w-full flex-col items-center justify-center gap-2 rounded-2xl border border-dashed bg-muted/40 text-sm font-medium hover:bg-muted"
+                                >
+                                    <MapPin className="size-5 text-primary" aria-hidden />
+                                    {t('Show map')}
+                                </button>
+                            )}
+                        </section>
+                    )}
+
                     <section className="mt-10">
                         <h2 className="text-xl font-bold">{t('Organizer')}</h2>
-                        <Card className="mt-3 flex items-center gap-4 p-4">
-                            <div className="grid size-12 place-items-center rounded-full bg-accent text-lg font-bold text-accent-foreground">{event.organizer.name.charAt(0)}</div>
-                            <div className="min-w-0">
-                                <p className="flex items-center gap-1.5 font-semibold">
-                                    {event.organizer.name}
-                                    {event.organizer.verified && <BadgeCheck className="size-4 text-primary" aria-label={t('Verified')} />}
-                                </p>
-                                <p className="text-sm text-muted-foreground">{t(':count events hosted', { count: event.organizer.events })}</p>
-                            </div>
+                        <Card className="mt-3 flex flex-wrap items-center gap-4 p-4">
+                            <Link href={route('organizers.show', event.organizer.slug)} className="flex min-w-0 flex-1 items-center gap-4">
+                                {event.organizer.logo_url ? (
+                                    <img src={event.organizer.logo_url} alt="" className="size-12 rounded-full object-cover" loading="lazy" width={48} height={48} />
+                                ) : (
+                                    <div className="grid size-12 shrink-0 place-items-center rounded-full bg-accent text-lg font-bold text-accent-foreground" aria-hidden>
+                                        {event.organizer.name.charAt(0)}
+                                    </div>
+                                )}
+                                <div className="min-w-0">
+                                    <p className="flex items-center gap-1.5 font-semibold hover:underline">
+                                        <span className="truncate">{event.organizer.name}</span>
+                                        {event.organizer.verified && <BadgeCheck className="size-4 shrink-0 text-primary" aria-label={t('Verified')} />}
+                                    </p>
+                                    <p className="text-sm text-muted-foreground">
+                                        {t(':count events hosted', { count: event.organizer.events_count })} · {t(':count followers', { count: event.organizer.followers_count })}
+                                    </p>
+                                </div>
+                            </Link>
+                            <FollowButton slug={event.organizer.slug} following={event.organizer.is_following} />
                         </Card>
                     </section>
 
@@ -149,24 +290,26 @@ export default function EventShow({ slug }: { slug: string }) {
                         </p>
 
                         <ul className="mt-4 divide-y">
-                            {event.ticketTypes.map((type) => {
-                                const soldOut = type.remaining === 0;
+                            {event.ticket_types.map((type) => {
+                                const unavailable = type.sold_out || !type.on_sale;
 
                                 return (
-                                    <li key={type.id} className={cn('flex items-center gap-3 py-4', soldOut && 'opacity-60')}>
+                                    <li key={type.id} className={cn('flex items-center gap-3 py-4', unavailable && 'opacity-60')}>
                                         <div className="min-w-0 flex-1">
                                             <p className="font-semibold">{type.name}</p>
-                                            <p className="text-sm text-muted-foreground">{type.description}</p>
-                                            <p className="mt-1 font-semibold tabular-nums">{type.buyerPrice === 0 ? t('Free') : formatMoney(type.buyerPrice, { locale })}</p>
-                                            {!soldOut && type.remaining < 50 && <p className="text-xs font-medium text-destructive">{t('Only :count left', { count: type.remaining })}</p>}
+                                            {type.description && <p className="text-sm text-muted-foreground">{type.description}</p>}
+                                            <p className="mt-1 font-semibold tabular-nums">{type.buyer_price === 0 ? t('Free') : formatMoney(type.buyer_price, { locale })}</p>
+                                            {!unavailable && type.remaining < 50 && <p className="text-xs font-medium text-destructive">{t('Only :count left', { count: type.remaining })}</p>}
                                         </div>
-                                        {soldOut ? (
+                                        {type.sold_out ? (
                                             <Badge variant="secondary">{t('Sold out')}</Badge>
+                                        ) : !type.on_sale ? (
+                                            <Badge variant="secondary">{type.sales_start_at && event.is_on_sale ? t('Soon') : t('Not on sale')}</Badge>
                                         ) : (
                                             <QuantityStepper
                                                 label={type.name}
                                                 value={quantities[type.id] ?? 0}
-                                                max={Math.min(type.maxPerOrder, type.remaining)}
+                                                max={Math.min(type.max_per_order, type.remaining)}
                                                 onChange={(value) => setQuantities((current) => ({ ...current, [type.id]: value }))}
                                             />
                                         )}
@@ -180,31 +323,46 @@ export default function EventShow({ slug }: { slug: string }) {
                                 <span className="text-sm text-muted-foreground">{t(':count tickets', { count })}</span>
                                 <span className="text-xl font-bold tabular-nums">{formatMoney(total, { locale })}</span>
                             </div>
-                            <Button size="lg" className="mt-4 w-full" disabled={count === 0} onClick={checkout}>
-                                {event.seated ? t('Choose seats') : t('Get tickets')}
+                            <Button size="lg" className="mt-4 w-full" disabled={count === 0 || !purchasable} onClick={checkout}>
+                                {event.is_seated ? t('Choose seats') : t('Get tickets')}
                             </Button>
                         </div>
                     </Card>
                 </aside>
             </div>
 
-            <div className="fixed inset-x-0 bottom-16 z-30 border-t bg-background/95 p-3 backdrop-blur-md md:bottom-0 lg:hidden">
-                <div className="mx-auto flex max-w-7xl items-center gap-4 px-1">
-                    <div className="min-w-0 flex-1">
-                        <p className="text-xs text-muted-foreground">{count > 0 ? t(':count tickets', { count }) : t('All-in price')}</p>
-                        <p className="text-lg font-bold tabular-nums">{count > 0 ? formatMoney(total, { locale }) : '—'}</p>
+            {related.length > 0 && (
+                <section className="mx-auto max-w-7xl px-4 pb-32 lg:pb-16" aria-labelledby="related-heading">
+                    <h2 id="related-heading" className="mb-4 text-xl font-bold">
+                        {t('You might also like')}
+                    </h2>
+                    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                        {related.map((card) => (
+                            <EventCard key={card.ulid} event={card} />
+                        ))}
                     </div>
-                    {count > 0 ? (
-                        <Button size="lg" onClick={checkout}>
-                            {event.seated ? t('Choose seats') : t('Get tickets')}
-                        </Button>
-                    ) : (
-                        <a href="#tickets" className={cn(buttonVariants({ size: 'lg' }))}>
-                            {t('Select tickets')}
-                        </a>
-                    )}
+                </section>
+            )}
+
+            {purchasable && (
+                <div className="fixed inset-x-0 bottom-16 z-30 border-t bg-background/95 p-3 backdrop-blur-md md:bottom-0 lg:hidden">
+                    <div className="mx-auto flex max-w-7xl items-center gap-4 px-1">
+                        <div className="min-w-0 flex-1">
+                            <p className="text-xs text-muted-foreground">{count > 0 ? t(':count tickets', { count }) : t('All-in price')}</p>
+                            <p className="text-lg font-bold tabular-nums">{count > 0 ? formatMoney(total, { locale }) : '—'}</p>
+                        </div>
+                        {count > 0 ? (
+                            <Button size="lg" onClick={checkout}>
+                                {event.is_seated ? t('Choose seats') : t('Get tickets')}
+                            </Button>
+                        ) : (
+                            <a href="#tickets" className={cn(buttonVariants({ size: 'lg' }))}>
+                                {t('Select tickets')}
+                            </a>
+                        )}
+                    </div>
                 </div>
-            </div>
+            )}
         </>
     );
 }

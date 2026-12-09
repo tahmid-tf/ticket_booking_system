@@ -1,3 +1,5 @@
+import type { EventCardData } from '@/lib/discovery';
+
 /**
  * Mock catalogue for Phase 1 screens. Replaced by real Inertia props in Phase 6.
  * Prices are paisa; buyer-facing prices are computed all-in via lib/fees.
@@ -248,4 +250,26 @@ export function lowestPrice(event: MockEvent): number {
 
 export function categoryHue(category: CategoryId): number {
     return CATEGORIES.find((c) => c.id === category)?.hue ?? 345;
+}
+
+/**
+ * Shape a mock event like a real catalog card (styleguide only).
+ */
+export function toCard(event: MockEvent): EventCardData {
+    return {
+        ulid: event.id,
+        slug: event.slug,
+        title: event.title,
+        starts_at: event.startsAt,
+        venue: event.venue,
+        city: { slug: event.city.toLowerCase(), name: event.city },
+        is_online: false,
+        category: { slug: event.category, name: event.category, hue: categoryHue(event.category) },
+        organizer: { name: event.organizer.name, slug: event.organizer.name.toLowerCase(), verified: event.organizer.verified },
+        cover: null,
+        min_price: lowestPrice(event),
+        sold_out: false,
+        selling_fast: event.sellingFast,
+        is_seated: event.seated,
+    };
 }
