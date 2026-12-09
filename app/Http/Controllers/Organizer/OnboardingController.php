@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Organizer;
 use App\Enums\KycStatus;
 use App\Enums\OrganizationRole;
 use App\Enums\PayoutAccountType;
-use App\Enums\SubscriptionStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Organizer\StoreOrganizationRequest;
 use App\Http\Requests\Organizer\StorePayoutAccountRequest;
@@ -13,6 +12,7 @@ use App\Http\Requests\Organizer\StorePlanChoiceRequest;
 use App\Http\Requests\Organizer\StoreVerificationRequest;
 use App\Models\Organization;
 use App\Models\Plan;
+use App\Support\Billing\SubscriptionBilling;
 use App\Support\PhoneNumber;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -71,7 +71,7 @@ class OnboardingController extends Controller
                 'email' => $request->user()->email,
                 'phone' => $request->user()->phone,
             ],
-            'plans' => Plan::available()->get()->map(fn (Plan $plan) => [
+            'plans' => Plan::available()->whereNull('per_event_price')->get()->map(fn (Plan $plan) => [
                 'slug' => $plan->slug,
                 'name' => $plan->name,
                 'description' => $plan->description,
@@ -167,31 +167,18 @@ class OnboardingController extends Controller
         return redirect()->route('organizer.onboarding', ['step' => 'plan']);
     }
 
-    public function storePlan(StorePlanChoiceRequest $request): RedirectResponse
+    public function storePlan(StorePlanChoiceRequest $request, SubscriptionBilling $billing): RedirectResponse
     {
         $organization = $request->user()->resolveCurrentOrganization();
         $plan = Plan::where('slug', $request->string('plan'))->firstOrFail();
 
-        // Monthly paid plans wait for their first payment (Phase 4); until then Starter rates apply.
-        $status = $plan->monthly_price > 0 ? SubscriptionStatus::Incomplete : SubscriptionStatus::Active;
+        $change = $billing->changePlan($organization, $plan, $request->user());
 
-        DB::transaction(function () use ($organization, $plan, $status) {
-            $organization->subscriptions()
-                ->whereIn('status', [SubscriptionStatus::Incomplete, SubscriptionStatus::Active])
-                ->update(['status' => SubscriptionStatus::Cancelled, 'cancelled_at' => now()]);
+        if ($change->needsPayment()) {
+            return redirect()->route('organizer.billing.invoices.show', $change->invoice)
+                ->with('success', __('You are set up. :plan starts once its first payment is made; Starter rates apply until then.', ['plan' => $plan->name]));
+        }
 
-            $organization->subscriptions()->create([
-                'plan_id' => $plan->id,
-                'status' => $status,
-                'current_period_start' => now(),
-                'current_period_end' => now()->addMonth(),
-            ]);
-        });
-
-        $message = $status === SubscriptionStatus::Incomplete
-            ? __('You are set up. :plan starts once its first payment is made; Starter rates apply until then.', ['plan' => $plan->name])
-            : __('You are set up. You can create events while we verify your documents.');
-
-        return redirect()->route('organizer.dashboard')->with('success', $message);
+        return redirect()->route('organizer.dashboard')->with('success', __('You are set up. You can create events while we verify your documents.'));
     }
 }

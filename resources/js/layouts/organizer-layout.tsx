@@ -1,5 +1,5 @@
 import { Link, usePage } from '@inertiajs/react';
-import { BarChart3, CalendarDays, Clock, Menu, Plus, ScanLine, Settings, ShieldAlert, Ticket, Users, Wallet } from 'lucide-react';
+import { BarChart3, CalendarDays, Clock, CreditCard, Menu, Plus, ScanLine, Settings, ShieldAlert, Ticket, Users, Wallet } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Toaster } from 'sonner';
 import { FlashToasts } from '@/components/flash-toasts';
@@ -14,6 +14,8 @@ import type { SharedProps } from '@/types';
 
 function SidebarNav() {
     const { t } = useTrans();
+    const { organization } = usePage<SharedProps>().props;
+    const canBill = organization?.role === 'owner' || organization?.role === 'finance';
 
     // Items without a route yet arrive in later phases (events: 5, orders/attendees: 10, check-in: 9).
     const items = [
@@ -24,13 +26,14 @@ function SidebarNav() {
         { route: null, label: t('Check-in'), icon: ScanLine },
         { route: null, label: t('Payouts'), icon: Wallet },
         { route: 'organizer.team', label: t('Team'), icon: Users },
+        ...(canBill ? [{ route: 'organizer.billing', label: t('Billing'), icon: CreditCard }] : []),
         { route: 'settings.profile', label: t('Settings'), icon: Settings },
     ];
 
     return (
         <nav className="flex flex-col gap-1" aria-label={t('Organizer')}>
             {items.map(({ route: name, label, icon: Icon }) => {
-                const current = name !== null && route().current(name);
+                const current = name !== null && route().current(name + '*');
                 const classes = cn(
                     'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground',
                     name ? 'hover:bg-muted hover:text-foreground' : 'cursor-default opacity-60',
@@ -112,7 +115,10 @@ export default function OrganizerLayout({ children, title }: { children: ReactNo
                 <div className="mt-auto rounded-xl border bg-card p-4 text-sm">
                     <p className="font-semibold">{t(':plan plan', { plan: organization?.plan ?? 'Starter' })}</p>
                     <p className="mt-1 text-muted-foreground">{t('Upgrade for seat maps and faster payouts.')}</p>
-                    <Link href={route('pricing')} className="mt-3 inline-block font-semibold text-primary hover:underline">
+                    <Link
+                        href={organization?.role === 'owner' || organization?.role === 'finance' ? route('organizer.billing') : route('pricing')}
+                        className="mt-3 inline-block font-semibold text-primary hover:underline"
+                    >
                         {t('Compare plans')}
                     </Link>
                 </div>

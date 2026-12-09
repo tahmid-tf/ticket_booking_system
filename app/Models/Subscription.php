@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['organization_id', 'plan_id', 'status', 'current_period_start', 'current_period_end', 'cancelled_at', 'gateway', 'gateway_reference'])]
+#[Fillable(['organization_id', 'plan_id', 'scheduled_plan_id', 'status', 'current_period_start', 'current_period_end', 'cancelled_at', 'gateway', 'gateway_reference'])]
 class Subscription extends Model
 {
     /** @use HasFactory<SubscriptionFactory> */
@@ -45,6 +45,16 @@ class Subscription extends Model
     public function plan(): BelongsTo
     {
         return $this->belongsTo(Plan::class);
+    }
+
+    /**
+     * Plan that takes over when the current period ends (scheduled downgrade).
+     *
+     * @return BelongsTo<Plan, $this>
+     */
+    public function scheduledPlan(): BelongsTo
+    {
+        return $this->belongsTo(Plan::class, 'scheduled_plan_id');
     }
 
     /**

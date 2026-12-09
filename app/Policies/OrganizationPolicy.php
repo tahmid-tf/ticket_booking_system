@@ -50,6 +50,11 @@ class OrganizationPolicy
         return $user->hasOrganizationRole($organization, [OrganizationRole::Owner, OrganizationRole::Finance]);
     }
 
+    public function manageBilling(User $user, Organization $organization): bool
+    {
+        return $user->hasOrganizationRole($organization, [OrganizationRole::Owner, OrganizationRole::Finance]);
+    }
+
     public function scanTickets(User $user, Organization $organization): bool
     {
         return $user->belongsToOrganization($organization);

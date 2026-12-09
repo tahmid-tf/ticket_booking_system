@@ -91,13 +91,22 @@ class Organization extends Model implements HasMedia
     }
 
     /**
+     * @return HasMany<SubscriptionInvoice, $this>
+     */
+    public function subscriptionInvoices(): HasMany
+    {
+        return $this->hasMany(SubscriptionInvoice::class);
+    }
+
+    /**
      * @return HasOne<Subscription, $this>
      */
     public function activeSubscription(): HasOne
     {
-        return $this->hasOne(Subscription::class)
-            ->where('status', SubscriptionStatus::Active)
-            ->latestOfMany('current_period_start');
+        return $this->hasOne(Subscription::class)->ofMany(
+            ['current_period_start' => 'max', 'id' => 'max'],
+            fn ($query) => $query->where('status', SubscriptionStatus::Active),
+        );
     }
 
     /**

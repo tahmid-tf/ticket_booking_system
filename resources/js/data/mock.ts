@@ -2,7 +2,6 @@
  * Mock catalogue for Phase 1 screens. Replaced by real Inertia props in Phase 6.
  * Prices are paisa; buyer-facing prices are computed all-in via lib/fees.
  */
-import { calculateFees, PLANS } from '@/lib/fees';
 
 export type CategoryId = 'concerts' | 'comedy' | 'festivals' | 'workshops' | 'conferences' | 'campus' | 'sports' | 'theatre';
 
@@ -48,12 +47,23 @@ export interface MockEvent {
     ticketTypes: TicketType[];
 }
 
-const starter = PLANS[0];
+/**
+ * Rough all-in price for mock screens (Starter 6% + ৳10, bKash 1.5%, whole taka).
+ * Real prices come from the server FeeCalculator once events are live (Phase 5).
+ */
+function mockBuyerPrice(price: number): number {
+    if (price === 0) {
+        return 0;
+    }
+
+    const commission = Math.min(Math.round(price * 0.06) + 1000, 30000);
+    const charged = price + commission;
+
+    return Math.ceil((charged + Math.round(charged * 0.015)) / 100) * 100;
+}
 
 function tickets(list: Omit<TicketType, 'buyerPrice'>[]): TicketType[] {
-    const fees = calculateFees({ plan: starter, feeMode: 'pass_on', tickets: list.map((t) => ({ name: t.name, price: t.price, quantity: 1 })) });
-
-    return list.map((t, i) => ({ ...t, buyerPrice: fees.lines[i].buyerPrice }));
+    return list.map((t) => ({ ...t, buyerPrice: mockBuyerPrice(t.price) }));
 }
 
 /** Dates are generated relative to today so the mock never shows past events. */

@@ -3,6 +3,8 @@
 namespace App\Providers;
 
 use App\Models\User;
+use App\Support\Billing\FeeCalculator;
+use App\Support\Payments\PaymentManager;
 use App\Support\Sms\SmsManager;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
@@ -15,6 +17,8 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(SmsManager::class, fn ($app) => new SmsManager($app));
+        $this->app->scoped(FeeCalculator::class, fn () => FeeCalculator::fromDatabase());
+        $this->app->singleton(PaymentManager::class, fn ($app) => new PaymentManager($app));
     }
 
     public function boot(): void

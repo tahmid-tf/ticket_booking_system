@@ -22,7 +22,7 @@ class StorePlanChoiceRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'plan' => ['required', Rule::exists(Plan::class, 'slug')->where('is_public', true)->where('is_active', true)],
+            'plan' => ['required', Rule::exists(Plan::class, 'slug')->where('is_public', true)->where('is_active', true)->whereNull('per_event_price')],
         ];
     }
 }

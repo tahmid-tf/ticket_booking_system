@@ -5,8 +5,11 @@ use App\Http\Controllers\Auth\OtpLoginController;
 use App\Http\Controllers\Auth\PhoneVerificationController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\LocaleController;
+use App\Http\Controllers\Organizer\BillingController;
 use App\Http\Controllers\Organizer\OnboardingController;
 use App\Http\Controllers\Organizer\TeamController;
+use App\Http\Controllers\Payments\SandboxPaymentController;
+use App\Http\Controllers\PricingController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SecurityController;
 use Illuminate\Http\Request;
@@ -44,7 +47,8 @@ Route::get('/checkout/{slug}/success', fn (string $slug) => Inertia::render('che
 ]))->name('checkout.success');
 
 Route::inertia('/tickets', 'tickets/index')->name('tickets.index');
-Route::inertia('/pricing', 'pricing')->name('pricing');
+Route::get('/pricing', [PricingController::class, 'show'])->name('pricing');
+Route::post('/pricing/calculate', [PricingController::class, 'calculate'])->middleware('throttle:120,1')->name('pricing.calculate');
 
 if (! app()->isProduction()) {
     Route::inertia('/styleguide', 'styleguide')->name('styleguide');
@@ -66,6 +70,11 @@ Route::middleware('auth')->group(function () {
     Route::get('/verify-phone', [PhoneVerificationController::class, 'show'])->name('phone.verify');
     Route::post('/verify-phone/send', [PhoneVerificationController::class, 'send'])->middleware('throttle:6,1')->name('phone.verify.send');
     Route::post('/verify-phone', [PhoneVerificationController::class, 'store'])->middleware('throttle:10,1')->name('phone.verify.store');
+});
+
+Route::middleware('auth')->prefix('payments/sandbox')->name('payments.sandbox.')->group(function () {
+    Route::get('/{reference}', [SandboxPaymentController::class, 'show'])->name('show');
+    Route::post('/{reference}', [SandboxPaymentController::class, 'complete'])->name('complete');
 });
 
 Route::get('/invitations/{token}', [InvitationController::class, 'show'])->name('invitations.show');
@@ -90,6 +99,14 @@ Route::middleware(['auth', 'phone.verified'])->group(function () {
             Route::delete('/team/invitations/{invitation}', [TeamController::class, 'destroyInvitation'])->name('team.invitations.destroy');
             Route::patch('/team/members/{member}', [TeamController::class, 'updateMember'])->name('team.members.update');
             Route::delete('/team/members/{member}', [TeamController::class, 'removeMember'])->name('team.members.destroy');
+
+            Route::get('/billing', [BillingController::class, 'index'])->name('billing');
+            Route::post('/billing/plan', [BillingController::class, 'changePlan'])->name('billing.plan');
+            Route::delete('/billing/scheduled-change', [BillingController::class, 'cancelScheduledChange'])->name('billing.scheduled.destroy');
+            Route::get('/billing/invoices/{invoice}', [BillingController::class, 'showInvoice'])->name('billing.invoices.show');
+            Route::post('/billing/invoices/{invoice}/checkout', [BillingController::class, 'checkout'])->middleware('throttle:10,1')->name('billing.invoices.checkout');
+            Route::get('/billing/invoices/{invoice}/return/{gateway}', [BillingController::class, 'handleReturn'])->name('billing.invoices.return');
+            Route::get('/billing/invoices/{invoice}/download', [BillingController::class, 'download'])->name('billing.invoices.download');
         });
     });
 

@@ -47,6 +47,19 @@ return [
         'sender_id' => env('SMS_SENDER_ID'),
     ],
 
+    /*
+    | Which driver handles each gateway. "sandbox" is a local fake checkout
+    | (never available in production); live drivers arrive in Phase 7.
+    */
+    'payments' => [
+        'sandbox' => env('PAYMENTS_SANDBOX', env('APP_ENV') !== 'production'),
+        'drivers' => [
+            'bkash' => env('PAYMENTS_BKASH_DRIVER', 'sandbox'),
+            'eps' => env('PAYMENTS_EPS_DRIVER', 'sandbox'),
+            'stripe' => env('PAYMENTS_STRIPE_DRIVER', 'sandbox'),
+        ],
+    ],
+
     'bkash' => [
         'sandbox' => env('BKASH_SANDBOX', true),
         'base_url' => env('BKASH_BASE_URL'),

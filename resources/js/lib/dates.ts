@@ -22,3 +22,7 @@ export function dateParts(iso: string, locale: Locale): { day: string; month: st
         month: new Intl.DateTimeFormat(intl(locale), { month: 'short', timeZone: TIMEZONE }).format(date),
     };
 }
+
+export function formatLongDate(iso: string, locale: Locale): string {
+    return new Intl.DateTimeFormat(intl(locale), { day: 'numeric', month: 'short', year: 'numeric', timeZone: TIMEZONE }).format(new Date(iso));
+}
