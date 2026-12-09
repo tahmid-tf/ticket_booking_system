@@ -17,7 +17,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * The signature is an HMAC of the ULID keyed by the event's ticket_secret, so
  * offline scanners holding that secret can verify tickets without the server.
  */
-#[Fillable(['short_code', 'order_id', 'order_item_id', 'event_id', 'ticket_type_id', 'seat_id', 'holder_name', 'holder_phone', 'holder_email', 'status', 'signature', 'checked_in_at'])]
+#[Fillable(['ulid', 'short_code', 'order_id', 'order_item_id', 'event_id', 'ticket_type_id', 'seat_id', 'holder_name', 'holder_phone', 'holder_email', 'status', 'signature', 'checked_in_at'])]
 #[Hidden(['signature', 'active_seat_id'])]
 class Ticket extends Model
 {
@@ -109,6 +109,28 @@ class Ticket extends Model
     public function qrPayload(): string
     {
         return implode('.', [self::QR_PREFIX, $this->ulid, $this->signature]);
+    }
+
+    /**
+     * Gates this ticket may enter by (empty when the event has no gates set up).
+     *
+     * @return list<string>
+     */
+    public function gateNames(): array
+    {
+        return $this->event->gates
+            ->filter(fn (Gate $gate) => $gate->admits($this->ticket_type_id))
+            ->pluck('name')
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @return HasMany<AttendeeAnswer, $this>
+     */
+    public function answers(): HasMany
+    {
+        return $this->hasMany(AttendeeAnswer::class);
     }
 
     public function hasValidSignature(string $secret): bool

@@ -6,6 +6,8 @@ use App\Models\User;
 use App\Support\Billing\FeeCalculator;
 use App\Support\Payments\PaymentManager;
 use App\Support\Sms\SmsManager;
+use App\Support\Tickets\Wallet\AppleWalletPass;
+use App\Support\Tickets\Wallet\GoogleWalletPass;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
@@ -22,6 +24,8 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(SmsManager::class, fn ($app) => new SmsManager($app));
         $this->app->scoped(FeeCalculator::class, fn () => FeeCalculator::fromDatabase());
         $this->app->singleton(PaymentManager::class, fn ($app) => new PaymentManager($app));
+        $this->app->bind(AppleWalletPass::class, fn ($app) => new AppleWalletPass($app['config']->get('services.apple_wallet')));
+        $this->app->bind(GoogleWalletPass::class, fn ($app) => new GoogleWalletPass($app['config']->get('services.google_wallet')));
     }
 
     public function boot(): void

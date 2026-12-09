@@ -10,8 +10,7 @@ use Illuminate\Support\Manager;
 
 /**
  * Sends SMS through the configured driver (services.sms.driver) and records
- * every attempt in sms_logs. The local provider's driver is added in Phase 8
- * via createXDriver() or SmsManager::extend().
+ * every attempt in sms_logs: "http" for a real gateway, "log" for local work.
  */
 class SmsManager extends Manager
 {
@@ -23,6 +22,11 @@ class SmsManager extends Manager
     public function createLogDriver(): SmsDriver
     {
         return new LogSmsDriver;
+    }
+
+    public function createHttpDriver(): SmsDriver
+    {
+        return new HttpSmsDriver($this->config->get('services.sms'));
     }
 
     public function sendMessage(string $to, string $message, ?Model $related = null, ?Organization $billedTo = null): SmsLog

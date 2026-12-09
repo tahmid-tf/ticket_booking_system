@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Order;
 use App\Models\Ticket;
 use App\Support\Checkout\CheckoutAccess;
+use App\Support\Tickets\TicketLinks;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -33,6 +34,8 @@ class OrderController extends Controller
                 'buyer_email' => $order->buyer_email,
                 'buyer_phone' => $order->buyer_phone,
                 'paid_at' => $order->paid_at?->toIso8601String(),
+                'tickets_url' => $order->isPaid() ? TicketLinks::order($order) : null,
+                'pdf_url' => $order->isPaid() ? TicketLinks::orderPdf($order) : null,
                 'tickets' => $order->tickets->map(fn (Ticket $ticket) => [
                     'ulid' => $ticket->ulid,
                     'type' => $ticket->ticketType->name,

@@ -40,11 +40,41 @@ return [
         'webhook_secret' => env('BREVO_WEBHOOK_SECRET'),
     ],
 
+    /*
+    | "http" fits most Bangladeshi bulk-SMS gateways: set the URL and the names
+    | of the parameters your provider expects. "log" writes to the app log.
+    */
     'sms' => [
         'driver' => env('SMS_DRIVER', 'log'),
         'url' => env('SMS_API_URL'),
         'key' => env('SMS_API_KEY'),
         'sender_id' => env('SMS_SENDER_ID'),
+        'method' => env('SMS_HTTP_METHOD', 'post'),
+        'params' => [
+            'key' => env('SMS_PARAM_KEY', 'api_key'),
+            'sender' => env('SMS_PARAM_SENDER', 'senderid'),
+            'to' => env('SMS_PARAM_TO', 'number'),
+            'message' => env('SMS_PARAM_MESSAGE', 'message'),
+        ],
+        // Number format the provider wants: "880" (8801XXXXXXXXX), "e164" (+880...) or "local" (01XXXXXXXXX).
+        'number_format' => env('SMS_NUMBER_FORMAT', '880'),
+        // Optional JSON field and value that mean "accepted", e.g. response_code=202.
+        'success_field' => env('SMS_SUCCESS_FIELD'),
+        'success_value' => env('SMS_SUCCESS_VALUE'),
+        'message_id_field' => env('SMS_MESSAGE_ID_FIELD'),
+    ],
+
+    'apple_wallet' => [
+        'pass_type_id' => env('APPLE_WALLET_PASS_TYPE_ID'),
+        'team_id' => env('APPLE_WALLET_TEAM_ID'),
+        'certificate' => env('APPLE_WALLET_CERTIFICATE'),
+        'certificate_password' => env('APPLE_WALLET_CERTIFICATE_PASSWORD'),
+        'wwdr_certificate' => env('APPLE_WALLET_WWDR_CERTIFICATE'),
+    ],
+
+    'google_wallet' => [
+        'issuer_id' => env('GOOGLE_WALLET_ISSUER_ID'),
+        'service_account' => env('GOOGLE_WALLET_SERVICE_ACCOUNT'),
     ],
 
     /*

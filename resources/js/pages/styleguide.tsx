@@ -178,14 +178,24 @@ export default function Styleguide() {
                 <Section title="Ticket pass (QR + Code128)">
                     <TicketPass
                         ticket={{
-                            code: 'T1.01JF8Z3K9Q4M2X7N5B6V8C0D1E.a9f3c2e1',
-                            shortCode: '482910375516',
-                            eventTitle: EVENTS[0].title,
-                            startsAt: EVENTS[0].startsAt,
+                            ulid: '01jf8z3k9q4m2x7n5b6v8c0d1e',
+                            code: 'T1.01jf8z3k9q4m2x7n5b6v8c0d1e.a9f3c2e1b7d40c55',
+                            short_code: '482910375516',
+                            status: 'valid',
+                            event_slug: 'sample',
+                            event_title: EVENTS[0].title,
+                            starts_at: EVENTS[0].startsAt,
+                            ends_at: null,
+                            is_past: false,
                             venue: EVENTS[0].venue,
-                            ticketType: 'VIP',
+                            ticket_type: 'VIP',
                             holder: 'Nusrat Jahan',
-                            gate: 'Gate 2',
+                            seat: null,
+                            gates: ['Gate 2'],
+                            order_reference: 'XNFR625X',
+                            checked_in_at: null,
+                            can_transfer: true,
+                            links: { view: '#', pdf: '#', apple: null, google: null },
                         }}
                     />
                 </Section>

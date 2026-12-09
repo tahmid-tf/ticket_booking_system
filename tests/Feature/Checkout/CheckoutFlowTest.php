@@ -52,6 +52,7 @@ class CheckoutFlowTest extends TestCase
         $this->assertSame(PaymentStatus::Succeeded, $payment->fresh()->status);
         $this->assertSame(2, $order->tickets()->where('status', TicketStatus::Valid)->count());
         $this->assertSame(['Rahim Uddin', 'Rahim Uddin'], $order->tickets()->pluck('holder_name')->all());
+        $this->assertTrue($order->tickets->every(fn ($ticket) => $ticket->hasValidSignature($event->ticket_secret)), 'Issued tickets must verify offline.');
         $this->assertSame(0, $ticketType->fresh()->quantity_held);
         $this->assertSame(2, $ticketType->fresh()->quantity_sold);
         $this->assertSame(0, InventoryHold::count());

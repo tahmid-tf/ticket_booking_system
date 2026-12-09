@@ -24,10 +24,13 @@ use App\Http\Controllers\SeatPickerController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SecurityController;
 use App\Http\Controllers\SitemapController;
+use App\Http\Controllers\TicketActionController;
+use App\Http\Controllers\TicketController;
+use App\Http\Controllers\Webhooks\BrevoWebhookController;
 use Illuminate\Support\Facades\Route;
 
 /*
-| Public site. My Tickets still renders a mock screen until Phase 8.
+| Public site: discovery, checkout, orders and tickets.
 */
 
 Route::get('/', HomeController::class)->name('home');
@@ -39,7 +42,7 @@ Route::middleware('auth')->group(function () {
     Route::delete('/organizers/{organization:slug}/follow', [OrganizerProfileController::class, 'unfollow'])->name('organizers.unfollow');
 });
 Route::get('/sitemap.xml', SitemapController::class)->name('sitemap');
-Route::get('/robots.txt', fn () => response(implode(PHP_EOL, ['User-agent: *', 'Disallow: /organizer', 'Disallow: /admin', 'Disallow: /checkout', '', 'Sitemap: '.route('sitemap'), '']), 200, ['Content-Type' => 'text/plain; charset=UTF-8']))->name('robots');
+Route::get('/robots.txt', fn () => response(implode(PHP_EOL, ['User-agent: *', 'Disallow: /organizer', 'Disallow: /admin', 'Disallow: /checkout', 'Disallow: /t/', 'Disallow: /o/', '', 'Sitemap: '.route('sitemap'), '']), 200, ['Content-Type' => 'text/plain; charset=UTF-8']))->name('robots');
 
 Route::get('/events/{event}/seats', [SeatPickerController::class, 'show'])->name('events.seats');
 Route::post('/events/{event}/checkout', [CheckoutController::class, 'store'])->middleware('throttle:checkout')->name('checkout.store');
@@ -58,8 +61,26 @@ Route::prefix('checkout/{order}')->name('checkout.')->controller(CheckoutControl
 Route::get('/orders/{order}', [OrderController::class, 'show'])->name('orders.show');
 Route::get('/payments/{payment}/return', PaymentReturnController::class)->name('payments.return');
 Route::post('/webhooks/payments/{gateway}', PaymentWebhookController::class)->middleware('throttle:120,1')->name('payments.webhook');
+Route::post('/webhooks/brevo', BrevoWebhookController::class)->middleware('throttle:300,1')->name('webhooks.brevo');
 
-Route::inertia('/tickets', 'tickets/index')->name('tickets.index');
+Route::get('/tickets', [TicketController::class, 'index'])->name('tickets.index');
+Route::controller(TicketActionController::class)->prefix('tickets')->name('tickets.')->group(function () {
+    Route::post('/find', 'sendLookupCode')->middleware('throttle:6,1')->name('find.send');
+    Route::post('/find/verify', 'verifyLookupCode')->middleware('throttle:10,1')->name('find.verify');
+    Route::delete('/find', 'cancelLookup')->name('find.cancel');
+    Route::post('/{ticket}/resend', 'resend')->middleware('throttle:3,10')->name('resend');
+    Route::post('/{ticket}/transfer', 'transfer')->middleware('throttle:10,1')->name('transfer');
+});
+
+// Ticket links from SMS and email: the token in the path is the key.
+Route::controller(TicketController::class)->middleware('throttle:60,1')->group(function () {
+    Route::get('/t/{ticket}/{token}', 'show')->name('tickets.show');
+    Route::get('/t/{ticket}/{token}/pdf', 'pdf')->name('tickets.pdf');
+    Route::get('/t/{ticket}/{token}/wallet/apple', 'appleWallet')->name('tickets.wallet.apple');
+    Route::get('/t/{ticket}/{token}/wallet/google', 'googleWallet')->name('tickets.wallet.google');
+    Route::get('/o/{order}/{token}', 'order')->name('orders.tickets');
+    Route::get('/o/{order}/{token}/pdf', 'orderPdf')->name('orders.tickets.pdf');
+});
 Route::get('/pricing', [PricingController::class, 'show'])->name('pricing');
 Route::post('/pricing/calculate', [PricingController::class, 'calculate'])->middleware('throttle:120,1')->name('pricing.calculate');
 

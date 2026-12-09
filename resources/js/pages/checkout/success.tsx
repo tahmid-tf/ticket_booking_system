@@ -1,5 +1,5 @@
 import { Head, Link, usePoll } from '@inertiajs/react';
-import { Armchair, CalendarPlus, CheckCircle2, Clock, Loader2, RotateCcw, Ticket, XCircle } from 'lucide-react';
+import { Armchair, CalendarPlus, Download, CheckCircle2, Clock, Loader2, RotateCcw, Ticket, XCircle } from 'lucide-react';
 import { motion } from 'motion/react';
 import type { ReactNode } from 'react';
 import { buttonVariants } from '@/components/ui/button';
@@ -25,6 +25,8 @@ type OrderPageProps = {
         buyer_email: string | null;
         buyer_phone: string | null;
         paid_at: string | null;
+        tickets_url: string | null;
+        pdf_url: string | null;
         tickets: OrderTicket[];
     };
     event: { slug: string; title: string; starts_at: string | null; ends_at: string | null; venue: string | null; address: string | null; city: string | null };
@@ -148,9 +150,14 @@ export default function OrderShow({ order, event }: OrderPageProps) {
                 </p>
 
                 <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-center">
-                    <Link href={route('tickets.index')} className={cn(buttonVariants({ size: 'lg' }))}>
+                    <a href={order.tickets_url ?? route('tickets.index')} className={cn(buttonVariants({ size: 'lg' }))}>
                         <Ticket /> {t('View my tickets')}
-                    </Link>
+                    </a>
+                    {order.pdf_url && (
+                        <a href={order.pdf_url} target="_blank" rel="noopener" className={cn(buttonVariants({ size: 'lg', variant: 'outline' }))}>
+                            <Download /> {t('PDF')}
+                        </a>
+                    )}
                     {calendar && (
                         <a href={calendar} target="_blank" rel="noopener noreferrer" className={cn(buttonVariants({ size: 'lg', variant: 'outline' }))}>
                             <CalendarPlus /> {t('Add to calendar')}
