@@ -23,7 +23,7 @@ class OrderFactory extends Factory
             'organization_id' => fn (array $attributes) => Event::find($attributes['event_id'])->organization_id,
             'buyer_name' => fake()->name(),
             'buyer_email' => fake()->safeEmail(),
-            'buyer_phone' => fake()->numerify('+8801#########'),
+            'buyer_phone' => fake()->numerify('+88017########'),
             'status' => OrderStatus::Pending,
             'subtotal' => 100_000,
             'platform_fee' => 7_000,

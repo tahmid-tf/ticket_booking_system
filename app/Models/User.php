@@ -9,22 +9,24 @@ use Filament\Panel;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Laravel\Fortify\TwoFactorAuthenticatable;
 use Laravel\Sanctum\HasApiTokens;
 use Spatie\Permission\Traits\HasRoles;
 
-#[Fillable(['name', 'email', 'phone', 'locale', 'password'])]
-#[Hidden(['password', 'remember_token'])]
+#[Fillable(['name', 'email', 'phone', 'locale', 'password', 'current_organization_id'])]
+#[Hidden(['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes'])]
 class User extends Authenticatable implements FilamentUser
 {
     /** Platform staff roles allowed into the /admin panel. */
     public const ADMIN_ROLES = ['super_admin', 'admin', 'support', 'finance'];
 
     /** @use HasFactory<UserFactory> */
-    use HasApiTokens, HasFactory, HasRoles, Notifiable;
+    use HasApiTokens, HasFactory, HasRoles, Notifiable, TwoFactorAuthenticatable;
 
     /**
      * @return array<string, string>
@@ -34,6 +36,7 @@ class User extends Authenticatable implements FilamentUser
         return [
             'email_verified_at' => 'datetime',
             'phone_verified_at' => 'datetime',
+            'two_factor_confirmed_at' => 'datetime',
             'password' => 'hashed',
         ];
     }
@@ -62,10 +65,57 @@ class User extends Authenticatable implements FilamentUser
         return $this->hasMany(Order::class);
     }
 
+    /**
+     * @return BelongsTo<Organization, $this>
+     */
+    public function currentOrganization(): BelongsTo
+    {
+        return $this->belongsTo(Organization::class, 'current_organization_id');
+    }
+
     public function roleIn(Organization $organization): ?OrganizationRole
     {
         $member = $this->organizations->firstWhere('id', $organization->id)?->pivot;
 
         return $member?->role;
+    }
+
+    public function belongsToOrganization(Organization $organization): bool
+    {
+        return $this->roleIn($organization) !== null;
+    }
+
+    /**
+     * @param  list<OrganizationRole>  $roles
+     */
+    public function hasOrganizationRole(Organization $organization, array $roles): bool
+    {
+        return in_array($this->roleIn($organization), $roles, true);
+    }
+
+    /**
+     * The organization the organizer area works on: the selected one if the user
+     * still belongs to it, otherwise their first membership.
+     */
+    public function resolveCurrentOrganization(): ?Organization
+    {
+        $current = $this->organizations->firstWhere('id', $this->current_organization_id)
+            ?? $this->organizations->first();
+
+        if ($current && $current->id !== $this->current_organization_id) {
+            $this->forceFill(['current_organization_id' => $current->id])->save();
+        }
+
+        return $current;
+    }
+
+    public function hasVerifiedPhone(): bool
+    {
+        return $this->phone !== null && $this->phone_verified_at !== null;
+    }
+
+    public function hasTwoFactorEnabled(): bool
+    {
+        return $this->two_factor_confirmed_at !== null;
     }
 }

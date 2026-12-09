@@ -1,11 +1,13 @@
 import { Link, usePage } from '@inertiajs/react';
-import { BarChart3, CalendarDays, Menu, Plus, ScanLine, Settings, Ticket, Users, Wallet } from 'lucide-react';
+import { BarChart3, CalendarDays, Clock, Menu, Plus, ScanLine, Settings, ShieldAlert, Ticket, Users, Wallet } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Toaster } from 'sonner';
+import { FlashToasts } from '@/components/flash-toasts';
 import { LocaleSwitcher } from '@/components/locale-switcher';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { buttonVariants } from '@/components/ui/button';
 import { Dialog, DialogContent } from '@/components/ui/overlay';
+import { UserMenu } from '@/components/user-menu';
 import { useTrans } from '@/hooks/use-trans';
 import { cn } from '@/lib/utils';
 import type { SharedProps } from '@/types';
@@ -13,39 +15,75 @@ import type { SharedProps } from '@/types';
 function SidebarNav() {
     const { t } = useTrans();
 
+    // Items without a route yet arrive in later phases (events: 5, orders/attendees: 10, check-in: 9).
     const items = [
-        { href: route('organizer.dashboard'), label: t('Overview'), icon: BarChart3, current: true },
-        { href: '#', label: t('Events'), icon: CalendarDays },
-        { href: '#', label: t('Orders'), icon: Ticket },
-        { href: '#', label: t('Attendees'), icon: Users },
-        { href: '#', label: t('Check-in'), icon: ScanLine },
-        { href: '#', label: t('Payouts'), icon: Wallet },
-        { href: '#', label: t('Settings'), icon: Settings },
+        { route: 'organizer.dashboard', label: t('Overview'), icon: BarChart3 },
+        { route: null, label: t('Events'), icon: CalendarDays },
+        { route: null, label: t('Orders'), icon: Ticket },
+        { route: null, label: t('Attendees'), icon: Users },
+        { route: null, label: t('Check-in'), icon: ScanLine },
+        { route: null, label: t('Payouts'), icon: Wallet },
+        { route: 'organizer.team', label: t('Team'), icon: Users },
+        { route: 'settings.profile', label: t('Settings'), icon: Settings },
     ];
 
     return (
         <nav className="flex flex-col gap-1" aria-label={t('Organizer')}>
-            {items.map(({ href, label, icon: Icon, current }) => (
-                <Link
-                    key={label}
-                    href={href}
-                    className={cn(
-                        'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground',
-                        current && 'bg-accent text-accent-foreground',
-                    )}
-                    aria-current={current ? 'page' : undefined}
-                >
-                    <Icon className="size-4" aria-hidden />
-                    {label}
-                </Link>
-            ))}
+            {items.map(({ route: name, label, icon: Icon }) => {
+                const current = name !== null && route().current(name);
+                const classes = cn(
+                    'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground',
+                    name ? 'hover:bg-muted hover:text-foreground' : 'cursor-default opacity-60',
+                    current && 'bg-accent text-accent-foreground',
+                );
+
+                return name ? (
+                    <Link key={label} href={route(name)} className={classes} aria-current={current ? 'page' : undefined}>
+                        <Icon className="size-4" aria-hidden />
+                        {label}
+                    </Link>
+                ) : (
+                    <span key={label} className={classes} aria-disabled="true">
+                        <Icon className="size-4" aria-hidden />
+                        {label}
+                        <span className="ml-auto rounded bg-muted px-1.5 py-0.5 text-[10px] uppercase">{t('Soon')}</span>
+                    </span>
+                );
+            })}
         </nav>
+    );
+}
+
+function VerificationBanner() {
+    const { t } = useTrans();
+    const { organization } = usePage<SharedProps>().props;
+
+    if (!organization || organization.kyc_status === 'verified') {
+        return null;
+    }
+
+    const rejected = organization.kyc_status === 'rejected';
+
+    return (
+        <div className={cn('flex flex-wrap items-center gap-3 border-b px-4 py-3 text-sm sm:px-6', rejected ? 'bg-destructive/10' : 'bg-warning/15')} role="status">
+            {rejected ? <ShieldAlert className="size-4 shrink-0 text-destructive" aria-hidden /> : <Clock className="size-4 shrink-0" aria-hidden />}
+            <p className="flex-1">
+                {rejected
+                    ? t('We could not verify your documents. Fix them to unlock payouts.')
+                    : t('We are reviewing your documents. You can create events now; payouts start once you are verified.')}
+            </p>
+            {rejected && (
+                <Link href={route('organizer.onboarding', { step: 'verification' })} className="font-semibold text-destructive hover:underline">
+                    {t('Review documents')}
+                </Link>
+            )}
+        </div>
     );
 }
 
 export default function OrganizerLayout({ children, title }: { children: ReactNode; title: string }) {
     const { t } = useTrans();
-    const { brand } = usePage<SharedProps>().props;
+    const { brand, organization } = usePage<SharedProps>().props;
     const [open, setOpen] = useState(false);
 
     return (
@@ -57,9 +95,22 @@ export default function OrganizerLayout({ children, title }: { children: ReactNo
                     </span>
                     {brand.name}
                 </Link>
+                {organization && (
+                    <div className="flex items-center gap-3 rounded-xl border bg-card p-3">
+                        {organization.logo_url ? (
+                            <img src={organization.logo_url} alt="" className="size-9 rounded-lg object-cover" />
+                        ) : (
+                            <span className="grid size-9 place-items-center rounded-lg bg-accent text-sm font-bold text-accent-foreground">{organization.name.charAt(0)}</span>
+                        )}
+                        <div className="min-w-0">
+                            <p className="truncate text-sm font-semibold">{organization.name}</p>
+                            <p className="text-xs text-muted-foreground capitalize">{organization.role ? t(organization.role.charAt(0).toUpperCase() + organization.role.slice(1)) : ''}</p>
+                        </div>
+                    </div>
+                )}
                 <SidebarNav />
                 <div className="mt-auto rounded-xl border bg-card p-4 text-sm">
-                    <p className="font-semibold">{t('Starter plan')}</p>
+                    <p className="font-semibold">{t(':plan plan', { plan: organization?.plan ?? 'Starter' })}</p>
                     <p className="mt-1 text-muted-foreground">{t('Upgrade for seat maps and faster payouts.')}</p>
                     <Link href={route('pricing')} className="mt-3 inline-block font-semibold text-primary hover:underline">
                         {t('Compare plans')}
@@ -73,7 +124,7 @@ export default function OrganizerLayout({ children, title }: { children: ReactNo
                         <button type="button" onClick={() => setOpen(true)} className="grid size-9 place-items-center rounded-lg hover:bg-muted lg:hidden" aria-label={t('Open menu')}>
                             <Menu className="size-5" />
                         </button>
-                        <DialogContent title={brand.name} side="right" className="max-w-72">
+                        <DialogContent title={organization?.name ?? brand.name} side="right" className="max-w-72">
                             <SidebarNav />
                         </DialogContent>
                     </Dialog>
@@ -81,13 +132,16 @@ export default function OrganizerLayout({ children, title }: { children: ReactNo
                     <div className="ml-auto flex items-center gap-1">
                         <LocaleSwitcher className="hidden sm:inline-flex" />
                         <ThemeToggle />
-                        <Link href="#" className={cn(buttonVariants({ size: 'sm' }))}>
+                        <span className={cn(buttonVariants({ size: 'sm' }), 'pointer-events-none opacity-60')} title={t('Coming soon')}>
                             <Plus /> <span className="hidden sm:inline">{t('Create event')}</span>
-                        </Link>
+                        </span>
+                        <UserMenu />
                     </div>
                 </header>
+                <VerificationBanner />
                 <main className="flex-1 p-4 sm:p-6">{children}</main>
             </div>
+            <FlashToasts />
             <Toaster position="top-center" richColors />
         </div>
     );

@@ -12,6 +12,7 @@ class LocaleController extends Controller
         abort_unless(array_key_exists($locale, config('brand.locales')), 404);
 
         $request->session()->put('locale', $locale);
+        $request->user()?->update(['locale' => $locale]);
 
         return back();
     }

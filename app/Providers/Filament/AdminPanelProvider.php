@@ -2,6 +2,7 @@
 
 namespace App\Providers\Filament;
 
+use App\Http\Middleware\EnsureTwoFactorEnabled;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -27,7 +28,6 @@ class AdminPanelProvider extends PanelProvider
             ->default()
             ->id('admin')
             ->path('admin')
-            ->login()
             ->brandName(config('brand.name').' Admin')
             ->colors([
                 'primary' => Color::Rose,
@@ -53,8 +53,11 @@ class AdminPanelProvider extends PanelProvider
                 SubstituteBindings::class,
                 DispatchServingFilamentEvent::class,
             ])
+            // No panel login page: staff sign in through the app's login, so phone
+            // verification and two-factor authentication apply, and 2FA is required here.
             ->authMiddleware([
                 Authenticate::class,
+                EnsureTwoFactorEnabled::class,
             ]);
     }
 }

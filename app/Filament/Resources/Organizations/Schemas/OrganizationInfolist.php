@@ -1,0 +1,47 @@
+<?php
+
+namespace App\Filament\Resources\Organizations\Schemas;
+
+use App\Models\Organization;
+use Filament\Infolists\Components\TextEntry;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
+
+class OrganizationInfolist
+{
+    public static function configure(Schema $schema): Schema
+    {
+        return $schema
+            ->components([
+                Section::make(__('Organization'))
+                    ->columns(2)
+                    ->schema([
+                        TextEntry::make('name'),
+                        TextEntry::make('slug'),
+                        TextEntry::make('email'),
+                        TextEntry::make('phone'),
+                        TextEntry::make('website')->placeholder('—'),
+                        TextEntry::make('bio')->placeholder('—')->columnSpanFull(),
+                    ]),
+                Section::make(__('Verification'))
+                    ->columns(2)
+                    ->schema([
+                        TextEntry::make('kyc_status')->label(__('Status'))->badge(),
+                        TextEntry::make('kyc_submitted_at')->label(__('Submitted'))->dateTime()->placeholder(__('Not submitted')),
+                        TextEntry::make('legal_name')->placeholder('—'),
+                        TextEntry::make('trade_licence')->placeholder('—'),
+                        TextEntry::make('tin')->label('TIN')->placeholder('—'),
+                        TextEntry::make('bin')->label('BIN')->placeholder('—'),
+                        TextEntry::make('kyc_notes')->label(__('Rejection reason'))->placeholder('—')->columnSpanFull(),
+                        ...collect(Organization::KYC_DOCUMENTS)->map(fn (string $document) => TextEntry::make("document_{$document}")
+                            ->label(__(str($document)->replace('_', ' ')->ucfirst()->toString()))
+                            ->state(fn (Organization $record) => $record->getFirstMedia("kyc_{$document}")?->file_name)
+                            ->placeholder(__('Not uploaded'))
+                            ->url(fn (Organization $record) => $record->hasMedia("kyc_{$document}")
+                                ? route('admin.kyc.download', [$record, $document])
+                                : null, shouldOpenInNewTab: true)
+                            ->color('primary'))->all(),
+                    ]),
+            ]);
+    }
+}

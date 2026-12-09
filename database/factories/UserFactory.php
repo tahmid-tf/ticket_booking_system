@@ -28,11 +28,29 @@ class UserFactory extends Factory
             'name' => fake()->name(),
             'email' => fake()->unique()->safeEmail(),
             'email_verified_at' => now(),
-            'phone' => fake()->unique()->numerify('+8801#########'),
+            'phone' => fake()->unique()->numerify('+88017########'),
+            'phone_verified_at' => now(),
             'locale' => 'en',
             'password' => static::$password ??= Hash::make('password'),
             'remember_token' => Str::random(10),
         ];
+    }
+
+    public function unverifiedPhone(): static
+    {
+        return $this->state(fn () => ['phone_verified_at' => null]);
+    }
+
+    /**
+     * Two-factor authentication set up and confirmed (secret is a fixed test value).
+     */
+    public function withTwoFactor(): static
+    {
+        return $this->state(fn () => [
+            'two_factor_secret' => encrypt('JBSWY3DPEHPK3PXP'),
+            'two_factor_recovery_codes' => encrypt(json_encode(['recovery-code-one', 'recovery-code-two'])),
+            'two_factor_confirmed_at' => now(),
+        ]);
     }
 
     /**

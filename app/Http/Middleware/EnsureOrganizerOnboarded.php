@@ -1,0 +1,38 @@
+<?php
+
+namespace App\Http\Middleware;
+
+use Closure;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Symfony\Component\HttpFoundation\Response;
+
+/**
+ * Resolves the user's current organization for the organizer area and sends
+ * them to onboarding until it is set up. The organization is available as
+ * $request->attributes->get('organization') and as the "organization" page prop.
+ */
+class EnsureOrganizerOnboarded
+{
+    public function handle(Request $request, Closure $next): Response
+    {
+        $organization = $request->user()->resolveCurrentOrganization();
+
+        if ($organization === null || ! $organization->hasCompletedOnboarding()) {
+            return redirect()->route('organizer.onboarding');
+        }
+
+        $request->attributes->set('organization', $organization);
+
+        Inertia::share('organization', fn () => [
+            'ulid' => $organization->ulid,
+            'name' => $organization->name,
+            'logo_url' => $organization->logoUrl(),
+            'kyc_status' => $organization->kyc_status->value,
+            'role' => $request->user()->roleIn($organization)?->value,
+            'plan' => $organization->currentPlan()?->name,
+        ]);
+
+        return $next($request);
+    }
+}

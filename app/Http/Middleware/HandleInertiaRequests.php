@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
 use Inertia\Middleware;
@@ -47,7 +48,13 @@ class HandleInertiaRequests extends Middleware
                 'support_phone' => config('brand.support.phone'),
             ],
             'auth' => [
-                'user' => $user?->only('id', 'name', 'email'),
+                'user' => $user ? [
+                    ...$user->only('id', 'name', 'email'),
+                    'phone_verified' => $user->hasVerifiedPhone(),
+                    'two_factor' => $user->hasTwoFactorEnabled(),
+                    'is_admin' => $user->hasAnyRole(User::ADMIN_ROLES),
+                    'has_organization' => $user->organizations()->exists(),
+                ] : null,
             ],
             'locale' => app()->getLocale(),
             'locales' => config('brand.locales'),
@@ -55,6 +62,7 @@ class HandleInertiaRequests extends Middleware
             'flash' => [
                 'success' => fn () => $request->session()->get('success'),
                 'error' => fn () => $request->session()->get('error'),
+                'status' => fn () => $request->session()->get('status'),
             ],
         ];
     }

@@ -37,6 +37,7 @@ class DemoSeeder extends Seeder
             'name' => 'Nightjar Live',
             'legal_name' => 'Nightjar Live Entertainment Ltd.',
             'email' => 'hello@nightjar.example',
+            'kyc_submitted_at' => now()->subDays(8),
         ]);
 
         $organization->members()->attach($owner, ['role' => OrganizationRole::Owner]);

@@ -4,6 +4,19 @@ export interface User {
     id: number;
     name: string;
     email: string | null;
+    phone_verified: boolean;
+    two_factor: boolean;
+    is_admin: boolean;
+    has_organization: boolean;
+}
+
+export interface CurrentOrganization {
+    ulid: string;
+    name: string;
+    logo_url: string | null;
+    kyc_status: 'pending' | 'verified' | 'rejected';
+    role: 'owner' | 'manager' | 'finance' | 'scanner' | null;
+    plan: string | null;
 }
 
 export interface Brand {
@@ -19,7 +32,8 @@ export interface SharedProps {
     locale: Locale;
     locales: Record<Locale, string>;
     translations: Record<string, string>;
-    flash: { success: string | null; error: string | null };
+    flash: { success: string | null; error: string | null; status: string | null };
+    organization?: CurrentOrganization;
     [key: string]: unknown;
 }
 

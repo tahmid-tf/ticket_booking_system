@@ -22,7 +22,6 @@ class PublicPagesTest extends TestCase
             'success' => ['/checkout/winter-sound-festival/success', 'checkout/success'],
             'tickets' => ['/tickets', 'tickets/index'],
             'pricing' => ['/pricing', 'pricing'],
-            'organizer' => ['/organizer', 'organizer/dashboard'],
             'styleguide' => ['/styleguide', 'styleguide'],
         ];
     }

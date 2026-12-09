@@ -15,12 +15,17 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Spatie\MediaLibrary\HasMedia;
+use Spatie\MediaLibrary\InteractsWithMedia;
 
-#[Fillable(['slug', 'name', 'legal_name', 'bio', 'email', 'phone', 'website', 'trade_licence', 'tin', 'bin', 'kyc_status', 'kyc_notes', 'verified_at'])]
-class Organization extends Model
+#[Fillable(['slug', 'name', 'legal_name', 'bio', 'email', 'phone', 'website', 'trade_licence', 'tin', 'bin', 'kyc_status', 'kyc_submitted_at', 'kyc_notes', 'verified_at'])]
+class Organization extends Model implements HasMedia
 {
     /** @use HasFactory<OrganizationFactory> */
-    use HasFactory, HasPublicUlid, SoftDeletes;
+    use HasFactory, HasPublicUlid, InteractsWithMedia, SoftDeletes;
+
+    /** Documents an organizer uploads for KYC review. */
+    public const KYC_DOCUMENTS = ['trade_licence', 'owner_nid', 'tin_certificate'];
 
     /**
      * @return array<string, string>
@@ -29,8 +34,25 @@ class Organization extends Model
     {
         return [
             'kyc_status' => KycStatus::class,
+            'kyc_submitted_at' => 'datetime',
             'verified_at' => 'datetime',
         ];
+    }
+
+    public function registerMediaCollections(): void
+    {
+        $this->addMediaCollection('logo')
+            ->singleFile()
+            ->useDisk('public')
+            ->acceptsMimeTypes(['image/jpeg', 'image/png', 'image/webp']);
+
+        // KYC files stay on the private disk; admins download them through an authorized route.
+        foreach (self::KYC_DOCUMENTS as $document) {
+            $this->addMediaCollection("kyc_{$document}")
+                ->singleFile()
+                ->useDisk('local')
+                ->acceptsMimeTypes(['image/jpeg', 'image/png', 'image/webp', 'application/pdf']);
+        }
     }
 
     /**
@@ -102,9 +124,72 @@ class Organization extends Model
         return $this->hasMany(Payout::class);
     }
 
+    /**
+     * @return HasMany<OrganizationInvitation, $this>
+     */
+    public function invitations(): HasMany
+    {
+        return $this->hasMany(OrganizationInvitation::class);
+    }
+
     public function isVerified(): bool
     {
         return $this->kyc_status === KycStatus::Verified;
+    }
+
+    public function approveKyc(User $reviewer): void
+    {
+        $this->update(['kyc_status' => KycStatus::Verified, 'verified_at' => now(), 'kyc_notes' => null]);
+
+        activity('kyc')->causedBy($reviewer)->performedOn($this)->log('kyc_approved');
+    }
+
+    /**
+     * The reason is shown to the organizer so they can fix and resubmit.
+     */
+    public function rejectKyc(User $reviewer, string $reason): void
+    {
+        $this->update(['kyc_status' => KycStatus::Rejected, 'verified_at' => null, 'kyc_notes' => $reason]);
+
+        activity('kyc')->causedBy($reviewer)->performedOn($this)->withProperties(['reason' => $reason])->log('kyc_rejected');
+    }
+
+    public function hasSubmittedKyc(): bool
+    {
+        return $this->kyc_submitted_at !== null;
+    }
+
+    /**
+     * Plan in force: the active subscription's plan, or Starter until a paid plan is active.
+     */
+    public function currentPlan(): ?Plan
+    {
+        return $this->activeSubscription?->plan ?? Plan::where('slug', 'starter')->first();
+    }
+
+    /**
+     * Onboarding steps in order, with whether each is done.
+     *
+     * @return array{organization: bool, verification: bool, payout: bool, plan: bool}
+     */
+    public function onboardingProgress(): array
+    {
+        return [
+            'organization' => true,
+            'verification' => $this->hasSubmittedKyc(),
+            'payout' => $this->payoutAccounts()->exists(),
+            'plan' => $this->subscriptions()->exists(),
+        ];
+    }
+
+    public function hasCompletedOnboarding(): bool
+    {
+        return ! in_array(false, $this->onboardingProgress(), true);
+    }
+
+    public function logoUrl(): ?string
+    {
+        return $this->getFirstMediaUrl('logo') ?: null;
     }
 
     /**

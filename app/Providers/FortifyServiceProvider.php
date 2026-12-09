@@ -1,0 +1,86 @@
+<?php
+
+namespace App\Providers;
+
+use App\Actions\Fortify\CreateNewUser;
+use App\Actions\Fortify\ResetUserPassword;
+use App\Actions\Fortify\UpdateUserPassword;
+use App\Actions\Fortify\UpdateUserProfileInformation;
+use App\Models\User;
+use App\Support\PhoneNumber;
+use App\Support\PhoneOtp;
+use Illuminate\Auth\Events\Registered;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\ServiceProvider;
+use Inertia\Inertia;
+use Laravel\Fortify\Actions\RedirectIfTwoFactorAuthenticatable;
+use Laravel\Fortify\Fortify;
+use Laravel\Fortify\LoginRateLimiter;
+
+class FortifyServiceProvider extends ServiceProvider
+{
+    public function boot(): void
+    {
+        Fortify::createUsersUsing(CreateNewUser::class);
+        Fortify::updateUserProfileInformationUsing(UpdateUserProfileInformation::class);
+        Fortify::updateUserPasswordsUsing(UpdateUserPassword::class);
+        Fortify::resetUserPasswordsUsing(ResetUserPassword::class);
+        Fortify::redirectUserForTwoFactorAuthenticationUsing(RedirectIfTwoFactorAuthenticatable::class);
+
+        // The "login" field accepts an email address or a Bangladeshi mobile number.
+        Fortify::authenticateUsing(function (Request $request): ?User {
+            $login = trim((string) $request->input('login'));
+            $phone = PhoneNumber::normalize($login);
+
+            $user = $phone !== null
+                ? User::where('phone', $phone)->first()
+                : User::where('email', mb_strtolower($login))->first();
+
+            return $user && $user->password && Hash::check((string) $request->input('password'), $user->password) ? $user : null;
+        });
+
+        $this->registerViews();
+
+        // New accounts verify their phone next; send the first code straight away.
+        Event::listen(Registered::class, function (Registered $event): void {
+            if ($event->user instanceof User && $event->user->phone) {
+                // A rate-limited send must not fail registration; the user can resend.
+                rescue(fn () => app(PhoneOtp::class)->send($event->user->phone, PhoneOtp::PURPOSE_VERIFY), report: false);
+            }
+        });
+
+        RateLimiter::for('login', function (Request $request) {
+            return Limit::perMinute(5)->by(app(LoginRateLimiter::class)->throttleKeyFor($request));
+        });
+
+        RateLimiter::for('two-factor', function (Request $request) {
+            return Limit::perMinute(5)->by($request->session()->get('login.id'));
+        });
+    }
+
+    private function registerViews(): void
+    {
+        Fortify::loginView(fn (Request $request) => Inertia::render('auth/login', [
+            'status' => $request->session()->get('status'),
+        ]));
+
+        Fortify::registerView(fn () => Inertia::render('auth/register'));
+
+        Fortify::requestPasswordResetLinkView(fn (Request $request) => Inertia::render('auth/forgot-password', [
+            'status' => $request->session()->get('status'),
+        ]));
+
+        Fortify::resetPasswordView(fn (Request $request) => Inertia::render('auth/reset-password', [
+            'token' => $request->route('token'),
+            'email' => $request->query('email'),
+        ]));
+
+        Fortify::twoFactorChallengeView(fn () => Inertia::render('auth/two-factor-challenge'));
+
+        Fortify::confirmPasswordView(fn () => Inertia::render('auth/confirm-password'));
+    }
+}

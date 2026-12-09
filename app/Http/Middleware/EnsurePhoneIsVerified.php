@@ -1,0 +1,22 @@
+<?php
+
+namespace App\Http\Middleware;
+
+use Closure;
+use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
+
+class EnsurePhoneIsVerified
+{
+    public function handle(Request $request, Closure $next): Response
+    {
+        if ($request->user() && ! $request->user()->hasVerifiedPhone()) {
+            // Only remember GET pages; returning to a form POST after verifying would fail.
+            return $request->isMethod('GET')
+                ? redirect()->guest(route('phone.verify'))
+                : redirect()->route('phone.verify');
+        }
+
+        return $next($request);
+    }
+}

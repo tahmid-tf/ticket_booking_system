@@ -2,23 +2,30 @@
 
 namespace App\Providers;
 
+use App\Models\User;
+use App\Support\Sms\SmsManager;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
+use Laravel\Fortify\Events\TwoFactorAuthenticationConfirmed;
+use Laravel\Fortify\Events\TwoFactorAuthenticationDisabled;
 
 class AppServiceProvider extends ServiceProvider
 {
-    /**
-     * Register any application services.
-     */
     public function register(): void
     {
-        //
+        $this->app->singleton(SmsManager::class, fn ($app) => new SmsManager($app));
     }
 
-    /**
-     * Bootstrap any application services.
-     */
     public function boot(): void
     {
-        //
+        // Super admins pass every policy check.
+        Gate::before(fn (User $user) => $user->hasRole('super_admin') ? true : null);
+
+        Event::listen(TwoFactorAuthenticationConfirmed::class, fn ($event) => activity('security')
+            ->causedBy($event->user)->performedOn($event->user)->log('two_factor_enabled'));
+
+        Event::listen(TwoFactorAuthenticationDisabled::class, fn ($event) => activity('security')
+            ->causedBy($event->user)->performedOn($event->user)->log('two_factor_disabled'));
     }
 }

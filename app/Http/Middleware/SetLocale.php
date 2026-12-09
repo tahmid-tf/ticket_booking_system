@@ -16,6 +16,7 @@ class SetLocale
         $supported = array_keys(config('brand.locales'));
 
         $locale = $request->session()->get('locale')
+            ?? $request->user()?->locale
             ?? $request->getPreferredLanguage($supported)
             ?? config('app.locale');
 

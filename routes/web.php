@@ -1,6 +1,14 @@
 <?php
 
+use App\Http\Controllers\Admin\KycDocumentController;
+use App\Http\Controllers\Auth\OtpLoginController;
+use App\Http\Controllers\Auth\PhoneVerificationController;
+use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\LocaleController;
+use App\Http\Controllers\Organizer\OnboardingController;
+use App\Http\Controllers\Organizer\TeamController;
+use App\Http\Controllers\Settings\ProfileController;
+use App\Http\Controllers\Settings\SecurityController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -37,10 +45,55 @@ Route::get('/checkout/{slug}/success', fn (string $slug) => Inertia::render('che
 
 Route::inertia('/tickets', 'tickets/index')->name('tickets.index');
 Route::inertia('/pricing', 'pricing')->name('pricing');
-Route::inertia('/organizer', 'organizer/dashboard')->name('organizer.dashboard');
 
 if (! app()->isProduction()) {
     Route::inertia('/styleguide', 'styleguide')->name('styleguide');
 }
 
 Route::post('/locale/{locale}', [LocaleController::class, 'update'])->name('locale.update');
+
+/*
+| Accounts. Fortify registers login, registration, password reset and the
+| two-factor endpoints; these routes add SMS codes and settings pages.
+*/
+
+Route::middleware('guest')->group(function () {
+    Route::post('/login/otp/send', [OtpLoginController::class, 'send'])->middleware('throttle:6,1')->name('otp.send');
+    Route::post('/login/otp', [OtpLoginController::class, 'store'])->middleware('throttle:10,1')->name('otp.login');
+});
+
+Route::middleware('auth')->group(function () {
+    Route::get('/verify-phone', [PhoneVerificationController::class, 'show'])->name('phone.verify');
+    Route::post('/verify-phone/send', [PhoneVerificationController::class, 'send'])->middleware('throttle:6,1')->name('phone.verify.send');
+    Route::post('/verify-phone', [PhoneVerificationController::class, 'store'])->middleware('throttle:10,1')->name('phone.verify.store');
+});
+
+Route::get('/invitations/{token}', [InvitationController::class, 'show'])->name('invitations.show');
+
+Route::middleware(['auth', 'phone.verified'])->group(function () {
+    Route::get('/settings/profile', [ProfileController::class, 'show'])->name('settings.profile');
+    Route::get('/settings/security', [SecurityController::class, 'show'])->middleware('password.confirm')->name('settings.security');
+
+    Route::post('/invitations/{token}/accept', [InvitationController::class, 'accept'])->name('invitations.accept');
+
+    Route::prefix('organizer')->name('organizer.')->group(function () {
+        Route::get('/onboarding', [OnboardingController::class, 'show'])->name('onboarding');
+        Route::post('/onboarding/organization', [OnboardingController::class, 'storeOrganization'])->name('onboarding.organization');
+        Route::post('/onboarding/verification', [OnboardingController::class, 'storeVerification'])->name('onboarding.verification');
+        Route::post('/onboarding/payout', [OnboardingController::class, 'storePayoutAccount'])->name('onboarding.payout');
+        Route::post('/onboarding/plan', [OnboardingController::class, 'storePlan'])->name('onboarding.plan');
+
+        Route::middleware('organizer')->group(function () {
+            Route::inertia('/', 'organizer/dashboard')->name('dashboard');
+            Route::get('/team', [TeamController::class, 'index'])->name('team');
+            Route::post('/team/invitations', [TeamController::class, 'invite'])->name('team.invite');
+            Route::delete('/team/invitations/{invitation}', [TeamController::class, 'destroyInvitation'])->name('team.invitations.destroy');
+            Route::patch('/team/members/{member}', [TeamController::class, 'updateMember'])->name('team.members.update');
+            Route::delete('/team/members/{member}', [TeamController::class, 'removeMember'])->name('team.members.destroy');
+        });
+    });
+
+    Route::get('/admin/kyc/{organization}/{document}', KycDocumentController::class)
+        ->middleware('two-factor')
+        ->name('admin.kyc.download');
+});

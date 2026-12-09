@@ -1,0 +1,165 @@
+import { Head, router, useForm } from '@inertiajs/react';
+import { Mail, Trash2, UserPlus } from 'lucide-react';
+import type { FormEvent, ReactNode } from 'react';
+import { Button } from '@/components/ui/button';
+import { Field, Input, NativeSelect } from '@/components/ui/input';
+import { Badge, Card } from '@/components/ui/primitives';
+import { initials } from '@/components/user-menu';
+import { useTrans } from '@/hooks/use-trans';
+import OrganizerLayout from '@/layouts/organizer-layout';
+import { formatEventDate } from '@/lib/dates';
+
+type Role = 'owner' | 'manager' | 'finance' | 'scanner';
+
+interface Member {
+    id: number;
+    name: string;
+    email: string | null;
+    phone: string | null;
+    role: Role;
+    is_you: boolean;
+}
+
+interface Invitation {
+    id: number;
+    contact: string;
+    role: Role;
+    expires_at: string;
+}
+
+const ROLES: Role[] = ['owner', 'manager', 'finance', 'scanner'];
+
+function useRoleText() {
+    const { t } = useTrans();
+
+    return {
+        label: (role: Role) => ({ owner: t('Owner'), manager: t('Manager'), finance: t('Finance'), scanner: t('Scanner') })[role],
+        description: (role: Role) =>
+            ({
+                owner: t('Everything, including team and payouts'),
+                manager: t('Create and run events, see orders'),
+                finance: t('Payouts, statements and invoices'),
+                scanner: t('Check tickets at the gate only'),
+            })[role],
+    };
+}
+
+function InviteForm() {
+    const { t } = useTrans();
+    const roles = useRoleText();
+    const form = useForm<{ contact: string; role: Role }>({ contact: '', role: 'scanner' });
+
+    const submit = (event: FormEvent) => {
+        event.preventDefault();
+        form.post(route('organizer.team.invite'), { preserveScroll: true, onSuccess: () => form.reset('contact') });
+    };
+
+    return (
+        <Card className="p-6">
+            <h2 className="flex items-center gap-2 text-lg font-semibold">
+                <UserPlus className="size-5" aria-hidden /> {t('Invite a teammate')}
+            </h2>
+            <form onSubmit={submit} className="mt-5 grid gap-4 sm:grid-cols-[1fr_12rem_auto] sm:items-end">
+                <Field label={t('Email or mobile number')} htmlFor="contact" error={form.errors.contact}>
+                    <Input id="contact" value={form.data.contact} onChange={(event) => form.setData('contact', event.target.value)} placeholder="name@example.com / 01712 345678" required />
+                </Field>
+                <Field label={t('Role')} htmlFor="role" error={form.errors.role}>
+                    <NativeSelect id="role" value={form.data.role} onChange={(event) => form.setData('role', event.target.value as Role)}>
+                        {ROLES.map((role) => (
+                            <option key={role} value={role}>
+                                {roles.label(role)}
+                            </option>
+                        ))}
+                    </NativeSelect>
+                </Field>
+                <Button type="submit" disabled={form.processing}>
+                    {t('Send invite')}
+                </Button>
+            </form>
+            <p className="mt-3 text-sm text-muted-foreground">{roles.description(form.data.role)}</p>
+        </Card>
+    );
+}
+
+export default function Team({ members, invitations, canManage }: { members: Member[]; invitations: Invitation[]; canManage: boolean }) {
+    const { t, locale } = useTrans();
+    const roles = useRoleText();
+
+    const changeRole = (member: Member, role: Role) => router.patch(route('organizer.team.members.update', member.id), { role }, { preserveScroll: true });
+
+    const remove = (member: Member) => {
+        if (window.confirm(t('Remove :name from the team?', { name: member.name }))) {
+            router.delete(route('organizer.team.members.destroy', member.id), { preserveScroll: true });
+        }
+    };
+
+    return (
+        <>
+            <Head title={t('Team')} />
+            <div className="grid max-w-4xl gap-6">
+                {canManage && <InviteForm />}
+
+                <Card className="overflow-hidden">
+                    <h2 className="border-b px-6 py-4 font-semibold">
+                        {t('Members')} <span className="text-muted-foreground">({members.length})</span>
+                    </h2>
+                    <ul className="divide-y">
+                        {members.map((member) => (
+                            <li key={member.id} className="flex flex-wrap items-center gap-4 px-6 py-4">
+                                <span className="grid size-10 shrink-0 place-items-center rounded-full bg-accent text-sm font-semibold text-accent-foreground">{initials(member.name)}</span>
+                                <div className="min-w-0 flex-1">
+                                    <p className="font-medium">
+                                        {member.name} {member.is_you && <span className="text-muted-foreground">({t('you')})</span>}
+                                    </p>
+                                    <p className="truncate text-sm text-muted-foreground">{[member.email, member.phone].filter(Boolean).join(' · ')}</p>
+                                </div>
+                                {canManage ? (
+                                    <div className="flex items-center gap-2">
+                                        <NativeSelect aria-label={t('Role for :name', { name: member.name })} value={member.role} onChange={(event) => changeRole(member, event.target.value as Role)} className="h-9 w-36">
+                                            {ROLES.map((role) => (
+                                                <option key={role} value={role}>
+                                                    {roles.label(role)}
+                                                </option>
+                                            ))}
+                                        </NativeSelect>
+                                        <Button variant="ghost" size="icon" className="size-9" onClick={() => remove(member)} aria-label={t('Remove :name', { name: member.name })}>
+                                            <Trash2 />
+                                        </Button>
+                                    </div>
+                                ) : (
+                                    <Badge variant="secondary">{roles.label(member.role)}</Badge>
+                                )}
+                            </li>
+                        ))}
+                    </ul>
+                </Card>
+
+                {invitations.length > 0 && (
+                    <Card className="overflow-hidden">
+                        <h2 className="border-b px-6 py-4 font-semibold">{t('Pending invitations')}</h2>
+                        <ul className="divide-y">
+                            {invitations.map((invitation) => (
+                                <li key={invitation.id} className="flex flex-wrap items-center gap-4 px-6 py-4">
+                                    <Mail className="size-5 text-muted-foreground" aria-hidden />
+                                    <div className="min-w-0 flex-1">
+                                        <p className="font-medium">{invitation.contact}</p>
+                                        <p className="text-sm text-muted-foreground">
+                                            {roles.label(invitation.role)} · {t('expires :date', { date: formatEventDate(invitation.expires_at, locale) })}
+                                        </p>
+                                    </div>
+                                    {canManage && (
+                                        <Button variant="ghost" size="sm" onClick={() => router.delete(route('organizer.team.invitations.destroy', invitation.id), { preserveScroll: true })}>
+                                            {t('Cancel')}
+                                        </Button>
+                                    )}
+                                </li>
+                            ))}
+                        </ul>
+                    </Card>
+                )}
+            </div>
+        </>
+    );
+}
+
+Team.layout = (page: ReactNode) => <OrganizerLayout title="Team">{page}</OrganizerLayout>;

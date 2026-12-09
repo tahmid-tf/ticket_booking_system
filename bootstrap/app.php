@@ -1,5 +1,8 @@
 <?php
 
+use App\Http\Middleware\EnsureOrganizerOnboarded;
+use App\Http\Middleware\EnsurePhoneIsVerified;
+use App\Http\Middleware\EnsureTwoFactorEnabled;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\SetLocale;
 use Illuminate\Foundation\Application;
@@ -20,6 +23,12 @@ return Application::configure(basePath: dirname(__DIR__))
             SetLocale::class,
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,
+        ]);
+
+        $middleware->alias([
+            'phone.verified' => EnsurePhoneIsVerified::class,
+            'two-factor' => EnsureTwoFactorEnabled::class,
+            'organizer' => EnsureOrganizerOnboarded::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

@@ -2,9 +2,11 @@ import { Link, usePage } from '@inertiajs/react';
 import { Compass, Home, Search, Ticket, User } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Toaster } from 'sonner';
+import { FlashToasts } from '@/components/flash-toasts';
 import { LocaleSwitcher } from '@/components/locale-switcher';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { buttonVariants } from '@/components/ui/button';
+import { UserMenu } from '@/components/user-menu';
 import { useTrans } from '@/hooks/use-trans';
 import { cn } from '@/lib/utils';
 import type { SharedProps } from '@/types';
@@ -75,9 +77,10 @@ export default function PublicLayout({ children, hideBottomNav = false }: { chil
                         <Link href={route('tickets.index')} className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), 'hidden md:inline-flex')}>
                             <Ticket /> {t('My tickets')}
                         </Link>
-                        <Link href={route('pricing')} className={cn(buttonVariants({ size: 'sm' }), 'hidden sm:inline-flex')}>
+                        <Link href={route('organizer.dashboard')} className={cn(buttonVariants({ size: 'sm' }), 'hidden sm:inline-flex')}>
                             {t('Start selling')}
                         </Link>
+                        <UserMenu />
                     </div>
                 </div>
             </header>
@@ -138,6 +141,7 @@ export default function PublicLayout({ children, hideBottomNav = false }: { chil
                 </nav>
             )}
 
+            <FlashToasts />
             <Toaster position="top-center" richColors />
         </div>
     );
