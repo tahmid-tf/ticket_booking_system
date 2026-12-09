@@ -1,0 +1,248 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\EventStatus;
+use App\Enums\EventVisibility;
+use App\Enums\FeeMode;
+use App\Models\Concerns\HasPublicUlid;
+use Carbon\CarbonInterface;
+use Database\Factories\EventFactory;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Str;
+
+#[Fillable([
+    'organization_id', 'category_id', 'city_id', 'venue_id', 'seat_map_id', 'plan_id',
+    'slug', 'title', 'summary', 'description', 'lineup', 'tags',
+    'status', 'visibility', 'is_online', 'is_featured',
+    'starts_at', 'ends_at', 'doors_at', 'timezone', 'sales_start_at', 'sales_end_at',
+    'fee_mode', 'fee_snapshot', 'capacity', 'requires_phone_otp', 'requires_attendee_names',
+    'published_at', 'cancelled_at', 'cancellation_reason',
+])]
+#[Hidden(['ticket_secret'])]
+class Event extends Model
+{
+    /** @use HasFactory<EventFactory> */
+    use HasFactory, HasPublicUlid, SoftDeletes;
+
+    protected static function booted(): void
+    {
+        static::creating(function (Event $event) {
+            $event->ticket_secret ??= Str::random(64);
+        });
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'status' => EventStatus::class,
+            'visibility' => EventVisibility::class,
+            'fee_mode' => FeeMode::class,
+            'lineup' => 'array',
+            'tags' => 'array',
+            'fee_snapshot' => 'array',
+            'is_online' => 'boolean',
+            'is_featured' => 'boolean',
+            'requires_phone_otp' => 'boolean',
+            'requires_attendee_names' => 'boolean',
+            'capacity' => 'integer',
+            'starts_at' => 'datetime',
+            'ends_at' => 'datetime',
+            'doors_at' => 'datetime',
+            'sales_start_at' => 'datetime',
+            'sales_end_at' => 'datetime',
+            'published_at' => 'datetime',
+            'cancelled_at' => 'datetime',
+        ];
+    }
+
+    public function getRouteKeyName(): string
+    {
+        return 'slug';
+    }
+
+    /**
+     * @return BelongsTo<Organization, $this>
+     */
+    public function organization(): BelongsTo
+    {
+        return $this->belongsTo(Organization::class);
+    }
+
+    /**
+     * @return BelongsTo<Category, $this>
+     */
+    public function category(): BelongsTo
+    {
+        return $this->belongsTo(Category::class);
+    }
+
+    /**
+     * @return BelongsTo<City, $this>
+     */
+    public function city(): BelongsTo
+    {
+        return $this->belongsTo(City::class);
+    }
+
+    /**
+     * @return BelongsTo<Venue, $this>
+     */
+    public function venue(): BelongsTo
+    {
+        return $this->belongsTo(Venue::class);
+    }
+
+    /**
+     * @return BelongsTo<SeatMap, $this>
+     */
+    public function seatMap(): BelongsTo
+    {
+        return $this->belongsTo(SeatMap::class);
+    }
+
+    /**
+     * @return BelongsTo<Plan, $this>
+     */
+    public function plan(): BelongsTo
+    {
+        return $this->belongsTo(Plan::class);
+    }
+
+    /**
+     * @return HasMany<EventSession, $this>
+     */
+    public function sessions(): HasMany
+    {
+        return $this->hasMany(EventSession::class)->orderBy('starts_at');
+    }
+
+    /**
+     * @return HasMany<TicketType, $this>
+     */
+    public function ticketTypes(): HasMany
+    {
+        return $this->hasMany(TicketType::class)->orderBy('sort_order');
+    }
+
+    /**
+     * @return HasMany<PromoCode, $this>
+     */
+    public function promoCodes(): HasMany
+    {
+        return $this->hasMany(PromoCode::class);
+    }
+
+    /**
+     * @return HasMany<EventQuestion, $this>
+     */
+    public function questions(): HasMany
+    {
+        return $this->hasMany(EventQuestion::class)->orderBy('sort_order');
+    }
+
+    /**
+     * @return BelongsToMany<Addon, $this>
+     */
+    public function addons(): BelongsToMany
+    {
+        return $this->belongsToMany(Addon::class, 'event_addons')
+            ->withPivot('quantity', 'unit_price', 'total')
+            ->withTimestamps();
+    }
+
+    /**
+     * @return HasMany<Order, $this>
+     */
+    public function orders(): HasMany
+    {
+        return $this->hasMany(Order::class);
+    }
+
+    /**
+     * @return HasMany<Ticket, $this>
+     */
+    public function tickets(): HasMany
+    {
+        return $this->hasMany(Ticket::class);
+    }
+
+    /**
+     * @return HasMany<Gate, $this>
+     */
+    public function gates(): HasMany
+    {
+        return $this->hasMany(Gate::class);
+    }
+
+    public function isOnSale(?CarbonInterface $at = null): bool
+    {
+        $at ??= now();
+
+        return $this->status === EventStatus::Published
+            && $this->starts_at->isAfter($at)
+            && ($this->sales_start_at === null || $this->sales_start_at->lte($at))
+            && ($this->sales_end_at === null || $this->sales_end_at->gt($at));
+    }
+
+    /**
+     * Published, publicly listed events.
+     *
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function published(Builder $query): void
+    {
+        $query->where('status', EventStatus::Published)->where('visibility', EventVisibility::Public);
+    }
+
+    /**
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function upcoming(Builder $query): void
+    {
+        $query->where('starts_at', '>', now())->orderBy('starts_at');
+    }
+
+    /**
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function inCity(Builder $query, City|int $city): void
+    {
+        $query->where('city_id', $city instanceof City ? $city->id : $city);
+    }
+
+    /**
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function inCategory(Builder $query, Category|int $category): void
+    {
+        $query->where('category_id', $category instanceof Category ? $category->id : $category);
+    }
+
+    /**
+     * MySQL full-text search on title and description.
+     *
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function search(Builder $query, string $term): void
+    {
+        $query->whereFullText(['title', 'description'], $term);
+    }
+}

@@ -1,0 +1,118 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\TicketStatus;
+use App\Models\Concerns\HasPublicUlid;
+use Database\Factories\TicketFactory;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+/**
+ * QR payload: "T1.{ulid}.{signature}"; barcode: 12-digit short_code (Code128).
+ * The signature is an HMAC of the ULID keyed by the event's ticket_secret, so
+ * offline scanners holding that secret can verify tickets without the server.
+ */
+#[Fillable(['short_code', 'order_id', 'order_item_id', 'event_id', 'ticket_type_id', 'seat_id', 'holder_name', 'holder_phone', 'holder_email', 'status', 'signature', 'checked_in_at'])]
+#[Hidden(['signature', 'active_seat_id'])]
+class Ticket extends Model
+{
+    /** @use HasFactory<TicketFactory> */
+    use HasFactory, HasPublicUlid;
+
+    public const QR_PREFIX = 'T1';
+
+    protected static function booted(): void
+    {
+        static::creating(function (Ticket $ticket) {
+            $ticket->short_code ??= self::generateShortCode();
+        });
+    }
+
+    public static function generateShortCode(): string
+    {
+        do {
+            $code = (string) random_int(100_000_000_000, 999_999_999_999);
+        } while (self::where('short_code', $code)->exists());
+
+        return $code;
+    }
+
+    public static function sign(string $ulid, string $secret): string
+    {
+        return substr(hash_hmac('sha256', $ulid, $secret), 0, 16);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'status' => TicketStatus::class,
+            'checked_in_at' => 'datetime',
+        ];
+    }
+
+    /**
+     * @return BelongsTo<Order, $this>
+     */
+    public function order(): BelongsTo
+    {
+        return $this->belongsTo(Order::class);
+    }
+
+    /**
+     * @return BelongsTo<OrderItem, $this>
+     */
+    public function orderItem(): BelongsTo
+    {
+        return $this->belongsTo(OrderItem::class);
+    }
+
+    /**
+     * @return BelongsTo<Event, $this>
+     */
+    public function event(): BelongsTo
+    {
+        return $this->belongsTo(Event::class);
+    }
+
+    /**
+     * @return BelongsTo<TicketType, $this>
+     */
+    public function ticketType(): BelongsTo
+    {
+        return $this->belongsTo(TicketType::class);
+    }
+
+    /**
+     * @return BelongsTo<Seat, $this>
+     */
+    public function seat(): BelongsTo
+    {
+        return $this->belongsTo(Seat::class);
+    }
+
+    /**
+     * @return HasMany<ScanLog, $this>
+     */
+    public function scanLogs(): HasMany
+    {
+        return $this->hasMany(ScanLog::class);
+    }
+
+    public function qrPayload(): string
+    {
+        return implode('.', [self::QR_PREFIX, $this->ulid, $this->signature]);
+    }
+
+    public function hasValidSignature(string $secret): bool
+    {
+        return hash_equals(self::sign($this->ulid, $secret), $this->signature);
+    }
+}

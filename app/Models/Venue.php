@@ -1,0 +1,54 @@
+<?php
+
+namespace App\Models;
+
+use Database\Factories\VenueFactory;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
+
+#[Fillable(['city_id', 'organization_id', 'slug', 'name', 'address', 'latitude', 'longitude', 'capacity'])]
+class Venue extends Model
+{
+    /** @use HasFactory<VenueFactory> */
+    use HasFactory, SoftDeletes;
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'latitude' => 'float',
+            'longitude' => 'float',
+            'capacity' => 'integer',
+        ];
+    }
+
+    /**
+     * @return BelongsTo<City, $this>
+     */
+    public function city(): BelongsTo
+    {
+        return $this->belongsTo(City::class);
+    }
+
+    /**
+     * @return BelongsTo<Organization, $this>
+     */
+    public function organization(): BelongsTo
+    {
+        return $this->belongsTo(Organization::class);
+    }
+
+    /**
+     * @return HasMany<SeatMap, $this>
+     */
+    public function seatMaps(): HasMany
+    {
+        return $this->hasMany(SeatMap::class);
+    }
+}

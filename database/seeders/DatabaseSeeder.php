@@ -3,25 +3,29 @@
 namespace Database\Seeders;
 
 use App\Models\User;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
 class DatabaseSeeder extends Seeder
 {
-    use WithoutModelEvents;
-
     /**
-     * Seed the application's database.
+     * Seed the application's database. Model events stay on: models
+     * generate ULIDs, ticket secrets and order references while creating.
      */
     public function run(): void
     {
-        $this->call(RoleSeeder::class);
+        $this->call([
+            RoleSeeder::class,
+            ReferenceDataSeeder::class,
+            BillingSeeder::class,
+        ]);
 
         if (app()->isLocal()) {
             // Local-only admin; the factory's default password is "password".
             User::factory()
                 ->create(['name' => 'Platform Admin', 'email' => 'admin@example.com'])
                 ->assignRole('super_admin');
+
+            $this->call(DemoSeeder::class);
         }
     }
 }

@@ -1,0 +1,151 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\OrderStatus;
+use App\Enums\PaymentGateway;
+use App\Models\Concerns\HasPublicUlid;
+use Database\Factories\OrderFactory;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Str;
+
+#[Fillable([
+    'reference', 'event_id', 'organization_id', 'user_id', 'buyer_name', 'buyer_email', 'buyer_phone', 'status',
+    'subtotal', 'discount', 'platform_fee', 'gateway_fee', 'vat', 'total', 'organizer_net', 'fee_snapshot',
+    'promo_code_id', 'gateway', 'idempotency_key', 'locale', 'ip_address', 'paid_at', 'expires_at',
+])]
+class Order extends Model
+{
+    /** @use HasFactory<OrderFactory> */
+    use HasFactory, HasPublicUlid, SoftDeletes;
+
+    /** Unambiguous characters for buyer-facing order references (no 0/O, 1/I). */
+    private const REFERENCE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+    protected static function booted(): void
+    {
+        static::creating(function (Order $order) {
+            $order->reference ??= self::generateReference();
+            $order->idempotency_key ??= (string) Str::uuid();
+        });
+    }
+
+    public static function generateReference(): string
+    {
+        do {
+            $reference = '';
+
+            for ($i = 0; $i < 8; $i++) {
+                $reference .= self::REFERENCE_ALPHABET[random_int(0, strlen(self::REFERENCE_ALPHABET) - 1)];
+            }
+        } while (self::withTrashed()->where('reference', $reference)->exists());
+
+        return $reference;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'status' => OrderStatus::class,
+            'gateway' => PaymentGateway::class,
+            'subtotal' => 'integer',
+            'discount' => 'integer',
+            'platform_fee' => 'integer',
+            'gateway_fee' => 'integer',
+            'vat' => 'integer',
+            'total' => 'integer',
+            'organizer_net' => 'integer',
+            'fee_snapshot' => 'array',
+            'paid_at' => 'datetime',
+            'expires_at' => 'datetime',
+        ];
+    }
+
+    /**
+     * @return BelongsTo<Event, $this>
+     */
+    public function event(): BelongsTo
+    {
+        return $this->belongsTo(Event::class);
+    }
+
+    /**
+     * @return BelongsTo<Organization, $this>
+     */
+    public function organization(): BelongsTo
+    {
+        return $this->belongsTo(Organization::class);
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    /**
+     * @return BelongsTo<PromoCode, $this>
+     */
+    public function promoCode(): BelongsTo
+    {
+        return $this->belongsTo(PromoCode::class);
+    }
+
+    /**
+     * @return HasMany<OrderItem, $this>
+     */
+    public function items(): HasMany
+    {
+        return $this->hasMany(OrderItem::class);
+    }
+
+    /**
+     * @return HasMany<Ticket, $this>
+     */
+    public function tickets(): HasMany
+    {
+        return $this->hasMany(Ticket::class);
+    }
+
+    /**
+     * @return HasMany<Payment, $this>
+     */
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class);
+    }
+
+    /**
+     * @return HasMany<Refund, $this>
+     */
+    public function refunds(): HasMany
+    {
+        return $this->hasMany(Refund::class);
+    }
+
+    public function isPaid(): bool
+    {
+        return in_array($this->status, [OrderStatus::Paid, OrderStatus::PartiallyRefunded], true);
+    }
+
+    /**
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function paid(Builder $query): void
+    {
+        $query->whereIn('status', [OrderStatus::Paid, OrderStatus::PartiallyRefunded]);
+    }
+}

@@ -14,9 +14,12 @@ return new class extends Migration
         Schema::create('users', function (Blueprint $table) {
             $table->id();
             $table->string('name');
-            $table->string('email')->unique();
+            $table->string('email')->nullable()->unique();
             $table->timestamp('email_verified_at')->nullable();
-            $table->string('password');
+            $table->string('phone', 20)->nullable()->unique()->comment('E.164, e.g. +8801712345678');
+            $table->timestamp('phone_verified_at')->nullable();
+            $table->string('locale', 5)->default('en');
+            $table->string('password')->nullable()->comment('Null for phone-only buyers who sign in by OTP');
             $table->rememberToken();
             $table->timestamps();
         });
