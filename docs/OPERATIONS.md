@@ -190,6 +190,7 @@ A day before: turn on the **waiting room** and Turnstile for the event, scale th
 - [ ] All `.env` values filled; `APP_DEBUG=false`; `PAYMENTS_SANDBOX=false`.
 - [ ] `APP_KEY` and the backup private key stored in the password manager.
 - [ ] Live bKash, EPS and Stripe credentials; one small real purchase and refund per gateway.
+- [ ] bKash: the live site domain registered with bKash as the merchant callback URL (otherwise every payment is refused with "Invalid Merchant Callback URL (2049)"); `php artisan bkash:check` passes on the server.
 - [ ] Gateway webhooks pointed at `https://[your-domain]/webhooks/payments/{gateway}`; Brevo webhook at `/webhooks/brevo`.
 - [ ] Turnstile site and secret keys set; checkout shows the widget.
 - [ ] SMS sender ID approved by the provider; test SMS received.

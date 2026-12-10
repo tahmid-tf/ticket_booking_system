@@ -3,6 +3,7 @@
 namespace Tests\Feature\Checkout;
 
 use App\Enums\OrderStatus;
+use App\Enums\PaymentGateway;
 use App\Enums\PaymentStatus;
 use App\Enums\RefundStatus;
 use App\Jobs\ConfirmPayment;
@@ -10,6 +11,7 @@ use App\Models\Payment;
 use App\Models\PaymentWebhook;
 use App\Models\Refund;
 use App\Support\Checkout\Inventory;
+use App\Support\Payments\PaymentManager;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -106,6 +108,84 @@ class PaymentGatewaysTest extends TestCase
         $this->assertSame(PaymentStatus::Failed, Payment::sole()->status);
         $this->assertSame('amount_mismatch', Payment::sole()->failure_reason);
         $this->assertSame(OrderStatus::Pending, $order->fresh()->status);
+    }
+
+    public function test_a_bkash_status_error_leaves_the_payment_to_be_checked_again(): void
+    {
+        $event = $this->onSaleEvent();
+        $this->holdTickets($event, [$event->ticketTypes->first()->id => 1]);
+        $order = $this->latestOrder();
+        $this->fillDetails($order);
+
+        Http::fake([
+            self::BKASH.'/tokenized/checkout/token/grant' => Http::response(['id_token' => 'tok']),
+            self::BKASH.'/tokenized/checkout/create' => Http::response(['statusCode' => '0000', 'paymentID' => 'TR1', 'bkashURL' => 'https://pay.bka.sh/TR1']),
+            self::BKASH.'/tokenized/checkout/payment/status' => Http::response(['errorCode' => '9999', 'errorMessage' => 'System error']),
+        ]);
+
+        $this->post(route('checkout.pay', $order), ['gateway' => 'bkash']);
+        $this->get(route('payments.return', Payment::sole()))->assertRedirect(route('orders.show', $order));
+
+        $this->assertSame(PaymentStatus::Initiated, Payment::sole()->status);
+        Http::assertNotSent(fn (Request $request) => str_ends_with($request->url(), '/execute'));
+    }
+
+    public function test_a_rejected_bkash_token_is_replaced_and_the_call_retried(): void
+    {
+        Http::fake([
+            self::BKASH.'/tokenized/checkout/token/grant' => Http::sequence()->push(['id_token' => 'old'])->push(['id_token' => 'new']),
+            self::BKASH.'/tokenized/checkout/payment/status' => function (Request $request) {
+                return $request->hasHeader('Authorization', 'new')
+                    ? Http::response(['transactionStatus' => 'Cancelled', 'amount' => '100.00'])
+                    : Http::response(['message' => 'Unauthorized'], 401);
+            },
+        ]);
+
+        $result = app(PaymentManager::class)->gateway(PaymentGateway::Bkash)->verify('TR1');
+
+        $this->assertSame(PaymentStatus::Cancelled, $result->status);
+    }
+
+    /**
+     * @return array<string, array{array<string, mixed>, RefundStatus}>
+     */
+    public static function bkashRefundReplies(): array
+    {
+        return [
+            'with status code' => [['statusCode' => '0000', 'transactionStatus' => 'Completed', 'refundTrxID' => 'RF1'], RefundStatus::Succeeded],
+            'without status code' => [['transactionStatus' => 'Completed', 'refundTrxID' => 'RF1'], RefundStatus::Succeeded],
+            'error' => [['statusCode' => '2071', 'statusMessage' => 'Refund not allowed'], RefundStatus::Failed],
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $reply
+     */
+    #[DataProvider('bkashRefundReplies')]
+    public function test_bkash_refund_replies_are_read_correctly(array $reply, RefundStatus $expected): void
+    {
+        Http::fake([
+            self::BKASH.'/tokenized/checkout/token/grant' => Http::response(['id_token' => 'tok']),
+            self::BKASH.'/tokenized/checkout/payment/refund' => Http::response($reply),
+        ]);
+
+        $result = app(PaymentManager::class)->gateway(PaymentGateway::Bkash)->refund('BKX1', 'TR1', 10_000, 'Event cancelled');
+
+        $this->assertSame($expected, $result->status);
+    }
+
+    public function test_the_bkash_check_command_reports_accepted_credentials(): void
+    {
+        Http::fake([self::BKASH.'/tokenized/checkout/token/grant' => Http::response(['statusCode' => '0000', 'id_token' => 'tok'])]);
+
+        $this->artisan('bkash:check')->expectsOutputToContain('bKash accepted the credentials.')->assertSuccessful();
+    }
+
+    public function test_the_bkash_check_command_reports_refused_credentials(): void
+    {
+        Http::fake([self::BKASH.'/tokenized/checkout/token/grant' => Http::response(['statusCode' => '2079', 'statusMessage' => 'Invalid username and password'])]);
+
+        $this->artisan('bkash:check')->expectsOutputToContain('Invalid username and password (2079)')->assertFailed();
     }
 
     public function test_eps_payment_is_signed_and_verified(): void

@@ -6,6 +6,7 @@ use App\Enums\PaymentStatus;
 use App\Enums\RefundStatus;
 use Illuminate\Contracts\Cache\Repository;
 use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\Response;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
@@ -38,7 +39,7 @@ class BkashGateway implements GatewayDriver
         ]);
 
         if (($response['statusCode'] ?? null) !== self::SUCCESS || empty($response['bkashURL'])) {
-            throw new RuntimeException('bKash create payment failed: '.($response['statusMessage'] ?? 'unknown error'));
+            throw new RuntimeException('bKash create payment failed: '.self::error($response));
         }
 
         return new CheckoutSession($response['paymentID'], $response['bkashURL']);
@@ -46,24 +47,24 @@ class BkashGateway implements GatewayDriver
 
     public function verify(string $gatewayReference): PaymentResult
     {
-        $status = $this->call('/tokenized/checkout/payment/status', ['paymentID' => $gatewayReference]);
+        $status = $this->status($gatewayReference);
 
-        if (($status['transactionStatus'] ?? null) === 'Initiated') {
+        if ($status['transactionStatus'] === 'Initiated') {
             $executed = $this->call('/tokenized/checkout/execute', ['paymentID' => $gatewayReference]);
 
-            if (($executed['statusCode'] ?? null) === self::SUCCESS) {
+            if (($executed['statusCode'] ?? null) === self::SUCCESS && isset($executed['transactionStatus'])) {
                 $status = $executed;
             } else {
                 // Another request may have executed it first: ask again before calling it failed.
-                $status = $this->call('/tokenized/checkout/payment/status', ['paymentID' => $gatewayReference]);
+                $status = $this->status($gatewayReference);
 
-                if (($status['transactionStatus'] ?? null) === 'Initiated') {
-                    return new PaymentResult(PaymentStatus::Failed, $gatewayReference, 0, payload: ['error' => $executed['statusMessage'] ?? 'execute_failed'] + $executed);
+                if ($status['transactionStatus'] === 'Initiated') {
+                    return new PaymentResult(PaymentStatus::Failed, $gatewayReference, 0, payload: ['error' => self::error($executed)] + $executed);
                 }
             }
         }
 
-        $paymentStatus = match ($status['transactionStatus'] ?? null) {
+        $paymentStatus = match ($status['transactionStatus']) {
             'Completed' => PaymentStatus::Succeeded,
             'Initiated' => PaymentStatus::Initiated,
             'Cancelled' => PaymentStatus::Cancelled,
@@ -90,7 +91,10 @@ class BkashGateway implements GatewayDriver
             'reason' => mb_substr($reason, 0, 255),
         ]);
 
-        $completed = ($response['statusCode'] ?? null) === self::SUCCESS && ($response['transactionStatus'] ?? null) === 'Completed';
+        // Some refund responses omit statusCode; an error always carries one that isn't 0000.
+        $completed = ($response['statusCode'] ?? self::SUCCESS) === self::SUCCESS
+            && ($response['transactionStatus'] ?? null) === 'Completed'
+            && ! empty($response['refundTrxID']);
 
         return new RefundResult($completed ? RefundStatus::Succeeded : RefundStatus::Failed, $response['refundTrxID'] ?? null, $response);
     }
@@ -104,13 +108,57 @@ class BkashGateway implements GatewayDriver
     }
 
     /**
+     * Request a fresh token, bypassing the cache, to prove the credentials work.
+     *
+     * @throws RuntimeException when bKash refuses the credentials
+     */
+    public function checkCredentials(): void
+    {
+        $this->cache->forget($this->tokenCacheKey());
+        $this->token();
+    }
+
+    /**
+     * Query a payment. A reply without a transaction status is an error
+     * (expired token, unknown payment, bKash hiccup), not a verdict on the
+     * payment, so it throws and the payment is checked again later.
+     *
+     * @return array<string, mixed>&array{transactionStatus: string}
+     */
+    private function status(string $paymentId): array
+    {
+        $status = $this->call('/tokenized/checkout/payment/status', ['paymentID' => $paymentId]);
+
+        if (empty($status['transactionStatus'])) {
+            throw new RuntimeException('bKash payment status unavailable: '.self::error($status));
+        }
+
+        return $status;
+    }
+
+    /**
      * @param  array<string, mixed>  $body
      * @return array<string, mixed>
      */
     private function call(string $path, array $body): array
     {
-        return $this->http()->withHeaders(['Authorization' => $this->token(), 'X-APP-Key' => $this->config['app_key']])
-            ->post($path, $body)->throw()->json() ?? [];
+        $response = $this->send($path, $body);
+
+        // A revoked or expired token: drop it and try once more with a fresh one.
+        if ($response->status() === 401) {
+            $this->cache->forget($this->tokenCacheKey());
+            $response = $this->send($path, $body);
+        }
+
+        return $response->throw()->json() ?? [];
+    }
+
+    /**
+     * @param  array<string, mixed>  $body
+     */
+    private function send(string $path, array $body): Response
+    {
+        return $this->http()->withHeaders(['Authorization' => $this->token(), 'X-APP-Key' => $this->config['app_key']])->post($path, $body);
     }
 
     /**
@@ -118,13 +166,23 @@ class BkashGateway implements GatewayDriver
      */
     private function token(): string
     {
-        return $this->cache->remember('bkash:id_token:'.md5((string) $this->config['app_key']), 3300, function () {
+        return $this->cache->remember($this->tokenCacheKey(), 3300, function () {
             $response = $this->http()->retry(2, 500, throw: false)->withHeaders(['username' => $this->config['username'], 'password' => $this->config['password']])
-                ->post('/tokenized/checkout/token/grant', ['app_key' => $this->config['app_key'], 'app_secret' => $this->config['app_secret']])
-                ->throw()->json();
+                ->post('/tokenized/checkout/token/grant', ['app_key' => $this->config['app_key'], 'app_secret' => $this->config['app_secret']]);
 
-            return $response['id_token'] ?? throw new RuntimeException('bKash token grant failed: '.($response['statusMessage'] ?? 'unknown error'));
+            $body = $response->json() ?? [];
+
+            if (empty($body['id_token'])) {
+                throw new RuntimeException("bKash token grant failed (HTTP {$response->status()}): ".self::error($body));
+            }
+
+            return $body['id_token'];
         });
+    }
+
+    private function tokenCacheKey(): string
+    {
+        return 'bkash:id_token:'.md5($this->config['base_url'].'|'.$this->config['app_key']);
     }
 
     /**
@@ -134,6 +192,19 @@ class BkashGateway implements GatewayDriver
     private function http(): PendingRequest
     {
         return Http::baseUrl(rtrim((string) $this->config['base_url'], '/'))->acceptJson()->asJson()->timeout(30);
+    }
+
+    /**
+     * bKash reports errors as statusCode/statusMessage or errorCode/errorMessage.
+     *
+     * @param  array<string, mixed>  $response
+     */
+    private static function error(array $response): string
+    {
+        $code = $response['errorCode'] ?? $response['statusCode'] ?? null;
+        $message = $response['errorMessage'] ?? $response['statusMessage'] ?? $response['message'] ?? 'unknown error';
+
+        return $code ? "{$message} ({$code})" : (string) $message;
     }
 
     private static function taka(int $paisa): string

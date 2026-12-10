@@ -20,6 +20,14 @@
     <php>
         <env name="APP_ENV" value="testing"/>
         <env name="SMS_TEST_CODE" value=""/>
+        <env name="PAYMENTS_BKASH_DRIVER" value="sandbox"/>
+        <env name="PAYMENTS_EPS_DRIVER" value="sandbox"/>
+        <env name="PAYMENTS_STRIPE_DRIVER" value="sandbox"/>
+        <env name="BKASH_BASE_URL" value="https://bkash.invalid"/>
+        <env name="BKASH_USERNAME" value=""/>
+        <env name="BKASH_PASSWORD" value=""/>
+        <env name="BKASH_APP_KEY" value=""/>
+        <env name="BKASH_APP_SECRET" value=""/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="BCRYPT_ROUNDS" value="4"/>
         <env name="BROADCAST_CONNECTION" value="null"/>
