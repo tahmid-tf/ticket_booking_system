@@ -18,11 +18,27 @@ interface PricingProps {
     initial: FeeResult | null;
 }
 
-function Row({ label, value, strong, negative }: { label: string; value: string; strong?: boolean; negative?: boolean }) {
+function Row({ label, value, strong, negative, hint, details }: { label: string; value: string; strong?: boolean; negative?: boolean; hint?: string; details?: { label: string; working: string }[] }) {
     return (
-        <div className={cn('flex justify-between gap-4 text-sm', strong && 'text-base font-bold')}>
-            <dt className={cn(!strong && 'text-muted-foreground')}>{label}</dt>
-            <dd className={cn('tabular-nums', negative && 'text-muted-foreground')}>{value}</dd>
+        <div>
+            <div className={cn('flex justify-between gap-4 text-sm', strong && 'text-base font-bold')}>
+                <dt className={cn(!strong && 'text-muted-foreground')}>{label}</dt>
+                <dd className={cn('tabular-nums', negative && 'text-muted-foreground')}>
+                    {negative && '−'}
+                    {value}
+                </dd>
+            </div>
+            {hint && <p className="mt-0.5 text-xs text-muted-foreground/80">{hint}</p>}
+            {details && details.length > 0 && (
+                <ul className="mt-1 space-y-0.5 border-l-2 pl-3 text-xs text-muted-foreground/80">
+                    {details.map((detail, index) => (
+                        <li key={index} className="flex justify-between gap-3">
+                            <span className="truncate">{detail.label}</span>
+                            <span className="shrink-0 tabular-nums">{detail.working}</span>
+                        </li>
+                    ))}
+                </ul>
+            )}
         </div>
     );
 }
@@ -62,6 +78,9 @@ export default function Pricing({ plans, addons, defaults, initial }: PricingPro
     const breakdown = result?.breakdown;
     const best = result?.comparison[0];
     const current = result?.comparison.find((row) => row.plan === planId);
+    // Read the mode from the result, so the explanation always matches the numbers shown.
+    const passOn = breakdown?.fee_mode === 'pass_on';
+    const paidLines = breakdown?.lines.filter((line) => line.price > 0 && line.quantity > 0) ?? [];
 
     const setPlanId = (slug: string) => setData('plan', slug);
     const setFeeMode = (mode: FeeMode) => setData('fee_mode', mode);
@@ -260,16 +279,61 @@ export default function Pricing({ plans, addons, defaults, initial }: PricingPro
 
                                     <Separator className="my-4" />
 
-                                    <dl className="space-y-2">
-                                        <Row label={t('Ticket sales (face value)')} value={money(breakdown.gross)} />
-                                        <Row label={t('Platform fee (:rate + :fixed)', { rate: formatBps(breakdown.rate_bps), fixed: money(breakdown.per_ticket_fixed) })} value={money(breakdown.commission)} negative />
-                                        <Row label={t('Payment gateway fee')} value={money(breakdown.gateway_fee)} negative />
-                                        {breakdown.addons > 0 && <Row label={t('Add-ons')} value={money(breakdown.addons)} negative />}
-                                        <Row label={t('VAT (:rate) on our fees', { rate: formatBps(breakdown.vat_bps) })} value={money(breakdown.vat)} negative />
-                                        <p className="text-xs text-muted-foreground">
-                                            {feeMode === 'pass_on' ? t('Platform and gateway fees are paid by buyers.') : t('Platform and gateway fees are deducted from your sales.')}
-                                        </p>
+                                    <dl className="space-y-3">
+                                        <Row
+                                            label={t('Ticket sales (before fees)')}
+                                            value={money(breakdown.gross)}
+                                            hint={t('Ticket price × number of tickets')}
+                                            details={paidLines.map((line) => ({ label: line.name, working: `${money(line.price)} × ${line.quantity.toLocaleString()} = ${money(line.price * line.quantity)}` }))}
+                                        />
+                                        <Row
+                                            label={t('Platform fee')}
+                                            value={money(breakdown.commission)}
+                                            negative={!passOn}
+                                            hint={
+                                                passOn
+                                                    ? t(':rate of the ticket price + :fixed per ticket, rounded so buyers pay whole taka. Paid by buyers.', { rate: formatBps(breakdown.rate_bps), fixed: money(breakdown.per_ticket_fixed) })
+                                                    : t(':rate of the ticket price + :fixed per ticket. Taken from your sales.', { rate: formatBps(breakdown.rate_bps), fixed: money(breakdown.per_ticket_fixed) })
+                                            }
+                                            details={paidLines.map((line) => ({ label: line.name, working: `${money(line.commission_per_ticket)} × ${line.quantity.toLocaleString()} = ${money(line.commission_per_ticket * line.quantity)}` }))}
+                                        />
+                                        <Row
+                                            label={t('Payment gateway fee')}
+                                            value={money(breakdown.gateway_fee)}
+                                            negative={!passOn}
+                                            hint={passOn ? t('Charged by bKash, EPS or card networks on what the buyer pays. Paid by buyers.') : t('Charged by bKash, EPS or card networks. Taken from your sales.')}
+                                            details={paidLines.map((line) => ({ label: line.name, working: `${money(line.gateway_per_ticket)} × ${line.quantity.toLocaleString()} = ${money(line.gateway_per_ticket * line.quantity)}` }))}
+                                        />
+                                        {breakdown.addons > 0 && (
+                                            <Row
+                                                label={t('Add-ons')}
+                                                value={money(breakdown.addons)}
+                                                negative
+                                                details={breakdown.addon_lines.map((addon) => ({ label: addon.name, working: `${addon.quantity.toLocaleString()} → ${money(addon.total)}` }))}
+                                            />
+                                        )}
+                                        <Row
+                                            label={t('VAT (:rate) on our fees', { rate: formatBps(breakdown.vat_bps) })}
+                                            value={money(breakdown.vat)}
+                                            negative
+                                            hint={
+                                                breakdown.addons > 0
+                                                    ? `${formatBps(breakdown.vat_bps)} × (${money(breakdown.commission)} + ${money(breakdown.addons)})`
+                                                    : `${formatBps(breakdown.vat_bps)} × ${money(breakdown.commission)}`
+                                            }
+                                        />
                                     </dl>
+
+                                    <div className="mt-4 rounded-lg bg-muted/60 p-3 text-xs">
+                                        <p className="font-semibold text-foreground">{t('How your payout is worked out')}</p>
+                                        <p className="mt-1 text-muted-foreground tabular-nums">
+                                            {[money(breakdown.gross), ...(passOn ? [] : [money(breakdown.commission), money(breakdown.gateway_fee)]), ...(breakdown.addons > 0 ? [money(breakdown.addons)] : []), money(breakdown.vat)].join(' − ')} ={' '}
+                                            <span className="font-semibold text-foreground">{money(breakdown.payout)}</span>
+                                        </p>
+                                        <p className="mt-1 text-muted-foreground">
+                                            {passOn ? t('Ticket sales, minus VAT on our fees. Buyers pay the platform and gateway fees on top of the ticket price.') : t('Ticket sales, minus our fee, the gateway fee and VAT.')}
+                                        </p>
+                                    </div>
 
                                     <Separator className="my-4" />
 
@@ -278,7 +342,14 @@ export default function Pricing({ plans, addons, defaults, initial }: PricingPro
                                         {breakdown.lines.map((line, index) => (
                                             <li key={index} className="flex justify-between gap-4">
                                                 <span className="truncate text-muted-foreground">{line.name}</span>
-                                                <span className="font-medium tabular-nums">{line.price === 0 ? t('Free') : money(line.buyer_price)}</span>
+                                                <span className="text-right tabular-nums">
+                                                    <span className="font-medium">{line.price === 0 ? t('Free') : money(line.buyer_price)}</span>
+                                                    {line.price > 0 && line.buyer_price !== line.price && (
+                                                        <span className="block text-xs text-muted-foreground/80">
+                                                            {money(line.price)} + {money(line.commission_per_ticket)} + {money(line.gateway_per_ticket)}
+                                                        </span>
+                                                    )}
+                                                </span>
                                             </li>
                                         ))}
                                     </ul>

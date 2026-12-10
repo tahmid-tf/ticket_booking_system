@@ -1302,5 +1302,14 @@
     "You are signed in as platform staff": "আপনি প্ল্যাটফর্ম স্টাফ হিসেবে সাইন ইন করেছেন",
     "Staff accounts run the admin panel. To sell tickets, sign out and use an organizer account, or create a new one.": "স্টাফ অ্যাকাউন্ট দিয়ে অ্যাডমিন প্যানেল চালানো হয়। টিকিট বিক্রি করতে সাইন আউট করে একটি আয়োজক অ্যাকাউন্ট ব্যবহার করুন, অথবা নতুন একটি খুলুন।",
     "Go to the admin panel": "অ্যাডমিন প্যানেলে যান",
-    "Set up an organization with this account anyway": "তবুও এই অ্যাকাউন্ট দিয়ে প্রতিষ্ঠান সেট আপ করুন"
+    "Set up an organization with this account anyway": "তবুও এই অ্যাকাউন্ট দিয়ে প্রতিষ্ঠান সেট আপ করুন",
+    "Ticket sales (before fees)": "টিকিট বিক্রি (ফি ছাড়া)",
+    "Ticket price × number of tickets": "টিকিটের দাম × টিকিটের সংখ্যা",
+    ":rate of the ticket price + :fixed per ticket, rounded so buyers pay whole taka. Paid by buyers.": "টিকিটের দামের :rate + প্রতি টিকিটে :fixed, ক্রেতারা যেন পুরো টাকায় পরিশোধ করেন সেভাবে রাউন্ড করা। ক্রেতারা পরিশোধ করেন।",
+    ":rate of the ticket price + :fixed per ticket. Taken from your sales.": "টিকিটের দামের :rate + প্রতি টিকিটে :fixed। আপনার বিক্রি থেকে কাটা হয়।",
+    "Charged by bKash, EPS or card networks on what the buyer pays. Paid by buyers.": "ক্রেতা যা পরিশোধ করেন তার উপর বিকাশ, ইপিএস বা কার্ড নেটওয়ার্ক এটি নেয়। ক্রেতারা পরিশোধ করেন।",
+    "Charged by bKash, EPS or card networks. Taken from your sales.": "বিকাশ, ইপিএস বা কার্ড নেটওয়ার্ক এটি নেয়। আপনার বিক্রি থেকে কাটা হয়।",
+    "How your payout is worked out": "আপনার পেআউট যেভাবে হিসাব করা হয়",
+    "Ticket sales, minus VAT on our fees. Buyers pay the platform and gateway fees on top of the ticket price.": "টিকিট বিক্রি থেকে আমাদের ফির উপর ভ্যাট বাদ। প্ল্যাটফর্ম ও গেটওয়ে ফি ক্রেতারা টিকিটের দামের সাথে পরিশোধ করেন।",
+    "Ticket sales, minus our fee, the gateway fee and VAT.": "টিকিট বিক্রি থেকে আমাদের ফি, গেটওয়ে ফি ও ভ্যাট বাদ।"
 }
