@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\KycStatus;
+use App\Enums\OrganizationRole;
 use App\Enums\SubscriptionStatus;
 use App\Models\Concerns\HasPublicUlid;
 use Database\Factories\OrganizationFactory;
@@ -53,6 +54,14 @@ class Organization extends Model implements HasMedia
                 ->useDisk('local')
                 ->acceptsMimeTypes(['image/jpeg', 'image/png', 'image/webp', 'application/pdf']);
         }
+    }
+
+    /**
+     * The first owner, for staff who need to act on the organization's behalf.
+     */
+    public function owner(): ?User
+    {
+        return $this->members()->wherePivot('role', OrganizationRole::Owner)->oldest('organization_user.created_at')->first();
     }
 
     /**

@@ -1,0 +1,55 @@
+<?php
+
+namespace App\Filament\Widgets;
+
+use App\Support\Admin\PlatformMetrics;
+use App\Support\Money;
+use Carbon\CarbonImmutable;
+use Filament\Widgets\StatsOverviewWidget;
+use Filament\Widgets\StatsOverviewWidget\Stat;
+
+class PlatformStats extends StatsOverviewWidget
+{
+    protected static ?int $sort = 1;
+
+    protected function getHeading(): ?string
+    {
+        return __('Last 30 days');
+    }
+
+    protected function getStats(): array
+    {
+        $metrics = app(PlatformMetrics::class);
+        $now = CarbonImmutable::now();
+        $from = $now->subDays(30);
+        $previous = $from->subDays(30);
+
+        $gmv = $metrics->gmv($from, $now);
+        $revenue = $metrics->revenue($from, $now);
+        $payouts = $metrics->payoutsAwaiting();
+
+        return [
+            Stat::make(__('Ticket sales (GMV)'), Money::format($gmv))
+                ->description($this->change($gmv, $metrics->gmv($previous, $from)))
+                ->chart(array_column($metrics->dailyGmv(), 'total')),
+            Stat::make(__('Platform revenue'), Money::format($revenue))
+                ->description($this->change($revenue, $metrics->revenue($previous, $from))),
+            Stat::make(__('VAT on fees'), Money::format($metrics->vat($from, $now))),
+            Stat::make(__('Active events'), number_format($metrics->activeEvents())),
+            Stat::make(__('Organizers to verify'), number_format($metrics->kycQueue())),
+            Stat::make(__('Payouts to send'), Money::format($payouts['amount']))
+                ->description(trans_choice('{0} None waiting|{1} :count payout|[2,*] :count payouts', $payouts['count'], ['count' => $payouts['count']])),
+        ];
+    }
+
+    private function change(int $current, int $previous): string
+    {
+        if ($previous === 0) {
+            return __('No sales in the 30 days before');
+        }
+
+        $percent = (int) round(($current - $previous) / $previous * 100);
+
+        return __(':percent% vs the 30 days before', ['percent' => ($percent > 0 ? '+' : '').$percent]);
+    }
+}

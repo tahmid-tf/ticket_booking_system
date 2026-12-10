@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Banner;
 use App\Models\City;
 use App\Support\Discovery\EventCatalog;
 use App\Support\Seo\PageMeta;
@@ -21,6 +22,7 @@ class HomeController extends Controller
         return Inertia::render('home', [
             'feed' => $catalog->homeFeed($city),
             'city' => $city ? ['slug' => $city->slug, 'name' => $city->localizedName(app()->getLocale())] : null,
+            'banner' => $this->banner(),
         ] + $catalog->filterOptions())->withViewData('meta', PageMeta::make(
             __('Event tickets in Bangladesh').' · '.config('brand.name'),
             __('Concerts, comedy, festivals and more. Pay with bKash or card, get your ticket in seconds.'),
@@ -36,6 +38,16 @@ class HomeController extends Controller
                 ],
             ],
         ));
+    }
+
+    /**
+     * @return array{id: int, title: string, url: string|null}|null
+     */
+    private function banner(): ?array
+    {
+        $banner = Banner::showing()->orderBy('sort_order')->orderByDesc('id')->first();
+
+        return $banner ? ['id' => $banner->id, 'title' => $banner->localizedTitle(), 'url' => $banner->link_url] : null;
     }
 
     /**

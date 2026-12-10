@@ -1206,5 +1206,12 @@
     "Reply to this email to reach the organizer.": "আয়োজকের সাথে যোগাযোগ করতে এই ইমেইলের উত্তর দিন।",
     "Completed": "সম্পন্ন",
     "Send to 1 person": "১ জনকে পাঠান",
-    "{1} Sending to :count person.|[2,*] Sending to :count people.": "{1} :count জনকে পাঠানো হচ্ছে।|[2,*] :count জনকে পাঠানো হচ্ছে।"
+    "{1} Sending to :count person.|[2,*] Sending to :count people.": "{1} :count জনকে পাঠানো হচ্ছে।|[2,*] :count জনকে পাঠানো হচ্ছে।",
+    "Announcement": "ঘোষণা",
+    "Dismiss announcement": "ঘোষণাটি বন্ধ করুন",
+    "Last updated :date": "সর্বশেষ হালনাগাদ :date",
+    "You are signed in as :name. Account, payout and team changes are turned off.": "আপনি :name হিসেবে সাইন ইন করে আছেন। অ্যাকাউন্ট, পেআউট ও টিমের পরিবর্তন বন্ধ রাখা হয়েছে।",
+    "Back to admin": "অ্যাডমিনে ফিরুন",
+    "This is turned off while you are signed in as someone else.": "অন্য কারো হিসেবে সাইন ইন থাকা অবস্থায় এটি বন্ধ থাকে।",
+    "You cannot sign in as this user.": "আপনি এই ব্যবহারকারী হিসেবে সাইন ইন করতে পারবেন না।"
 }

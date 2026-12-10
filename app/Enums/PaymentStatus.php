@@ -2,7 +2,10 @@
 
 namespace App\Enums;
 
-enum PaymentStatus: string
+use Filament\Support\Contracts\HasColor;
+use Filament\Support\Contracts\HasLabel;
+
+enum PaymentStatus: string implements HasColor, HasLabel
 {
     case Initiated = 'initiated';
     case Succeeded = 'succeeded';
@@ -16,5 +19,27 @@ enum PaymentStatus: string
     public static function values(): array
     {
         return array_column(self::cases(), 'value');
+    }
+
+    public function getLabel(): string
+    {
+        return match ($this) {
+            self::Initiated => __('Started'),
+            self::Succeeded => __('Succeeded'),
+            self::Failed => __('Failed'),
+            self::Cancelled => __('Cancelled'),
+            self::Refunded => __('Refunded'),
+        };
+    }
+
+    public function getColor(): string
+    {
+        return match ($this) {
+            self::Initiated => 'gray',
+            self::Succeeded => 'success',
+            self::Failed => 'danger',
+            self::Cancelled => 'gray',
+            self::Refunded => 'info',
+        };
     }
 }

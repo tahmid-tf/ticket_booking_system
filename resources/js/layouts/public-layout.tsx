@@ -3,6 +3,7 @@ import { Compass, Home, Search, Ticket, User } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Toaster } from 'sonner';
 import { FlashToasts } from '@/components/flash-toasts';
+import { ImpersonationBanner } from '@/components/impersonation-banner';
 import { LocaleSwitcher } from '@/components/locale-switcher';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { buttonVariants } from '@/components/ui/button';
@@ -30,7 +31,7 @@ function isCurrent(name: string): boolean {
 
 export default function PublicLayout({ children, hideBottomNav = false }: { children: ReactNode; hideBottomNav?: boolean }) {
     const { t } = useTrans();
-    const { brand } = usePage<SharedProps>().props;
+    const { brand, footer_pages } = usePage<SharedProps>().props;
 
     const nav = [
         { name: 'events.index', label: t('Events') },
@@ -47,6 +48,7 @@ export default function PublicLayout({ children, hideBottomNav = false }: { chil
 
     return (
         <div className="flex min-h-dvh flex-col">
+            <ImpersonationBanner />
             <a href="#main" className="sr-only z-50 rounded-lg bg-primary px-4 py-2 text-primary-foreground focus:not-sr-only focus:fixed focus:top-3 focus:left-3">
                 {t('Skip to content')}
             </a>
@@ -114,6 +116,9 @@ export default function PublicLayout({ children, hideBottomNav = false }: { chil
                         <ul className="mt-3 space-y-2 text-sm text-muted-foreground">
                             <li><a href={`mailto:${brand.support_email}`} className="hover:text-foreground">{brand.support_email}</a></li>
                             <li><a href={`tel:${brand.support_phone}`} className="hover:text-foreground">{brand.support_phone}</a></li>
+                            {footer_pages.map((page) => (
+                                <li key={page.slug}><Link href={route('pages.show', page.slug)} className="hover:text-foreground">{page.title}</Link></li>
+                            ))}
                         </ul>
                     </div>
                 </div>

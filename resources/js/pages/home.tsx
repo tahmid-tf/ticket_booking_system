@@ -1,6 +1,6 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { ArrowRight, BadgeCheck, CalendarX, Calculator, LocateFixed, QrCode, ScanLine, ShieldCheck, Wallet, Zap } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { ArrowRight, BadgeCheck, CalendarX, Calculator, LocateFixed, QrCode, ScanLine, Megaphone, ShieldCheck, Wallet, X, Zap } from 'lucide-react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { EventCard } from '@/components/event-card';
 import { SearchBar } from '@/components/search-bar';
@@ -24,7 +24,62 @@ type HomeProps = {
     city: { slug: string; name: string } | null;
     cities: CityOption[];
     categories: CategoryOption[];
+    banner: Banner | null;
 };
+
+type Banner = { id: number; title: string; url: string | null };
+
+const DISMISSED_BANNER_KEY = 'dismissed-banner';
+
+/**
+ * Site announcement from the admin. Dismissing hides that banner on this device.
+ */
+function AnnouncementBanner({ banner }: { banner: Banner }) {
+    const { t } = useTrans();
+    const [dismissed, setDismissed] = useState(false);
+
+    useEffect(() => {
+        setDismissed(window.localStorage.getItem(DISMISSED_BANNER_KEY) === String(banner.id));
+    }, [banner.id]);
+
+    if (dismissed) {
+        return null;
+    }
+
+    const dismiss = () => {
+        window.localStorage.setItem(DISMISSED_BANNER_KEY, String(banner.id));
+        setDismissed(true);
+    };
+
+    const content = (
+        <>
+            <Megaphone className="size-4 shrink-0" aria-hidden />
+            <span className="font-medium">{banner.title}</span>
+            {banner.url && <ArrowRight className="size-4 shrink-0" aria-hidden />}
+        </>
+    );
+
+    return (
+        <div className="bg-primary text-primary-foreground" role="region" aria-label={t('Announcement')}>
+            <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-2.5 text-sm">
+                {banner.url === null ? (
+                    <p className="flex flex-1 items-center gap-2">{content}</p>
+                ) : banner.url.startsWith('/') ? (
+                    <Link href={banner.url} className="flex flex-1 items-center gap-2 hover:underline">
+                        {content}
+                    </Link>
+                ) : (
+                    <a href={banner.url} target="_blank" rel="noopener noreferrer" className="flex flex-1 items-center gap-2 hover:underline">
+                        {content}
+                    </a>
+                )}
+                <button type="button" onClick={dismiss} className="grid size-7 place-items-center rounded-md hover:bg-white/15" aria-label={t('Dismiss announcement')}>
+                    <X className="size-4" aria-hidden />
+                </button>
+            </div>
+        </div>
+    );
+}
 
 function SeeAll({ href }: { href: string }) {
     const { t } = useTrans();
@@ -57,7 +112,7 @@ function nearestCity(cities: CityOption[], latitude: number, longitude: number):
     return cities.filter((city) => city.latitude !== null && city.longitude !== null).sort((a, b) => distance(a) - distance(b))[0];
 }
 
-export default function Home({ feed, city, cities }: HomeProps) {
+export default function Home({ feed, city, cities, banner }: HomeProps) {
     const { t } = useTrans();
     const [locating, setLocating] = useState(false);
 
@@ -102,6 +157,7 @@ export default function Home({ feed, city, cities }: HomeProps) {
     return (
         <>
             <Head title={t('Event tickets in Bangladesh')} />
+            {banner && <AnnouncementBanner key={banner.id} banner={banner} />}
 
             <section className="relative overflow-hidden border-b">
                 <div className="absolute inset-0 -z-10 bg-[radial-gradient(60%_80%_at_80%_0%,var(--accent),transparent_70%)]" aria-hidden />

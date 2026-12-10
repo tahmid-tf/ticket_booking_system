@@ -1,0 +1,97 @@
+<?php
+
+namespace App\Filament\Resources\Refunds;
+
+use App\Enums\RefundStatus;
+use App\Filament\Concerns\ChecksStaffRoles;
+use App\Filament\Resources\Orders\OrderResource;
+use App\Filament\Resources\Refunds\Pages\ManageRefunds;
+use App\Filament\Support\BillingFields;
+use App\Models\Refund;
+use App\Support\Checkout\CheckoutException;
+use App\Support\Checkout\Refunds;
+use BackedEnum;
+use Filament\Actions\Action;
+use Filament\Forms\Components\TextInput;
+use Filament\Notifications\Notification;
+use Filament\Resources\Resource;
+use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Table;
+
+/**
+ * All refunds. Payment methods without a refund API (EPS) wait here until
+ * finance sends the money by hand and records the reference.
+ */
+class RefundResource extends Resource
+{
+    protected static ?string $model = Refund::class;
+
+    protected static ?int $navigationSort = 2;
+
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedArrowUturnLeft;
+
+    public static function getNavigationGroup(): ?string
+    {
+        return __('Sales');
+    }
+
+    public static function getNavigationBadge(): ?string
+    {
+        $waiting = Refund::where('status', RefundStatus::Pending)->count();
+
+        return $waiting > 0 ? (string) $waiting : null;
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table
+            ->defaultSort('id', 'desc')
+            ->modifyQueryUsing(fn ($query) => $query->with(['order:id,ulid,reference,buyer_name,buyer_phone', 'payment:id,gateway,gateway_txn_id', 'requester:id,name']))
+            ->columns([
+                TextColumn::make('order.reference')->label(__('Order'))->fontFamily('mono')->searchable()
+                    ->url(fn (Refund $record) => $record->order ? OrderResource::getUrl('view', ['record' => $record->order]) : null),
+                TextColumn::make('order.buyer_name')->label(__('Buyer'))->description(fn (Refund $record) => $record->order?->buyer_phone),
+                BillingFields::moneyColumn('amount'),
+                TextColumn::make('payment.gateway')->label(__('Method'))->badge()->placeholder('—'),
+                TextColumn::make('status')->badge(),
+                TextColumn::make('reason')->wrap()->limit(60),
+                TextColumn::make('requester.name')->label(__('By'))->placeholder(__('System')),
+                TextColumn::make('gateway_refund_id')->label(__('Reference'))->fontFamily('mono')->placeholder('—')->toggleable(),
+                TextColumn::make('created_at')->label(__('Created'))->since()->sortable(),
+            ])
+            ->filters([
+                SelectFilter::make('status')->options(RefundStatus::class),
+            ])
+            ->recordActions([
+                Action::make('mark_refunded')
+                    ->label(__('Mark refunded'))
+                    ->icon('heroicon-o-check-circle')
+                    ->color('success')
+                    ->visible(fn (Refund $record) => $record->status === RefundStatus::Pending && ChecksStaffRoles::canMoveMoney())
+                    ->modalDescription(__('Send the money to the buyer first, then record the transfer reference.'))
+                    ->schema([TextInput::make('reference')->label(__('Transfer reference'))->required()->maxLength(100)])
+                    ->action(function (Refund $record, array $data, Action $action) {
+                        try {
+                            app(Refunds::class)->markSentManually($record, $data['reference'], auth()->user());
+                        } catch (CheckoutException $exception) {
+                            Notification::make()->title($exception->getMessage())->danger()->send();
+                            $action->halt();
+                        }
+
+                        Notification::make()->title(__('Refund marked as sent.'))->success()->send();
+                    }),
+            ]);
+    }
+
+    public static function canCreate(): bool
+    {
+        return false;
+    }
+
+    public static function getPages(): array
+    {
+        return ['index' => ManageRefunds::route('/')];
+    }
+}

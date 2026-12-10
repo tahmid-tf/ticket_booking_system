@@ -55,19 +55,19 @@ class SettlementResource extends Resource
                 TextColumn::make('created_at')->label(__('Created'))->since()->sortable(),
             ])
             ->filters([
-                SelectFilter::make('status')->options(collect(SettlementStatus::cases())->mapWithKeys(fn (SettlementStatus $status) => [$status->value => ucfirst(str_replace('_', ' ', $status->value))]))->default(SettlementStatus::Pending->value),
+                SelectFilter::make('status')->options(SettlementStatus::class)->default(SettlementStatus::Pending->value),
             ])
             ->recordActions([
                 Action::make('approve')
                     ->label(__('Approve'))
                     ->icon('heroicon-o-check-badge')
                     ->color('success')
-                    ->requiresConfirmation()
                     ->modalDescription(__('Approving lets finance pay this settlement out.'))
+                    ->schema([Textarea::make('note')->label(__('Note (optional)'))->maxLength(1000)])
                     ->visible(fn (Settlement $record) => in_array($record->status, [SettlementStatus::Pending, SettlementStatus::OnHold], true))
-                    ->action(function (Settlement $record) {
+                    ->action(function (Settlement $record, array $data) {
                         $record->update(['status' => SettlementStatus::Approved, 'approved_by' => auth()->id(), 'approved_at' => now()]);
-                        activity('payouts')->causedBy(auth()->user())->performedOn($record)->log('settlement_approved');
+                        activity('payouts')->causedBy(auth()->user())->performedOn($record)->withProperties(['note' => $data['note'] ?? null])->log('settlement_approved');
 
                         Notification::make()->title(__('Settlement approved.'))->success()->send();
                     }),

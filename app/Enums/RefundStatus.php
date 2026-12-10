@@ -2,7 +2,10 @@
 
 namespace App\Enums;
 
-enum RefundStatus: string
+use Filament\Support\Contracts\HasColor;
+use Filament\Support\Contracts\HasLabel;
+
+enum RefundStatus: string implements HasColor, HasLabel
 {
     case Pending = 'pending';
     case Processing = 'processing';
@@ -15,5 +18,25 @@ enum RefundStatus: string
     public static function values(): array
     {
         return array_column(self::cases(), 'value');
+    }
+
+    public function getLabel(): string
+    {
+        return match ($this) {
+            self::Pending => __('Waiting for manual refund'),
+            self::Processing => __('Processing'),
+            self::Succeeded => __('Refunded'),
+            self::Failed => __('Failed'),
+        };
+    }
+
+    public function getColor(): string
+    {
+        return match ($this) {
+            self::Pending => 'warning',
+            self::Processing => 'info',
+            self::Succeeded => 'success',
+            self::Failed => 'danger',
+        };
     }
 }

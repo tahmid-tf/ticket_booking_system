@@ -1,0 +1,48 @@
+<?php
+
+namespace Tests\Feature\Admin;
+
+use App\Enums\EventStatus;
+use App\Filament\Resources\Events\Pages\ListEvents;
+use App\Models\Event;
+use Filament\Actions\Testing\TestAction;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
+use Spatie\Activitylog\Models\Activity;
+use Tests\TestCase;
+
+class EventModerationTest extends TestCase
+{
+    use CreatesStaff, RefreshDatabase;
+
+    public function test_support_features_a_published_event(): void
+    {
+        $event = Event::factory()->published()->create(['is_featured' => false]);
+        $this->signInAsStaff('support');
+
+        Livewire::test(ListEvents::class)
+            ->filterTable('status', EventStatus::Published->value)
+            ->callAction(TestAction::make('feature')->table($event));
+
+        $this->assertTrue($event->fresh()->is_featured);
+        $this->assertSame('event_featured', Activity::where('subject_id', $event->id)->sole()->description);
+    }
+
+    public function test_cancelling_an_event_needs_a_reason(): void
+    {
+        $event = Event::factory()->published()->create();
+        $this->signInAsStaff('support');
+
+        Livewire::test(ListEvents::class)
+            ->filterTable('status', EventStatus::Published->value)
+            ->callAction(TestAction::make('cancel')->table($event), ['reason' => ''])
+            ->assertHasActionErrors(['reason' => 'required']);
+
+        Livewire::test(ListEvents::class)
+            ->filterTable('status', EventStatus::Published->value)
+            ->callAction(TestAction::make('cancel')->table($event), ['reason' => 'Venue flooded']);
+
+        $this->assertSame(EventStatus::Cancelled, $event->fresh()->status);
+        $this->assertSame('Venue flooded', $event->fresh()->cancellation_reason);
+    }
+}

@@ -29,6 +29,8 @@ export interface Brand {
 export interface SharedProps {
     brand: Brand;
     auth: { user: User | null };
+    footer_pages: { slug: string; title: string }[];
+    impersonating: { name: string } | null;
     locale: Locale;
     locales: Record<Locale, string>;
     translations: Record<string, string>;

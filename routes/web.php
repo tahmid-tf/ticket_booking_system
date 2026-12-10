@@ -6,6 +6,7 @@ use App\Http\Controllers\Auth\PhoneVerificationController;
 use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\EventController as PublicEventController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\ImpersonationController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\OrderController;
@@ -22,6 +23,7 @@ use App\Http\Controllers\Organizer\SeatMapController;
 use App\Http\Controllers\Organizer\TeamController;
 use App\Http\Controllers\Organizer\VenueController;
 use App\Http\Controllers\OrganizerProfileController;
+use App\Http\Controllers\PageController;
 use App\Http\Controllers\Payments\PaymentReturnController;
 use App\Http\Controllers\Payments\PaymentWebhookController;
 use App\Http\Controllers\Payments\SandboxPaymentController;
@@ -93,6 +95,8 @@ Route::get('/scan/sign-in', fn () => redirect()->route('scan'))->middleware('aut
 Route::post('/scan/devices', [ScanController::class, 'register'])->middleware(['auth', 'phone.verified', 'organizer', 'throttle:10,1'])->name('scan.devices.store');
 
 Route::get('/pricing', [PricingController::class, 'show'])->name('pricing');
+Route::get('/pages/{page}', [PageController::class, 'show'])->name('pages.show');
+Route::post('/impersonate/stop', [ImpersonationController::class, 'stop'])->middleware('auth')->name('impersonate.stop');
 Route::post('/pricing/calculate', [PricingController::class, 'calculate'])->middleware('throttle:120,1')->name('pricing.calculate');
 
 if (! app()->isProduction()) {

@@ -58,7 +58,7 @@ class PayoutResource extends Resource
                 TextColumn::make('created_at')->label(__('Created'))->since()->sortable(),
             ])
             ->filters([
-                SelectFilter::make('status')->options(collect(PayoutStatus::cases())->mapWithKeys(fn (PayoutStatus $status) => [$status->value => ucfirst($status->value)]))->default(PayoutStatus::Pending->value),
+                SelectFilter::make('status')->options(PayoutStatus::class)->default(PayoutStatus::Pending->value),
             ])
             ->recordActions([
                 Action::make('details')

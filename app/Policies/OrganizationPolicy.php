@@ -15,14 +15,19 @@ class OrganizationPolicy
     /** Platform roles that review organizations and their KYC documents. */
     private const REVIEWER_ROLES = ['super_admin', 'admin', 'support'];
 
+    /**
+     * Staff who may look organizations up: reviewers, plus finance for balances and adjustments.
+     */
+    private const STAFF_VIEWER_ROLES = [...self::REVIEWER_ROLES, 'finance'];
+
     public function viewAny(User $user): bool
     {
-        return $user->hasAnyRole(self::REVIEWER_ROLES);
+        return $user->hasAnyRole(self::STAFF_VIEWER_ROLES);
     }
 
     public function view(User $user, Organization $organization): bool
     {
-        return $user->belongsToOrganization($organization) || $user->hasAnyRole(self::REVIEWER_ROLES);
+        return $user->belongsToOrganization($organization) || $user->hasAnyRole(self::STAFF_VIEWER_ROLES);
     }
 
     public function reviewKyc(User $user, Organization $organization): bool

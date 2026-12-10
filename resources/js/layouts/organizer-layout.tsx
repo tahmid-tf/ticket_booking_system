@@ -8,6 +8,7 @@ import { ThemeToggle } from '@/components/theme-toggle';
 import { buttonVariants } from '@/components/ui/button';
 import { Dialog, DialogContent } from '@/components/ui/overlay';
 import { UserMenu } from '@/components/user-menu';
+import { ImpersonationBanner } from '@/components/impersonation-banner';
 import { useTrans } from '@/hooks/use-trans';
 import { cn } from '@/lib/utils';
 import type { SharedProps } from '@/types';
@@ -94,67 +95,70 @@ export default function OrganizerLayout({ children, title }: { children: ReactNo
     const [open, setOpen] = useState(false);
 
     return (
-        <div className="min-h-dvh lg:grid lg:grid-cols-[16rem_1fr]">
-            <aside className="sticky top-0 hidden h-dvh flex-col gap-6 border-r bg-muted/30 p-4 lg:flex">
-                <Link href={route('home')} className="flex items-center gap-2 px-2 pt-1 font-bold tracking-tight">
-                    <span className="grid size-8 place-items-center rounded-lg bg-primary text-primary-foreground">
-                        <Ticket className="size-4" aria-hidden />
-                    </span>
-                    {brand.name}
-                </Link>
-                {organization && (
-                    <div className="flex items-center gap-3 rounded-xl border bg-card p-3">
-                        {organization.logo_url ? (
-                            <img src={organization.logo_url} alt="" className="size-9 rounded-lg object-cover" />
-                        ) : (
-                            <span className="grid size-9 place-items-center rounded-lg bg-accent text-sm font-bold text-accent-foreground">{organization.name.charAt(0)}</span>
-                        )}
-                        <div className="min-w-0">
-                            <p className="truncate text-sm font-semibold">{organization.name}</p>
-                            <p className="text-xs text-muted-foreground capitalize">{organization.role ? t(organization.role.charAt(0).toUpperCase() + organization.role.slice(1)) : ''}</p>
-                        </div>
-                    </div>
-                )}
-                <SidebarNav />
-                <div className="mt-auto rounded-xl border bg-card p-4 text-sm">
-                    <p className="font-semibold">{t(':plan plan', { plan: organization?.plan ?? 'Starter' })}</p>
-                    <p className="mt-1 text-muted-foreground">{t('Upgrade for seat maps and faster payouts.')}</p>
-                    <Link
-                        href={organization?.role === 'owner' || organization?.role === 'finance' ? route('organizer.billing') : route('pricing')}
-                        className="mt-3 inline-block font-semibold text-primary hover:underline"
-                    >
-                        {t('Compare plans')}
+        <>
+            <ImpersonationBanner />
+            <div className="min-h-dvh lg:grid lg:grid-cols-[16rem_1fr]">
+                <aside className="sticky top-0 hidden h-dvh flex-col gap-6 border-r bg-muted/30 p-4 lg:flex">
+                    <Link href={route('home')} className="flex items-center gap-2 px-2 pt-1 font-bold tracking-tight">
+                        <span className="grid size-8 place-items-center rounded-lg bg-primary text-primary-foreground">
+                            <Ticket className="size-4" aria-hidden />
+                        </span>
+                        {brand.name}
                     </Link>
-                </div>
-            </aside>
-
-            <div className="flex min-w-0 flex-col">
-                <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b bg-background/85 px-4 backdrop-blur-md sm:px-6">
-                    <Dialog open={open} onOpenChange={setOpen}>
-                        <button type="button" onClick={() => setOpen(true)} className="grid size-9 place-items-center rounded-lg hover:bg-muted lg:hidden" aria-label={t('Open menu')}>
-                            <Menu className="size-5" />
-                        </button>
-                        <DialogContent title={organization?.name ?? brand.name} side="right" className="max-w-72">
-                            <SidebarNav />
-                        </DialogContent>
-                    </Dialog>
-                    <h1 className="truncate text-lg font-semibold">{t(title)}</h1>
-                    <div className="ml-auto flex items-center gap-1">
-                        <LocaleSwitcher className="hidden sm:inline-flex" />
-                        <ThemeToggle />
-                        {(organization?.role === 'owner' || organization?.role === 'manager') && (
-                            <Link href={route('organizer.events.create')} className={buttonVariants({ size: 'sm' })}>
-                                <Plus /> <span className="hidden sm:inline">{t('Create event')}</span>
-                            </Link>
-                        )}
-                        <UserMenu />
+                    {organization && (
+                        <div className="flex items-center gap-3 rounded-xl border bg-card p-3">
+                            {organization.logo_url ? (
+                                <img src={organization.logo_url} alt="" className="size-9 rounded-lg object-cover" />
+                            ) : (
+                                <span className="grid size-9 place-items-center rounded-lg bg-accent text-sm font-bold text-accent-foreground">{organization.name.charAt(0)}</span>
+                            )}
+                            <div className="min-w-0">
+                                <p className="truncate text-sm font-semibold">{organization.name}</p>
+                                <p className="text-xs text-muted-foreground capitalize">{organization.role ? t(organization.role.charAt(0).toUpperCase() + organization.role.slice(1)) : ''}</p>
+                            </div>
+                        </div>
+                    )}
+                    <SidebarNav />
+                    <div className="mt-auto rounded-xl border bg-card p-4 text-sm">
+                        <p className="font-semibold">{t(':plan plan', { plan: organization?.plan ?? 'Starter' })}</p>
+                        <p className="mt-1 text-muted-foreground">{t('Upgrade for seat maps and faster payouts.')}</p>
+                        <Link
+                            href={organization?.role === 'owner' || organization?.role === 'finance' ? route('organizer.billing') : route('pricing')}
+                            className="mt-3 inline-block font-semibold text-primary hover:underline"
+                        >
+                            {t('Compare plans')}
+                        </Link>
                     </div>
-                </header>
-                <VerificationBanner />
-                <main className="flex-1 p-4 sm:p-6">{children}</main>
+                </aside>
+
+                <div className="flex min-w-0 flex-col">
+                    <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b bg-background/85 px-4 backdrop-blur-md sm:px-6">
+                        <Dialog open={open} onOpenChange={setOpen}>
+                            <button type="button" onClick={() => setOpen(true)} className="grid size-9 place-items-center rounded-lg hover:bg-muted lg:hidden" aria-label={t('Open menu')}>
+                                <Menu className="size-5" />
+                            </button>
+                            <DialogContent title={organization?.name ?? brand.name} side="right" className="max-w-72">
+                                <SidebarNav />
+                            </DialogContent>
+                        </Dialog>
+                        <h1 className="truncate text-lg font-semibold">{t(title)}</h1>
+                        <div className="ml-auto flex items-center gap-1">
+                            <LocaleSwitcher className="hidden sm:inline-flex" />
+                            <ThemeToggle />
+                            {(organization?.role === 'owner' || organization?.role === 'manager') && (
+                                <Link href={route('organizer.events.create')} className={buttonVariants({ size: 'sm' })}>
+                                    <Plus /> <span className="hidden sm:inline">{t('Create event')}</span>
+                                </Link>
+                            )}
+                            <UserMenu />
+                        </div>
+                    </header>
+                    <VerificationBanner />
+                    <main className="flex-1 p-4 sm:p-6">{children}</main>
+                </div>
+                <FlashToasts />
+                <Toaster position="top-center" richColors />
             </div>
-            <FlashToasts />
-            <Toaster position="top-center" richColors />
-        </div>
+        </>
     );
 }

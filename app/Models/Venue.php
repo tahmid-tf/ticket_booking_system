@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Discovery\EventCatalog;
 use Database\Factories\VenueFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -15,6 +16,15 @@ class Venue extends Model
 {
     /** @use HasFactory<VenueFactory> */
     use HasFactory, SoftDeletes;
+
+    /**
+     * Discovery pages cache categories, cities and venues: refresh them after admin edits.
+     */
+    protected static function booted(): void
+    {
+        static::saved(fn () => EventCatalog::flush());
+        static::deleted(fn () => EventCatalog::flush());
+    }
 
     /**
      * @return array<string, string>

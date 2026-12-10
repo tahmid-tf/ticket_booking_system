@@ -2,7 +2,9 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Page;
 use App\Models\User;
+use App\Support\Admin\Impersonation;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
 use Inertia\Middleware;
@@ -56,6 +58,11 @@ class HandleInertiaRequests extends Middleware
                     'has_organization' => $user->organizations()->exists(),
                 ] : null,
             ],
+            'impersonating' => fn () => $user && session()->has(Impersonation::SESSION_KEY) ? ['name' => $user->name] : null,
+            'footer_pages' => fn () => array_map(fn (array $page) => [
+                'slug' => $page['slug'],
+                'title' => app()->getLocale() === 'bn' && filled($page['title_bn']) ? $page['title_bn'] : $page['title'],
+            ], Page::footerLinks()),
             'locale' => app()->getLocale(),
             'locales' => config('brand.locales'),
             'translations' => fn () => $this->translations(app()->getLocale()),

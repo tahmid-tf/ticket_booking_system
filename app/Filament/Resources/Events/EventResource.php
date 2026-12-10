@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Events;
 
 use App\Enums\EventStatus;
+use App\Filament\Concerns\RestrictedToSupportAdmins;
 use App\Filament\Resources\Events\Pages\ListEvents;
 use App\Models\Event;
 use App\Support\Events\EventPublisher;
@@ -12,15 +13,19 @@ use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 
 /**
- * Event review queue (Phase 5). Full moderation arrives in Phase 11.
+ * Event moderation: review queue, featuring and cancelling.
  */
 class EventResource extends Resource
 {
+    use RestrictedToSupportAdmins;
+
     protected static ?string $model = Event::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCalendarDays;
@@ -44,11 +49,13 @@ class EventResource extends Resource
                 TextColumn::make('organization.name')->label(__('Organizer'))->searchable(),
                 TextColumn::make('organization.kyc_status')->label(__('Verification'))->badge(),
                 TextColumn::make('status')->badge()->sortable(),
+                IconColumn::make('is_featured')->label(__('Featured'))->boolean(),
                 TextColumn::make('starts_at')->dateTime(timezone: config('brand.display_timezone'))->sortable(),
                 TextColumn::make('submitted_at')->label(__('Submitted'))->since()->sortable(),
             ])
             ->filters([
                 SelectFilter::make('status')->options(EventStatus::class)->default(EventStatus::InReview->value),
+                TernaryFilter::make('is_featured')->label(__('Featured')),
             ])
             ->recordActions([
                 Action::make('details')
@@ -80,6 +87,36 @@ class EventResource extends Resource
                         app(EventPublisher::class)->reject($record, auth()->user(), $data['notes']);
 
                         Notification::make()->title(__('Sent back to the organizer.'))->warning()->send();
+                    }),
+                Action::make('view_on_site')
+                    ->label(__('View on site'))
+                    ->icon('heroicon-o-arrow-top-right-on-square')
+                    ->url(fn (Event $record) => route('events.show', $record), shouldOpenInNewTab: true)
+                    ->visible(fn (Event $record) => in_array($record->status, [EventStatus::Published, EventStatus::Ended], true)),
+                Action::make('feature')
+                    ->label(fn (Event $record) => $record->is_featured ? __('Unfeature') : __('Feature'))
+                    ->icon(fn (Event $record) => $record->is_featured ? 'heroicon-o-star' : 'heroicon-s-star')
+                    ->color('warning')
+                    ->visible(fn (Event $record) => $record->status === EventStatus::Published)
+                    ->authorize(fn (Event $record) => auth()->user()->can('review', $record))
+                    ->action(function (Event $record) {
+                        $record->update(['is_featured' => ! $record->is_featured]);
+                        activity('events')->causedBy(auth()->user())->performedOn($record)->log($record->is_featured ? 'event_featured' : 'event_unfeatured');
+
+                        Notification::make()->title($record->is_featured ? __('Featured on the home page.') : __('Removed from featured.'))->success()->send();
+                    }),
+                Action::make('cancel')
+                    ->label(__('Cancel event'))
+                    ->icon('heroicon-o-x-circle')
+                    ->color('danger')
+                    ->modalDescription(__('Every buyer is refunded in full, including fees. This cannot be undone.'))
+                    ->schema([Textarea::make('reason')->label(__('Reason (shown to buyers)'))->required()->maxLength(500)])
+                    ->visible(fn (Event $record) => $record->isLive())
+                    ->authorize(fn (Event $record) => auth()->user()->can('review', $record))
+                    ->action(function (Event $record, array $data) {
+                        app(EventPublisher::class)->cancel($record, auth()->user(), $data['reason']);
+
+                        Notification::make()->title(__(':title is cancelled. Buyers are being refunded.', ['title' => $record->title]))->warning()->send();
                     }),
             ]);
     }

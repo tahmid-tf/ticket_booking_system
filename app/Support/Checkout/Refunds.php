@@ -99,6 +99,22 @@ class Refunds
     }
 
     /**
+     * Record that staff sent a manual refund (payment methods without a refund API).
+     * Tickets and the ledger were already settled when the refund was recorded.
+     */
+    public function markSentManually(Refund $refund, string $reference, User $staff): Refund
+    {
+        if ($refund->status !== RefundStatus::Pending) {
+            throw new CheckoutException(__('Only refunds waiting to be sent manually can be marked refunded.'));
+        }
+
+        $refund->update(['status' => RefundStatus::Succeeded, 'gateway_refund_id' => $reference, 'processed_at' => now()]);
+        activity('orders')->causedBy($staff)->performedOn($refund)->withProperties(['reference' => $reference, 'amount' => $refund->amount])->log('refund_sent_manually');
+
+        return $refund;
+    }
+
+    /**
      * Void tickets, restock and book the refund. A pending (manual) refund still
      * voids the tickets: the buyer is owed the money either way.
      */

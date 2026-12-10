@@ -2,7 +2,10 @@
 
 namespace App\Enums;
 
-enum PayoutStatus: string
+use Filament\Support\Contracts\HasColor;
+use Filament\Support\Contracts\HasLabel;
+
+enum PayoutStatus: string implements HasColor, HasLabel
 {
     case Pending = 'pending';
     case Processing = 'processing';
@@ -15,5 +18,25 @@ enum PayoutStatus: string
     public static function values(): array
     {
         return array_column(self::cases(), 'value');
+    }
+
+    public function getLabel(): string
+    {
+        return match ($this) {
+            self::Pending => __('Pending'),
+            self::Processing => __('Processing'),
+            self::Paid => __('Paid'),
+            self::Failed => __('Failed'),
+        };
+    }
+
+    public function getColor(): string
+    {
+        return match ($this) {
+            self::Pending => 'warning',
+            self::Processing => 'info',
+            self::Paid => 'success',
+            self::Failed => 'danger',
+        };
     }
 }

@@ -256,4 +256,23 @@ class PayoutLedger
             'status' => PayoutStatus::Pending,
         ]);
     }
+
+    /**
+     * A manual correction by finance: a credit (positive) or debit (negative).
+     * Adjustments belong to no event, so they never wait for a settlement.
+     */
+    public function adjust(Organization $organization, int $amount, string $reason, User $staff): LedgerEntry
+    {
+        if ($amount === 0) {
+            throw new PayoutException(__('Enter an amount other than zero.'));
+        }
+
+        $entry = LedgerEntry::record($organization, LedgerEntryType::Adjustment, $amount, ['description' => $reason]);
+
+        activity('payouts')->causedBy($staff)->performedOn($organization)
+            ->withProperties(['ledger_entry_id' => $entry->id, 'amount' => $amount, 'reason' => $reason])
+            ->log('ledger_adjusted');
+
+        return $entry;
+    }
 }
