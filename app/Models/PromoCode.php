@@ -6,6 +6,7 @@ use App\Enums\DiscountType;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable(['event_id', 'code', 'discount_type', 'discount_value', 'max_uses', 'uses', 'ticket_type_ids', 'starts_at', 'ends_at', 'is_active'])]
 class PromoCode extends Model
@@ -53,5 +54,13 @@ class PromoCode extends Model
             && ($this->max_uses === null || $this->uses < $this->max_uses)
             && ($this->starts_at === null || $this->starts_at->isPast())
             && ($this->ends_at === null || $this->ends_at->isFuture());
+    }
+
+    /**
+     * @return HasMany<Order, $this>
+     */
+    public function orders(): HasMany
+    {
+        return $this->hasMany(Order::class);
     }
 }

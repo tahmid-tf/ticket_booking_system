@@ -16,15 +16,19 @@ function SidebarNav() {
     const { t } = useTrans();
     const { organization } = usePage<SharedProps>().props;
     const canBill = organization?.role === 'owner' || organization?.role === 'finance';
+    const canSeeSales = organization?.role !== 'scanner';
 
-    // Items without a route yet arrive in later phases (orders/attendees: 10, check-in: 9).
     const items = [
         { route: 'organizer.dashboard', label: t('Overview'), icon: BarChart3 },
         { route: 'organizer.events.index', match: 'organizer.events.*', label: t('Events'), icon: CalendarDays },
-        { route: null, label: t('Orders'), icon: Ticket },
-        { route: null, label: t('Attendees'), icon: Users },
+        ...(canSeeSales
+            ? [
+                  { route: 'organizer.orders.index', match: 'organizer.orders.*', label: t('Orders'), icon: Ticket },
+                  { route: 'organizer.attendees.index', match: 'organizer.attendees.*', label: t('Attendees'), icon: Users },
+              ]
+            : []),
         { route: 'organizer.check-in.index', match: 'organizer.check-in.*', label: t('Check-in'), icon: ScanLine },
-        { route: null, label: t('Payouts'), icon: Wallet },
+        ...(canBill ? [{ route: 'organizer.payouts.index', match: 'organizer.payouts.*', label: t('Payouts'), icon: Wallet }] : []),
         { route: 'organizer.team', label: t('Team'), icon: Users },
         ...(canBill ? [{ route: 'organizer.billing', label: t('Billing'), icon: CreditCard }] : []),
         { route: 'settings.profile', label: t('Settings'), icon: Settings },

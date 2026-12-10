@@ -1,0 +1,54 @@
+import { Badge } from '@/components/ui/primitives';
+import { useTrans } from '@/hooks/use-trans';
+
+type Variant = 'default' | 'secondary' | 'outline' | 'success' | 'warning' | 'destructive' | 'accent';
+
+export function OrderStatusBadge({ status }: { status: string }) {
+    const { t } = useTrans();
+    const map: Record<string, [string, Variant]> = {
+        paid: [t('Paid'), 'success'],
+        partially_refunded: [t('Partly refunded'), 'warning'],
+        refunded: [t('Refunded'), 'secondary'],
+        pending: [t('Pending'), 'outline'],
+        failed: [t('Failed'), 'destructive'],
+        cancelled: [t('Cancelled'), 'secondary'],
+    };
+    const [label, variant] = map[status] ?? [status, 'outline'];
+
+    return <Badge variant={variant}>{label}</Badge>;
+}
+
+export function TicketStatusBadge({ status, checkedIn }: { status: string; checkedIn?: boolean }) {
+    const { t } = useTrans();
+    const map: Record<string, [string, Variant]> = {
+        valid: [t('Valid'), 'outline'],
+        used: [t('Checked in'), 'success'],
+        void: [t('Void'), 'secondary'],
+        transferred: [t('Transferred'), 'secondary'],
+    };
+    const [label, variant] = map[checkedIn ? 'used' : status] ?? [status, 'outline'];
+
+    return <Badge variant={variant}>{label}</Badge>;
+}
+
+/** Settlements, payouts and refunds share these words. */
+export function MoneyStatusBadge({ status }: { status: string }) {
+    const { t } = useTrans();
+    const map: Record<string, [string, Variant]> = {
+        pending: [t('Pending'), 'outline'],
+        processing: [t('Processing'), 'warning'],
+        approved: [t('Approved'), 'accent'],
+        on_hold: [t('On hold'), 'warning'],
+        paid: [t('Paid'), 'success'],
+        initiated: [t('Pending'), 'outline'],
+        succeeded: [t('Completed'), 'success'],
+        refunded: [t('Refunded'), 'secondary'],
+        cancelled: [t('Cancelled'), 'secondary'],
+        failed: [t('Failed'), 'destructive'],
+        queued: [t('Sending'), 'warning'],
+        sent: [t('Sent'), 'success'],
+    };
+    const [label, variant] = map[status] ?? [status, 'outline'];
+
+    return <Badge variant={variant}>{label}</Badge>;
+}

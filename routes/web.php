@@ -9,10 +9,15 @@ use App\Http\Controllers\HomeController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\OrderController;
+use App\Http\Controllers\Organizer\AttendeeController;
 use App\Http\Controllers\Organizer\BillingController;
 use App\Http\Controllers\Organizer\CheckInController;
+use App\Http\Controllers\Organizer\DashboardController;
 use App\Http\Controllers\Organizer\EventController;
 use App\Http\Controllers\Organizer\OnboardingController;
+use App\Http\Controllers\Organizer\OrderController as OrganizerOrderController;
+use App\Http\Controllers\Organizer\PayoutController;
+use App\Http\Controllers\Organizer\PromoCodeController;
 use App\Http\Controllers\Organizer\SeatMapController;
 use App\Http\Controllers\Organizer\TeamController;
 use App\Http\Controllers\Organizer\VenueController;
@@ -134,7 +139,23 @@ Route::middleware(['auth', 'phone.verified'])->group(function () {
         Route::post('/onboarding/plan', [OnboardingController::class, 'storePlan'])->name('onboarding.plan');
 
         Route::middleware('organizer')->group(function () {
-            Route::inertia('/', 'organizer/dashboard')->name('dashboard');
+            Route::get('/', DashboardController::class)->name('dashboard');
+
+            Route::get('/orders', [OrganizerOrderController::class, 'index'])->name('orders.index');
+            Route::get('/orders/{order:ulid}', [OrganizerOrderController::class, 'show'])->name('orders.show');
+            Route::post('/orders/{order:ulid}/refund', [OrganizerOrderController::class, 'refund'])->middleware('throttle:10,1')->name('orders.refund');
+
+            Route::get('/attendees', [AttendeeController::class, 'index'])->name('attendees.index');
+            Route::get('/events/{event:ulid}/attendees.csv', [AttendeeController::class, 'export'])->name('attendees.export');
+            Route::post('/events/{event:ulid}/messages/quote', [AttendeeController::class, 'quote'])->name('attendees.quote');
+            Route::post('/events/{event:ulid}/messages', [AttendeeController::class, 'message'])->middleware('throttle:5,10')->name('attendees.message');
+
+            Route::get('/promo-codes', [PromoCodeController::class, 'index'])->name('promo-codes.index');
+            Route::post('/promo-codes/{promoCode}/toggle', [PromoCodeController::class, 'toggle'])->name('promo-codes.toggle');
+
+            Route::get('/payouts', [PayoutController::class, 'index'])->name('payouts.index');
+            Route::post('/payouts', [PayoutController::class, 'store'])->middleware('throttle:5,10')->name('payouts.store');
+            Route::get('/settlements/{settlement:ulid}/statement', [PayoutController::class, 'statement'])->name('settlements.statement');
             Route::get('/team', [TeamController::class, 'index'])->name('team');
             Route::post('/team/invitations', [TeamController::class, 'invite'])->name('team.invite');
             Route::delete('/team/invitations/{invitation}', [TeamController::class, 'destroyInvitation'])->name('team.invitations.destroy');

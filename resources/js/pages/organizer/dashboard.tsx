@@ -1,140 +1,189 @@
-import { Head } from '@inertiajs/react';
-import { Banknote, ScanLine, Ticket, TrendingUp } from 'lucide-react';
+import { Head, Link } from '@inertiajs/react';
+import { Banknote, CalendarDays, Plus, ScanLine, Ticket, TrendingUp } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { Badge, Card, StatCard } from '@/components/ui/primitives';
-import { EVENTS } from '@/data/mock';
+import { BarChart } from '@/components/organizer/bar-chart';
+import { OrderStatusBadge } from '@/components/organizer/status-badges';
+import { buttonVariants } from '@/components/ui/button';
+import { Card, EmptyState, StatCard } from '@/components/ui/primitives';
 import { useTrans } from '@/hooks/use-trans';
 import OrganizerLayout from '@/layouts/organizer-layout';
-import { formatEventDate } from '@/lib/dates';
+import { formatEventDate, formatTime } from '@/lib/dates';
 import { formatMoney } from '@/lib/money';
 
-const DAILY_SALES = [42, 58, 35, 71, 96, 88, 120, 104, 132, 151, 118, 167, 189, 210];
-
-const ORDERS = [
-    { id: 'A7K2Q', buyer: 'Tanvir H.', tickets: '2 × VIP', total: 924000, method: 'bKash', status: 'paid' },
-    { id: 'B3M9X', buyer: 'Sadia R.', tickets: '4 × General', total: 616000, method: 'Card', status: 'paid' },
-    { id: 'C8P1L', buyer: 'Imran K.', tickets: '1 × General', total: 154000, method: 'Nagad', status: 'paid' },
-    { id: 'D2W6Z', buyer: 'Farzana A.', tickets: '2 × General', total: 308000, method: 'bKash', status: 'refunded' },
-    { id: 'E5T4N', buyer: 'Rakib U.', tickets: '3 × VIP', total: 1386000, method: 'Card', status: 'paid' },
-];
-
-function SalesChart() {
-    const { t } = useTrans();
-    const max = Math.max(...DAILY_SALES);
-
-    return (
-        <div>
-            <div className="flex h-44 items-end gap-1.5" role="img" aria-label={t('Tickets sold per day, last 14 days')}>
-                {DAILY_SALES.map((value, index) => (
-                    <div key={index} className="group relative flex-1">
-                        <div className="rounded-t-md bg-primary/80 transition-colors group-hover:bg-primary" style={{ height: `${(value / max) * 176}px` }} />
-                        <span className="pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 rounded bg-foreground px-1.5 py-0.5 text-[11px] text-background opacity-0 group-hover:opacity-100">
-                            {value}
-                        </span>
-                    </div>
-                ))}
-            </div>
-            <div className="mt-2 flex justify-between text-xs text-muted-foreground">
-                <span>{t('14 days ago')}</span>
-                <span>{t('Today')}</span>
-            </div>
-        </div>
-    );
+interface Props {
+    kpis: {
+        sales_today: number;
+        sales_yesterday: number;
+        tickets_today: number;
+        revenue_30_days: number;
+        upcoming_sold: number;
+        upcoming_capacity: number;
+        available_payout: number;
+        checked_in_today: number;
+    };
+    daily: { date: string; total: number; tickets: number }[];
+    ticketTypes: { name: string; event: string; sold: number; total: number }[];
+    upcoming: { ulid: string; title: string; status: string; starts_at: string; sold: number; capacity: number }[];
+    recentOrders: { ulid: string; reference: string; buyer: string | null; event: string; tickets: number; total: number; gateway: string | null; status: string; paid_at: string }[];
 }
 
-export default function OrganizerDashboard() {
+function shortDate(date: string, locale: 'en' | 'bn'): string {
+    return new Intl.DateTimeFormat(locale === 'bn' ? 'bn-BD' : 'en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`));
+}
+
+export default function OrganizerDashboard({ kpis, daily, ticketTypes, upcoming, recentOrders }: Props) {
     const { t, locale } = useTrans();
-    const event = EVENTS[0];
-    const sold = 1588;
-    const capacity = 2000;
-    const checkedIn = 0;
+    const change = kpis.sales_yesterday > 0 ? Math.round(((kpis.sales_today - kpis.sales_yesterday) / kpis.sales_yesterday) * 100) : null;
+    const thirtyDayTickets = daily.reduce((sum, day) => sum + day.tickets, 0);
 
     return (
         <>
             <Head title={t('Organizer dashboard')} />
 
             <div className="mx-auto max-w-6xl space-y-6">
-                <div className="flex flex-wrap items-center gap-3">
-                    <div>
-                        <p className="text-sm text-muted-foreground">{t('Showing')}</p>
-                        <h2 className="text-xl font-bold">{event.title}</h2>
-                    </div>
-                    <Badge variant="success" className="ml-auto">
-                        {t('On sale')}
-                    </Badge>
-                    <span className="text-sm text-muted-foreground">{formatEventDate(event.startsAt, locale)}</span>
-                </div>
-
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                    <StatCard label={t('Sales today')} value={formatMoney(4_850_000, { locale })} delta={{ value: t('+18% vs yesterday'), positive: true }} icon={<TrendingUp />} />
-                    <StatCard label={t('Tickets sold')} value={`${sold.toLocaleString()} / ${capacity.toLocaleString()}`} delta={{ value: t(':percent% of capacity', { percent: Math.round((sold / capacity) * 100) }), positive: true }} icon={<Ticket />} />
-                    <StatCard label={t('Payout balance')} value={formatMoney(198_430_000, { locale })} delta={{ value: t('Paid 3 days after the event'), positive: true }} icon={<Banknote />} />
-                    <StatCard label={t('Checked in')} value={`${checkedIn} / ${sold}`} delta={{ value: t('Gates open on event day'), positive: true }} icon={<ScanLine />} />
+                    <StatCard
+                        label={t('Sales today')}
+                        value={formatMoney(kpis.sales_today, { locale })}
+                        delta={change === null ? { value: t(':count tickets', { count: kpis.tickets_today }), positive: true } : { value: t(':percent% vs yesterday', { percent: change > 0 ? `+${change}` : change }), positive: change >= 0 }}
+                        icon={<TrendingUp />}
+                    />
+                    <StatCard
+                        label={t('Upcoming events sold')}
+                        value={`${kpis.upcoming_sold.toLocaleString()} / ${kpis.upcoming_capacity.toLocaleString()}`}
+                        delta={{ value: t(':percent% of capacity', { percent: kpis.upcoming_capacity ? Math.round((kpis.upcoming_sold / kpis.upcoming_capacity) * 100) : 0 }), positive: true }}
+                        icon={<Ticket />}
+                    />
+                    <StatCard label={t('Available to pay out')} value={formatMoney(kpis.available_payout, { locale })} delta={{ value: t('Your earnings, 30 days: :amount', { amount: formatMoney(kpis.revenue_30_days, { locale }) }), positive: true }} icon={<Banknote />} />
+                    <StatCard label={t('Checked in today')} value={kpis.checked_in_today.toLocaleString()} icon={<ScanLine />} />
                 </div>
 
                 <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
                     <Card className="p-5">
-                        <h3 className="font-semibold">{t('Tickets sold')}</h3>
-                        <p className="mb-6 text-sm text-muted-foreground">{t('Last 14 days')}</p>
-                        <SalesChart />
+                        <h2 className="font-semibold">{t('Sales')}</h2>
+                        <p className="mb-6 text-sm text-muted-foreground">{t('Last 30 days · :count tickets', { count: thirtyDayTickets.toLocaleString() })}</p>
+                        <BarChart
+                            caption={t('Sales per day, last 30 days')}
+                            labelEvery={7}
+                            bars={daily.map((day) => ({
+                                key: day.date,
+                                value: day.total,
+                                label: shortDate(day.date, locale),
+                                title: `${shortDate(day.date, locale)}: ${formatMoney(day.total, { locale })} · ${t(':count tickets', { count: day.tickets })}`,
+                            }))}
+                        />
                     </Card>
 
                     <Card className="p-5">
-                        <h3 className="font-semibold">{t('By ticket type')}</h3>
-                        <ul className="mt-4 space-y-4">
-                            {[
-                                { name: 'General admission', sold: 1188, total: 1600 },
-                                { name: 'VIP', sold: 262, total: 300 },
-                                { name: 'Student', sold: 138, total: 138 },
-                            ].map((row) => (
-                                <li key={row.name}>
-                                    <div className="flex justify-between text-sm">
-                                        <span className="font-medium">{row.name}</span>
-                                        <span className="text-muted-foreground tabular-nums">
-                                            {row.sold}/{row.total}
-                                        </span>
+                        <h2 className="font-semibold">{t('By ticket type')}</h2>
+                        <p className="text-sm text-muted-foreground">{t('Upcoming events')}</p>
+                        {ticketTypes.length === 0 ? (
+                            <p className="mt-6 text-sm text-muted-foreground">{t('No tickets on sale yet.')}</p>
+                        ) : (
+                            <ul className="mt-4 space-y-4">
+                                {ticketTypes.map((row) => (
+                                    <li key={`${row.event}-${row.name}`}>
+                                        <div className="flex justify-between gap-2 text-sm">
+                                            <span className="truncate font-medium" title={row.event}>
+                                                {row.name}
+                                            </span>
+                                            <span className="text-muted-foreground tabular-nums">
+                                                {row.sold}/{row.total}
+                                            </span>
+                                        </div>
+                                        <p className="truncate text-xs text-muted-foreground">{row.event}</p>
+                                        <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-muted">
+                                            <div className="h-full rounded-full bg-primary" style={{ width: `${row.total ? (row.sold / row.total) * 100 : 0}%` }} />
+                                        </div>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                    </Card>
+                </div>
+
+                <Card className="p-5">
+                    <div className="flex items-center justify-between gap-3">
+                        <h2 className="font-semibold">{t('Upcoming events')}</h2>
+                        <Link href={route('organizer.events.create')} className={buttonVariants({ size: 'sm' })}>
+                            <Plus /> {t('Create event')}
+                        </Link>
+                    </div>
+                    {upcoming.length === 0 ? (
+                        <EmptyState icon={<CalendarDays />} title={t('No upcoming events')} body={t('Create an event and start selling in minutes.')} />
+                    ) : (
+                        <ul className="mt-4 divide-y">
+                            {upcoming.map((event) => (
+                                <li key={event.ulid} className="flex flex-wrap items-center gap-4 py-3">
+                                    <div className="min-w-0 flex-1">
+                                        <Link href={route('organizer.events.edit', [event.ulid, 'basics'])} className="font-medium hover:underline">
+                                            {event.title}
+                                        </Link>
+                                        <p className="text-sm text-muted-foreground">
+                                            {formatEventDate(event.starts_at, locale)} · {formatTime(event.starts_at, locale)}
+                                            {event.status === 'in_review' && ` · ${t('In review')}`}
+                                        </p>
                                     </div>
-                                    <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-muted">
-                                        <div className="h-full rounded-full bg-primary" style={{ width: `${(row.sold / row.total) * 100}%` }} />
+                                    <div className="w-40">
+                                        <p className="text-right text-sm tabular-nums">
+                                            {event.sold.toLocaleString()} / {event.capacity.toLocaleString()}
+                                        </p>
+                                        <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted">
+                                            <div className="h-full bg-primary" style={{ width: `${event.capacity ? (event.sold / event.capacity) * 100 : 0}%` }} />
+                                        </div>
                                     </div>
                                 </li>
                             ))}
                         </ul>
-                    </Card>
-                </div>
+                    )}
+                </Card>
 
                 <Card className="overflow-hidden">
-                    <div className="p-5 pb-3">
-                        <h3 className="font-semibold">{t('Recent orders')}</h3>
+                    <div className="flex items-center justify-between p-5 pb-3">
+                        <h2 className="font-semibold">{t('Recent orders')}</h2>
+                        <Link href={route('organizer.orders.index')} className="text-sm font-medium text-primary hover:underline">
+                            {t('All orders')}
+                        </Link>
                     </div>
-                    <div className="overflow-x-auto">
-                        <table className="w-full min-w-[36rem] text-sm">
-                            <thead className="border-y bg-muted/40 text-left text-muted-foreground">
-                                <tr>
-                                    <th scope="col" className="px-5 py-2.5 font-medium">{t('Order')}</th>
-                                    <th scope="col" className="px-5 py-2.5 font-medium">{t('Buyer')}</th>
-                                    <th scope="col" className="px-5 py-2.5 font-medium">{t('Tickets')}</th>
-                                    <th scope="col" className="px-5 py-2.5 font-medium">{t('Paid with')}</th>
-                                    <th scope="col" className="px-5 py-2.5 text-right font-medium">{t('Total')}</th>
-                                    <th scope="col" className="px-5 py-2.5 font-medium">{t('Status')}</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y">
-                                {ORDERS.map((order) => (
-                                    <tr key={order.id} className="hover:bg-muted/30">
-                                        <td className="px-5 py-3 font-mono text-xs">#{order.id}</td>
-                                        <td className="px-5 py-3">{order.buyer}</td>
-                                        <td className="px-5 py-3">{order.tickets}</td>
-                                        <td className="px-5 py-3">{order.method}</td>
-                                        <td className="px-5 py-3 text-right tabular-nums">{formatMoney(order.total, { locale })}</td>
-                                        <td className="px-5 py-3">
-                                            <Badge variant={order.status === 'paid' ? 'success' : 'secondary'}>{t(order.status === 'paid' ? 'Paid' : 'Refunded')}</Badge>
-                                        </td>
+                    {recentOrders.length === 0 ? (
+                        <p className="px-5 pb-5 text-sm text-muted-foreground">{t('Orders appear here as soon as someone buys.')}</p>
+                    ) : (
+                        <div className="overflow-x-auto">
+                            <table className="w-full min-w-[40rem] text-sm">
+                                <thead className="border-y bg-muted/40 text-left text-muted-foreground">
+                                    <tr>
+                                        <th scope="col" className="px-5 py-2.5 font-medium">{t('Order')}</th>
+                                        <th scope="col" className="px-5 py-2.5 font-medium">{t('Buyer')}</th>
+                                        <th scope="col" className="px-5 py-2.5 font-medium">{t('Event')}</th>
+                                        <th scope="col" className="px-5 py-2.5 font-medium">{t('Paid with')}</th>
+                                        <th scope="col" className="px-5 py-2.5 text-right font-medium">{t('Total')}</th>
+                                        <th scope="col" className="px-5 py-2.5 font-medium">{t('Status')}</th>
                                     </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
+                                </thead>
+                                <tbody className="divide-y">
+                                    {recentOrders.map((order) => (
+                                        <tr key={order.ulid} className="hover:bg-muted/30">
+                                            <td className="px-5 py-3">
+                                                <Link href={route('organizer.orders.show', order.ulid)} className="font-mono text-xs hover:underline">
+                                                    #{order.reference}
+                                                </Link>
+                                            </td>
+                                            <td className="px-5 py-3">
+                                                {order.buyer ?? '—'}
+                                                <span className="block text-xs text-muted-foreground">{t(':count tickets', { count: order.tickets })}</span>
+                                            </td>
+                                            <td className="max-w-[14rem] truncate px-5 py-3">{order.event}</td>
+                                            <td className="px-5 py-3">{order.gateway ?? '—'}</td>
+                                            <td className="px-5 py-3 text-right tabular-nums">{formatMoney(order.total, { locale })}</td>
+                                            <td className="px-5 py-3">
+                                                <OrderStatusBadge status={order.status} />
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
                 </Card>
             </div>
         </>

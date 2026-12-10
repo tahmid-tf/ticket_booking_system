@@ -40,6 +40,14 @@ class OrganizationPolicy
         return $user->hasOrganizationRole($organization, [OrganizationRole::Owner, OrganizationRole::Manager]);
     }
 
+    /**
+     * Sales figures, orders and attendee details: not for gate staff.
+     */
+    public function viewSales(User $user, Organization $organization): bool
+    {
+        return $user->hasOrganizationRole($organization, [OrganizationRole::Owner, OrganizationRole::Manager, OrganizationRole::Finance]);
+    }
+
     public function manageTeam(User $user, Organization $organization): bool
     {
         return $user->hasOrganizationRole($organization, [OrganizationRole::Owner]);

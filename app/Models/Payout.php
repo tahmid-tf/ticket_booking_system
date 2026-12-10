@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['organization_id', 'settlement_id', 'payout_account_id', 'amount', 'status', 'reference', 'failure_reason', 'paid_at'])]
+#[Fillable(['organization_id', 'settlement_id', 'payout_account_id', 'requested_by', 'processed_by', 'amount', 'status', 'reference', 'failure_reason', 'paid_at'])]
 class Payout extends Model
 {
     use HasPublicUlid;
@@ -23,6 +23,19 @@ class Payout extends Model
             'amount' => 'integer',
             'paid_at' => 'datetime',
         ];
+    }
+
+    public function isOpen(): bool
+    {
+        return in_array($this->status, [PayoutStatus::Pending, PayoutStatus::Processing], true);
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function requester(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'requested_by');
     }
 
     /**
