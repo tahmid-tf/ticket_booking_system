@@ -43,6 +43,9 @@ class FortifyServiceProvider extends ServiceProvider
             return $user && $user->password && Hash::check((string) $request->input('password'), $user->password) ? $user : null;
         });
 
+        // "login" is not a column, so Fortify's default confirmation lookup fails: check the signed-in user's password directly.
+        Fortify::confirmPasswordsUsing(fn (User $user, ?string $password): bool => $user->password !== null && $password !== null && Hash::check($password, $user->password));
+
         $this->registerViews();
 
         // New accounts verify their phone next; send the first code straight away.
