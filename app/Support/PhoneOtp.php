@@ -40,7 +40,7 @@ class PhoneOtp
         RateLimiter::hit("otp-send:{$phone}", 60);
         RateLimiter::hit("otp-send-hourly:{$phone}", 3600);
 
-        $code = str_pad((string) random_int(0, 999_999), 6, '0', STR_PAD_LEFT);
+        $code = $this->testCode() ?? str_pad((string) random_int(0, 999_999), 6, '0', STR_PAD_LEFT);
 
         $expiresAt = now()->addSeconds(self::TTL_SECONDS);
 
@@ -78,6 +78,22 @@ class PhoneOtp
             : Cache::put($key, $entry, now()->setTimestamp($entry['expires_at']));
 
         return false;
+    }
+
+    /**
+     * The fixed code from SMS_TEST_CODE, used only while no SMS gateway is
+     * configured and never in production, so local and staging sign-ins work
+     * without a provider.
+     */
+    private function testCode(): ?string
+    {
+        $code = (string) config('services.sms.test_code');
+
+        if ($code === '' || app()->isProduction() || $this->sms->hasCredentials()) {
+            return null;
+        }
+
+        return $code;
     }
 
     private function key(string $phone, string $purpose): string

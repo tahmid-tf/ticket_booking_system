@@ -4,7 +4,10 @@ namespace Tests\Feature\Auth;
 
 use App\Models\SmsLog;
 use App\Models\User;
+use App\Support\PhoneOtp;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class OtpLoginTest extends TestCase
@@ -99,6 +102,50 @@ class OtpLoginTest extends TestCase
             ->assertRedirect(route('two-factor.login'));
 
         $this->assertGuest();
+    }
+
+    public function test_the_fixed_test_code_signs_in_while_no_sms_gateway_is_configured(): void
+    {
+        config(['services.sms.test_code' => '424242', 'services.sms.driver' => 'log']);
+        $user = User::factory()->create(['phone' => '+8801712345678']);
+        $this->post(route('otp.send'), ['phone' => '01712345678']);
+
+        $this->post(route('otp.login'), ['phone' => '01712345678', 'code' => '424242'])->assertSessionHasNoErrors();
+
+        $this->assertAuthenticatedAs($user);
+    }
+
+    /**
+     * @return array<string, array{0: string}>
+     */
+    public static function realCodeSituations(): array
+    {
+        return [
+            'an SMS gateway is configured' => ['gateway'],
+            'the app runs in production' => ['production'],
+            'the test code is empty' => ['empty'],
+        ];
+    }
+
+    #[DataProvider('realCodeSituations')]
+    public function test_a_random_code_is_sent_instead_of_the_test_code_when(string $situation): void
+    {
+        config(['services.sms.test_code' => $situation === 'empty' ? '' : '424242', 'services.sms.driver' => 'log']);
+
+        if ($situation === 'gateway') {
+            Http::fake();
+            config(['services.sms.driver' => 'http', 'services.sms.url' => 'https://sms.example.test/send', 'services.sms.key' => 'test-key']);
+        }
+
+        if ($situation === 'production') {
+            $this->app->detectEnvironment(fn () => 'production');
+        }
+
+        $otp = app(PhoneOtp::class);
+        $otp->send('+8801712345678', PhoneOtp::PURPOSE_LOGIN);
+
+        $this->assertNotSame('424242', $this->lastCode());
+        $this->assertFalse($otp->verify('+8801712345678', PhoneOtp::PURPOSE_LOGIN, '424242'));
     }
 
     private function lastCode(): string

@@ -29,6 +29,16 @@ class SmsManager extends Manager
         return new HttpSmsDriver($this->config->get('services.sms'));
     }
 
+    /**
+     * Whether a real gateway is set up: the http driver with a URL and an API key.
+     */
+    public function hasCredentials(): bool
+    {
+        return $this->getDefaultDriver() === 'http'
+            && filled($this->config->get('services.sms.url'))
+            && filled($this->config->get('services.sms.key'));
+    }
+
     public function sendMessage(string $to, string $message, ?Model $related = null, ?Organization $billedTo = null): SmsLog
     {
         $log = SmsLog::create([

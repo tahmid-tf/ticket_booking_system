@@ -193,6 +193,7 @@ A day before: turn on the **waiting room** and Turnstile for the event, scale th
 - [ ] Gateway webhooks pointed at `https://[your-domain]/webhooks/payments/{gateway}`; Brevo webhook at `/webhooks/brevo`.
 - [ ] Turnstile site and secret keys set; checkout shows the widget.
 - [ ] SMS sender ID approved by the provider; test SMS received.
+- [ ] SMS gateway credentials set, so the fixed `SMS_TEST_CODE` is no longer used (it is never used in production).
 - [ ] Email domain authenticated in Brevo (SPF, DKIM, DMARC).
 - [ ] DNS and TLS through Cloudflare (Full strict); `https://` redirects work; HSTS header present.
 - [ ] Horizon, Reverb and the scheduler running (Forge/Ploi daemons green; `/horizon` shows workers).

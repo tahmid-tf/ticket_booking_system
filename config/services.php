@@ -62,6 +62,8 @@ return [
         'success_field' => env('SMS_SUCCESS_FIELD'),
         'success_value' => env('SMS_SUCCESS_VALUE'),
         'message_id_field' => env('SMS_MESSAGE_ID_FIELD'),
+        // Fixed OTP used while no SMS gateway credentials are set (never in production). Empty = always random.
+        'test_code' => env('SMS_TEST_CODE', '000000'),
     ],
 
     'apple_wallet' => [
