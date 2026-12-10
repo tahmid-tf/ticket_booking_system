@@ -234,7 +234,7 @@ export default function CheckInShow({ event, gates, ticketTypes, stats, canManag
                     </div>
                 </div>
 
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
                     <StatCard label={t('Checked in')} value={`${stats.checked_in.toLocaleString()} / ${stats.tickets_total.toLocaleString()}`} icon={<Users />} />
                     <StatCard label={t('Arrived')} value={`${percent}%`} icon={<CheckCircle2 />} />
                     <StatCard label={t('Repeat scans')} value={stats.duplicates.toLocaleString()} icon={<Copy />} />

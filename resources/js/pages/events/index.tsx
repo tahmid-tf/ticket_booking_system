@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Field, Input, NativeSelect } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogTrigger } from '@/components/ui/overlay';
 import { EmptyState } from '@/components/ui/primitives';
+import { ScrollRow } from '@/components/ui/scroll-row';
 import { useTrans } from '@/hooks/use-trans';
 import PublicLayout from '@/layouts/public-layout';
 import type { CategoryOption, CityOption, EventCardData, SearchFilters } from '@/lib/discovery';
@@ -112,7 +113,7 @@ export default function EventsIndex({ filters, events, cities, categories }: Eve
             <div className="mx-auto max-w-7xl px-4 py-6 sm:py-10">
                 <SearchBar cities={cities} defaultQuery={filters.q} defaultCity={filters.city} keep={{ ...filters, q: undefined, city: undefined }} />
 
-                <div className="mt-4 flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
+                <ScrollRow wrapperClassName="-mx-4 mt-4 sm:mx-0" className="px-4 py-0.5 sm:px-0">
                     <Dialog>
                         <DialogTrigger asChild>
                             <Button variant="outline" size="sm" className="shrink-0 lg:hidden">
@@ -137,7 +138,7 @@ export default function EventsIndex({ filters, events, cities, categories }: Eve
                             {t({ today: 'Today', weekend: 'This weekend', week: 'This week', month: 'This month' }[when])}
                         </button>
                     ))}
-                </div>
+                </ScrollRow>
 
                 <div className="mt-8 grid gap-8 lg:grid-cols-[15rem_1fr]">
                     <aside className="hidden lg:block" aria-label={t('Filters')}>

@@ -95,6 +95,21 @@
         @apply border-border outline-ring/50;
     }
 
+    /* Native controls (select lists, date pickers, scrollbars) follow the theme. */
+    :root {
+        color-scheme: light;
+    }
+
+    .dark {
+        color-scheme: dark;
+    }
+
+    select option,
+    select optgroup {
+        background-color: var(--popover, var(--background));
+        color: var(--popover-foreground, var(--foreground));
+    }
+
     html[lang='bn'] body {
         font-family: var(--font-bangla);
     }

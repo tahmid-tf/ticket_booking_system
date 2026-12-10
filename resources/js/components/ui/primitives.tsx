@@ -46,12 +46,12 @@ export function EmptyState({ icon, title, body, action }: { icon: ReactNode; tit
 
 export function StatCard({ label, value, delta, icon }: { label: string; value: string; delta?: { value: string; positive: boolean }; icon?: ReactNode }) {
     return (
-        <Card className="p-5">
-            <div className="flex items-center justify-between text-sm text-muted-foreground">
-                <span>{label}</span>
-                {icon && <span className="[&_svg]:size-4">{icon}</span>}
+        <Card className="p-4 sm:p-5">
+            <div className="flex items-start justify-between gap-2 text-sm text-muted-foreground">
+                <span className="leading-snug">{label}</span>
+                {icon && <span className="mt-0.5 shrink-0 [&_svg]:size-4">{icon}</span>}
             </div>
-            <p className="mt-2 text-2xl font-bold tracking-tight tabular-nums">{value}</p>
+            <p className="mt-2 text-xl font-bold tracking-tight tabular-nums sm:text-2xl">{value}</p>
             {delta && <p className={cn('mt-1 text-xs font-medium', delta.positive ? 'text-success' : 'text-destructive')}>{delta.value}</p>}
         </Card>
     );

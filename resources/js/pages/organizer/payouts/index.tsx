@@ -77,7 +77,7 @@ export default function PayoutsIndex({ summary, schedule, accounts, hasOpenReque
             <Head title={t('Payouts')} />
 
             <div className="grid gap-6">
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
                     <StatCard label={t('Available to pay out')} value={money(summary.available)} icon={<Wallet />} />
                     <StatCard label={t('Waiting for events to settle')} value={money(summary.held)} icon={<Clock />} />
                     <StatCard label={t('Payouts on the way')} value={money(summary.in_payout)} icon={<Banknote />} />

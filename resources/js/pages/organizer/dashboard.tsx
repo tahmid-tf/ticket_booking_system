@@ -41,7 +41,7 @@ export default function OrganizerDashboard({ kpis, daily, ticketTypes, upcoming,
             <Head title={t('Organizer dashboard')} />
 
             <div className="mx-auto max-w-6xl space-y-6">
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
                     <StatCard
                         label={t('Sales today')}
                         value={formatMoney(kpis.sales_today, { locale })}

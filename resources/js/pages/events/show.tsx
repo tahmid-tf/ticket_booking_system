@@ -69,6 +69,9 @@ export default function EventShow({ event, isPreview, related }: { event: Public
     const count = selected.reduce((sum, line) => sum + line.quantity, 0);
     const total = selected.reduce((sum, line) => sum + line.type.buyer_price * line.quantity, 0);
     const purchasable = event.is_on_sale && event.ticket_types.some((type) => type.on_sale && !type.sold_out);
+    const buyablePrices = event.ticket_types.filter((type) => type.on_sale && !type.sold_out).map((type) => type.buyer_price);
+    const lowestPrice = buyablePrices.length > 0 ? Math.min(...buyablePrices) : null;
+    const priceHint = lowestPrice === null ? '' : lowestPrice === 0 ? t('Free') : buyablePrices.every((price) => price === lowestPrice) ? formatMoney(lowestPrice, { locale }) : t('From :price', { price: formatMoney(lowestPrice, { locale }) });
     const place = event.venue ? [event.venue.name, event.venue.address].filter(Boolean).join(', ') : null;
 
     const closedNotice =
@@ -388,7 +391,7 @@ export default function EventShow({ event, isPreview, related }: { event: Public
                     <div className="mx-auto flex max-w-7xl items-center gap-4 px-1">
                         <div className="min-w-0 flex-1">
                             <p className="text-xs text-muted-foreground">{count > 0 ? t(':count tickets', { count }) : t('All-in price')}</p>
-                            <p className="text-lg font-bold tabular-nums">{count > 0 ? formatMoney(total, { locale }) : '—'}</p>
+                            <p className="text-lg font-bold tabular-nums">{count > 0 ? formatMoney(total, { locale }) : priceHint}</p>
                         </div>
                         {count > 0 ? (
                             <Button size="lg" onClick={checkout} disabled={holding}>

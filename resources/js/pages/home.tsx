@@ -6,6 +6,7 @@ import { EventCard } from '@/components/event-card';
 import { SearchBar } from '@/components/search-bar';
 import { buttonVariants } from '@/components/ui/button';
 import { EmptyState, SectionHeading } from '@/components/ui/primitives';
+import { ScrollRow } from '@/components/ui/scroll-row';
 import { useTrans } from '@/hooks/use-trans';
 import PublicLayout from '@/layouts/public-layout';
 import type { CategoryCount, CategoryOption, CityOption, EventCardData } from '@/lib/discovery';
@@ -165,7 +166,7 @@ export default function Home({ feed, city, cities, banner }: HomeProps) {
                     <h1 className="max-w-3xl text-4xl font-bold tracking-tight text-balance sm:text-6xl">{t("What's on in Bangladesh")}</h1>
                     <p className="mt-4 max-w-xl text-lg text-muted-foreground">{t('Concerts, comedy, festivals and more. Pay with bKash or card, get your ticket in seconds.')}</p>
                     <SearchBar cities={cities} defaultCity={city?.slug} size="lg" className="mt-8 max-w-3xl" />
-                    <div className="mt-5 flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none]" role="group" aria-label={t('Choose your city')}>
+                    <ScrollRow wrapperClassName="-mx-4 mt-5 sm:mx-0" className="px-4 py-0.5 sm:px-0" role="group" aria-label={t('Choose your city')}>
                         <button
                             type="button"
                             onClick={locate}
@@ -192,7 +193,7 @@ export default function Home({ feed, city, cities, banner }: HomeProps) {
                                 </button>
                             );
                         })}
-                    </div>
+                    </ScrollRow>
                 </div>
             </section>
 
