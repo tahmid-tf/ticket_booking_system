@@ -24,6 +24,9 @@ type EventsIndexProps = {
 
 const WHEN = ['today', 'weekend', 'week', 'month'] as const;
 
+/** `reset` makes a visit partial, so the filters must be requested too or the controls keep showing the old values. */
+const RELOADED = ['events', 'filters'];
+
 export default function EventsIndex({ filters, events, cities, categories }: EventsIndexProps) {
     const { t } = useTrans();
 
@@ -41,7 +44,7 @@ export default function EventsIndex({ filters, events, cities, categories }: Eve
 
         const query = Object.fromEntries(Object.entries(next).filter(([, value]) => value));
 
-        router.get(route('events.index'), query, { preserveState: true, preserveScroll: true, replace: true, reset: ['events'] });
+        router.get(route('events.index'), query, { preserveState: true, preserveScroll: true, replace: true, only: RELOADED, reset: ['events'] });
     };
 
     const activeCount = (['city', 'category', 'price', 'online', 'from', 'to'] as const).filter((key) => filters[key]).length;
@@ -99,7 +102,7 @@ export default function EventsIndex({ filters, events, cities, categories }: Eve
                 {t('Online events only')}
             </label>
             {activeCount > 0 && (
-                <Button variant="ghost" size="sm" className="justify-self-start" onClick={() => router.get(route('events.index'), filters.q ? { q: filters.q } : {}, { reset: ['events'] })}>
+                <Button variant="ghost" size="sm" className="justify-self-start" onClick={() => router.get(route('events.index'), filters.q ? { q: filters.q } : {}, { only: RELOADED, reset: ['events'] })}>
                     {t('Clear filters')}
                 </Button>
             )}
@@ -172,7 +175,7 @@ export default function EventsIndex({ filters, events, cities, categories }: Eve
                                 title={t('No events match')}
                                 body={t('Try another city or date, or clear the filters.')}
                                 action={
-                                    <Button variant="outline" onClick={() => router.get(route('events.index'), {}, { reset: ['events'] })}>
+                                    <Button variant="outline" onClick={() => router.get(route('events.index'), {}, { only: RELOADED, reset: ['events'] })}>
                                         {t('Clear filters')}
                                     </Button>
                                 }
