@@ -26,7 +26,7 @@ class Payment extends Model
             'gateway' => PaymentGateway::class,
             'status' => PaymentStatus::class,
             'amount' => 'integer',
-            'payload' => 'array',
+            'payload' => 'encrypted:array',
             'succeeded_at' => 'datetime',
         ];
     }

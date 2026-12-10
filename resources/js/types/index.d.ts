@@ -31,6 +31,7 @@ export interface SharedProps {
     auth: { user: User | null };
     footer_pages: { slug: string; title: string }[];
     impersonating: { name: string } | null;
+    realtime: boolean;
     locale: Locale;
     locales: Record<Locale, string>;
     translations: Record<string, string>;

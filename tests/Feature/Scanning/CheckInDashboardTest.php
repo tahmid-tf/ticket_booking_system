@@ -12,8 +12,10 @@ use App\Models\Ticket;
 use App\Models\TicketType;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Broadcast;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class CheckInDashboardTest extends TestCase
@@ -103,6 +105,37 @@ class CheckInDashboardTest extends TestCase
         $this->actingAs($this->member(OrganizationRole::Manager))
             ->delete(route('organizer.check-in.gates.destroy', [$this->event->ulid, $foreignGate->id]))
             ->assertNotFound();
+    }
+
+    #[DataProvider('channelMembers')]
+    public function test_only_the_organizations_team_may_listen_to_live_check_ins(?OrganizationRole $role, int $status): void
+    {
+        config([
+            'broadcasting.default' => 'reverb',
+            'broadcasting.connections.reverb.key' => 'test-key',
+            'broadcasting.connections.reverb.secret' => 'test-secret',
+            'broadcasting.connections.reverb.app_id' => 'test-app',
+        ]);
+        // Channels register on the broadcaster that was active at boot; register them on Reverb's.
+        Broadcast::forgetDrivers();
+        require base_path('routes/channels.php');
+        $user = $role ? $this->member($role) : User::factory()->create();
+
+        $this->actingAs($user)
+            ->post('/broadcasting/auth', ['socket_id' => '1234.5678', 'channel_name' => "private-organizer.event.{$this->event->ulid}"])
+            ->assertStatus($status);
+    }
+
+    /**
+     * @return array<string, array{?OrganizationRole, int}>
+     */
+    public static function channelMembers(): array
+    {
+        return [
+            'gate staff' => [OrganizationRole::Scanner, 200],
+            'manager' => [OrganizationRole::Manager, 200],
+            'outsider' => [null, 403],
+        ];
     }
 
     private function member(OrganizationRole $role): User

@@ -22,7 +22,7 @@
                 <meta name="twitter:image" content="{{ $meta['image'] }}">
             @endif
             @if ($meta['json_ld'])
-                <script type="application/ld+json">{!! json_encode($meta['json_ld'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) !!}</script>
+                <script type="application/ld+json" nonce="{{ Vite::cspNonce() }}">{!! json_encode($meta['json_ld'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) !!}</script>
             @endif
         @else
             <meta name="description" content="{{ config('brand.tagline') }}">
@@ -30,7 +30,7 @@
 
         <title inertia>{{ $meta['title'] ?? config('brand.name') }}</title>
 
-        <script>
+        <script nonce="{{ Vite::cspNonce() }}">
             (function () {
                 try {
                     var theme = localStorage.getItem('theme');
@@ -41,10 +41,13 @@
         </script>
 
         @fonts
-        @routes
+        @routes(null, Vite::cspNonce())
         @viteReactRefresh
         @vite(['resources/css/app.css', 'resources/js/app.tsx', "resources/js/pages/{$page['component']}.tsx"])
         @inertiaHead
+        @if (config('services.analytics.script_url') && config('services.analytics.domain'))
+            <script defer data-domain="{{ config('services.analytics.domain') }}" src="{{ config('services.analytics.script_url') }}" nonce="{{ Vite::cspNonce() }}"></script>
+        @endif
     </head>
     <body class="min-h-screen bg-background font-sans text-foreground antialiased">
         @inertia

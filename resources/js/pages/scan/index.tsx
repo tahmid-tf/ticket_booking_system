@@ -478,7 +478,7 @@ export default function ScanPage({ organization }: ScanPageProps) {
     };
 
     return (
-        <div className="dark min-h-dvh bg-zinc-950 text-white">
+        <main className="dark min-h-dvh bg-zinc-950 text-white">
             <Head title={t('Scanner')}>
                 <link rel="manifest" href="/scan.webmanifest" />
                 <meta name="theme-color" content="#09090b" />
@@ -585,6 +585,6 @@ export default function ScanPage({ organization }: ScanPageProps) {
             )}
 
             {verdict && <ResultOverlay verdict={verdict} onClose={() => setVerdict(null)} />}
-        </div>
+        </main>
     );
 }

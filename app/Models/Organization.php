@@ -34,6 +34,9 @@ class Organization extends Model implements HasMedia
     protected function casts(): array
     {
         return [
+            'trade_licence' => 'encrypted',
+            'tin' => 'encrypted',
+            'bin' => 'encrypted',
             'kyc_status' => KycStatus::class,
             'kyc_submitted_at' => 'datetime',
             'verified_at' => 'datetime',

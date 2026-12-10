@@ -69,6 +69,7 @@ class Event extends Model implements HasMedia
     protected function casts(): array
     {
         return [
+            'ticket_secret' => 'encrypted',
             'status' => EventStatus::class,
             'visibility' => EventVisibility::class,
             'fee_mode' => FeeMode::class,

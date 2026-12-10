@@ -7,11 +7,13 @@ use App\Models\Ticket;
 use App\Support\Tickets\TicketDelivery;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Queue\Attributes\Queue;
 
 /**
  * Sends tickets over one channel. One job per channel, so a failing SMS
  * gateway does not hold back (or resend) the email.
  */
+#[Queue('notifications')]
 class DeliverTickets implements ShouldQueue
 {
     use Queueable;

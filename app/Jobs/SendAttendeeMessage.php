@@ -10,6 +10,7 @@ use App\Support\Messaging\AttendeeMessenger;
 use App\Support\Sms\SmsManager;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Queue\Attributes\Queue;
 use Illuminate\Support\Facades\Mail;
 use Throwable;
 
@@ -18,6 +19,7 @@ use Throwable;
  * message (and charge for) people who already got it, so individual failures
  * are counted and logged instead.
  */
+#[Queue('notifications')]
 class SendAttendeeMessage implements ShouldQueue
 {
     use Queueable;

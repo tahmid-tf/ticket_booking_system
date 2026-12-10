@@ -26,6 +26,7 @@ export default function TicketLink({ tickets, reference, pdfUrl }: TicketLinkPro
             <Head title={title} />
 
             <div className="mx-auto max-w-md px-4 py-8">
+                <h1 className="sr-only">{title}</h1>
                 <p className="text-center text-sm text-muted-foreground">{t('Order :reference', { reference })}</p>
 
                 <div className="mt-4 grid gap-8">

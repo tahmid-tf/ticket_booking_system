@@ -119,6 +119,29 @@ return [
     | Cloudflare Turnstile bot check on checkout and the waiting room. Leave the
     | secret empty to turn it off (local development and tests).
     */
+    /*
+    | Browser error reporting (the server side is configured in config/sentry.php).
+    */
+    'sentry_browser' => [
+        'dsn' => env('VITE_SENTRY_DSN'),
+    ],
+
+    /*
+    | Optional privacy-friendly analytics (Plausible or Umami): no cookies,
+    | so no consent banner. Off unless both values are set.
+    */
+    'analytics' => [
+        'script_url' => env('ANALYTICS_SCRIPT_URL'),
+        'domain' => env('ANALYTICS_DOMAIN'),
+    ],
+
+    /*
+    | Where Horizon sends "long wait" alerts when a queue backs up.
+    */
+    'horizon' => [
+        'notify_email' => env('HORIZON_NOTIFY_EMAIL'),
+    ],
+
     'turnstile' => [
         'site_key' => env('TURNSTILE_SITE_KEY'),
         'secret' => env('TURNSTILE_SECRET_KEY'),

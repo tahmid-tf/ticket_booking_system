@@ -22,7 +22,7 @@ class Refund extends Model
             'status' => RefundStatus::class,
             'amount' => 'integer',
             'includes_fees' => 'boolean',
-            'payload' => 'array',
+            'payload' => 'encrypted:array',
             'processed_at' => 'datetime',
         ];
     }

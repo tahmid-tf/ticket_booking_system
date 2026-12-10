@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Listeners\CheckApplicationHealth;
 use App\Models\Order;
 use App\Models\User;
 use App\Support\Billing\FeeCalculator;
@@ -10,6 +11,8 @@ use App\Support\Sms\SmsManager;
 use App\Support\Tickets\Wallet\AppleWalletPass;
 use App\Support\Tickets\Wallet\GoogleWalletPass;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Foundation\Events\DiagnosingHealth;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
@@ -31,6 +34,12 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // Catch N+1 queries and fields silently dropped by $fillable while developing and testing.
+        Model::preventLazyLoading(! $this->app->isProduction());
+        Model::preventSilentlyDiscardingAttributes(! $this->app->isProduction());
+
+        Event::listen(DiagnosingHealth::class, CheckApplicationHealth::class);
+
         // Super admins pass every policy check.
         Gate::before(fn (User $user) => $user->hasRole('super_admin') ? true : null);
 

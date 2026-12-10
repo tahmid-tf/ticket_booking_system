@@ -4,6 +4,7 @@ namespace App\Support\Checkout;
 
 use App\Enums\OrderStatus;
 use App\Enums\TicketStatus;
+use App\Events\SeatsChanged;
 use App\Models\Event;
 use App\Models\InventoryHold;
 use App\Models\Order;
@@ -85,6 +86,7 @@ class Inventory
 
             if ($seatIds !== []) {
                 $this->holdSeats($event, $order, $seatIds, $hold);
+                SeatsChanged::for($event);
             }
 
             return $order;
@@ -180,6 +182,10 @@ class Inventory
                 'quantity_sold' => DB::raw('GREATEST(CAST(quantity_sold AS SIGNED) - '.$group->count().', 0)'),
             ]);
         }
+
+        $freedSeatEvents = $tickets->whereNotNull('seat_id')->pluck('event_id')->unique();
+
+        Event::whereKey($freedSeatEvents)->pluck('ulid')->each(fn (string $ulid) => SeatsChanged::dispatch($ulid));
     }
 
     /**
@@ -320,7 +326,13 @@ class Inventory
 
     private function returnHeldStock(Order $order): void
     {
-        foreach ($order->holds()->get()->groupBy('ticket_type_id') as $ticketTypeId => $holds) {
+        $allHolds = $order->holds()->get();
+
+        if ($allHolds->whereNotNull('seat_id')->isNotEmpty()) {
+            SeatsChanged::dispatch($order->event()->value('ulid'));
+        }
+
+        foreach ($allHolds->groupBy('ticket_type_id') as $ticketTypeId => $holds) {
             TicketType::whereKey($ticketTypeId)->update([
                 'quantity_held' => DB::raw('GREATEST(CAST(quantity_held AS SIGNED) - '.(int) $holds->sum('quantity').', 0)'),
             ]);

@@ -7,6 +7,7 @@ use App\Enums\LedgerEntryType;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
 use App\Enums\TicketStatus;
+use App\Events\SeatsChanged;
 use App\Models\AttendeeAnswer;
 use App\Models\EventQuestion;
 use App\Models\InventoryHold;
@@ -16,6 +17,7 @@ use App\Models\PromoCode;
 use App\Models\TicketType;
 use App\Support\Checkout\Inventory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Event;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
@@ -145,6 +147,29 @@ class CheckoutFlowTest extends TestCase
             ->component('events/seats')
             ->has('seats', 4)
             ->where('taken', [$seats[2]->id]));
+    }
+
+    public function test_holding_and_releasing_seats_tells_open_seat_pickers(): void
+    {
+        [$event, $seats] = $this->seatedEvent();
+        Event::fake([SeatsChanged::class]);
+
+        $this->holdTickets($event, seats: [$seats[0]->id]);
+        app(Inventory::class)->release($this->latestOrder());
+
+        Event::assertDispatchedTimes(SeatsChanged::class, 2);
+        Event::assertDispatched(SeatsChanged::class, fn (SeatsChanged $changed) => $changed->broadcastOn()->name === "event.{$event->ulid}.seats");
+    }
+
+    public function test_general_admission_holds_broadcast_nothing(): void
+    {
+        $event = $this->onSaleEvent();
+        Event::fake([SeatsChanged::class]);
+
+        $this->holdTickets($event, [$event->ticketTypes->first()->id => 2]);
+        app(Inventory::class)->release($this->latestOrder());
+
+        Event::assertNotDispatched(SeatsChanged::class);
     }
 
     public function test_expired_holds_are_released_by_the_scheduler(): void

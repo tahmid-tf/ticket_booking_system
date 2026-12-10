@@ -13,6 +13,8 @@ use App\Models\User;
 use App\Support\Discovery\EventCatalog;
 use App\Support\RichText;
 use App\Support\SeatMaps\SeatMapLayout;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -133,19 +135,19 @@ class EventPublisher
             ])->save();
 
             foreach ($event->ticketTypes as $ticketType) {
-                $copy->ticketTypes()->create($ticketType->replicate(['event_id', 'event_session_id', 'quantity_sold', 'quantity_held'])->toArray());
+                $copy->ticketTypes()->create(self::copyable($ticketType->replicate(['event_id', 'event_session_id', 'quantity_sold', 'quantity_held'])));
             }
 
             foreach ($event->questions as $question) {
-                $copy->questions()->create($question->replicate(['event_id'])->toArray());
+                $copy->questions()->create(self::copyable($question->replicate(['event_id'])));
             }
 
             foreach ($event->promoCodes as $promoCode) {
-                $copy->promoCodes()->create(['uses' => 0, 'ticket_type_ids' => null] + $promoCode->replicate(['event_id', 'uses', 'ticket_type_ids'])->toArray());
+                $copy->promoCodes()->create(['uses' => 0, 'ticket_type_ids' => null] + self::copyable($promoCode->replicate(['event_id', 'uses', 'ticket_type_ids'])));
             }
 
             foreach ($event->sessions as $session) {
-                $copy->sessions()->create($session->replicate(['event_id'])->toArray());
+                $copy->sessions()->create(self::copyable($session->replicate(['event_id'])));
             }
 
             foreach ($event->addons as $addon) {
@@ -158,6 +160,16 @@ class EventPublisher
 
             return $copy;
         });
+    }
+
+    /**
+     * The fillable attributes of a replicated record, for creating its copy.
+     *
+     * @return array<string, mixed>
+     */
+    private static function copyable(Model $model): array
+    {
+        return Arr::only($model->attributesToArray(), $model->getFillable());
     }
 
     /**

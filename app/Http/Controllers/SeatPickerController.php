@@ -33,6 +33,7 @@ class SeatPickerController extends Controller
 
         return Inertia::render('events/seats', [
             'event' => [
+                'ulid' => $event->ulid,
                 'slug' => $event->slug,
                 'title' => $event->title,
                 'starts_at' => $event->starts_at?->toIso8601String(),

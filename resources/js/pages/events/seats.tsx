@@ -1,9 +1,10 @@
-import { Head, Link, router, usePoll } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import { Accessibility, ArrowLeft, Minus, Plus, RotateCcw } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import { TransformComponent, TransformWrapper } from 'react-zoom-pan-pinch';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/overlay';
+import { useLiveReload } from '@/hooks/use-realtime';
 import { useTrans } from '@/hooks/use-trans';
 import PublicLayout from '@/layouts/public-layout';
 import { formatMoney } from '@/lib/money';
@@ -15,7 +16,7 @@ type Zone = { key: string; name: string; ticket_name: string; color: string; buy
 type Seat = { id: number; row: string; number: string; label: string; x: number; y: number; zone: string; accessible: boolean };
 
 type SeatsProps = {
-    event: { slug: string; title: string; starts_at: string | null; is_on_sale: boolean };
+    event: { ulid: string; slug: string; title: string; starts_at: string | null; is_on_sale: boolean };
     map: { width: number; height: number; stage: { label?: string; x: number; y: number; w: number; h: number } | null };
     zones: Zone[];
     seats: Seat[];
@@ -29,7 +30,7 @@ export default function EventSeats({ event, map, zones, seats, taken, maxSeats }
     const [submitting, setSubmitting] = useState(false);
 
     // Someone else may grab seats while this buyer chooses.
-    usePoll(5000, { only: ['taken'] });
+    useLiveReload({ only: ['taken'], channel: `event.${event.ulid}.seats`, event: 'seats.changed', interval: 5000 });
 
     const zoneByKey = useMemo(() => Object.fromEntries(zones.map((zone) => [zone.key, zone])), [zones]);
     const takenSet = useMemo(() => new Set(taken), [taken]);

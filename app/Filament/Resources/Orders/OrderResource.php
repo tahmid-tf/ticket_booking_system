@@ -96,7 +96,7 @@ class OrderResource extends Resource
                 TextEntry::make('organizer_net')->label(__('Organizer net'))->formatStateUsing($money),
             ]),
             Section::make(__('Tickets'))->schema([
-                RepeatableEntry::make('tickets')->hiddenLabel()->columns(4)->schema([
+                RepeatableEntry::make('tickets')->state(fn (Order $record) => $record->tickets()->with('ticketType')->get())->hiddenLabel()->columns(4)->schema([
                     TextEntry::make('short_code')->label(__('Code'))->fontFamily('mono'),
                     TextEntry::make('ticketType.name')->label(__('Ticket type')),
                     TextEntry::make('holder_name')->label(__('Holder'))->placeholder('—'),

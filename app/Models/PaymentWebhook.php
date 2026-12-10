@@ -20,7 +20,7 @@ class PaymentWebhook extends Model
     {
         return [
             'gateway' => PaymentGateway::class,
-            'payload' => 'array',
+            'payload' => 'encrypted:array',
             'processed_at' => 'datetime',
         ];
     }

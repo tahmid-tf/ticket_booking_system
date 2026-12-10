@@ -17,6 +17,7 @@ class DatabaseSeeder extends Seeder
             RoleSeeder::class,
             ReferenceDataSeeder::class,
             BillingSeeder::class,
+            LegalPagesSeeder::class,
         ]);
 
         if (app()->isLocal()) {

@@ -1,9 +1,10 @@
-import { Head, Link, router, useForm, usePoll } from '@inertiajs/react';
+import { Head, Link, router, useForm } from '@inertiajs/react';
 import { ArrowLeft, CheckCircle2, Copy, DoorOpen, ScanLine, Trash2, Users, WifiOff, XCircle } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/input';
 import { Card, StatCard } from '@/components/ui/primitives';
+import { useLiveReload } from '@/hooks/use-realtime';
 import { useTrans } from '@/hooks/use-trans';
 import OrganizerLayout from '@/layouts/organizer-layout';
 import { formatEventDate, formatTime } from '@/lib/dates';
@@ -194,7 +195,7 @@ function GatesCard({ event, gates, ticketTypes, canManage }: Pick<Props, 'event'
 
 export default function CheckInShow({ event, gates, ticketTypes, stats, canManage, scanUrl }: Props) {
     const { t, locale } = useTrans();
-    usePoll(REFRESH_MS, { only: ['stats'] });
+    useLiveReload({ only: ['stats'], channel: `organizer.event.${event.ulid}`, event: 'check-in.recorded', private: true, interval: REFRESH_MS });
 
     const percent = stats.tickets_total > 0 ? Math.round((stats.checked_in / stats.tickets_total) * 100) : 0;
     const resultText: Record<ScanResult, string> = {

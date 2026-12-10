@@ -2,10 +2,13 @@ import '../css/app.css';
 
 import { createInertiaApp } from '@inertiajs/react';
 import { createRoot, hydrateRoot } from 'react-dom/client';
+import { startErrorReporting } from '@/lib/monitoring';
 import { registerOfflineTickets } from '@/lib/offline';
 import { resolvePage } from '@/lib/resolve-page';
 
 const appName = import.meta.env.VITE_APP_NAME || '[Brand]';
+
+startErrorReporting();
 
 createInertiaApp({
     title: (title) => (title ? `${title} · ${appName}` : appName),

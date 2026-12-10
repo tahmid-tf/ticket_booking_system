@@ -5,6 +5,7 @@ namespace Tests\Feature\Scanning;
 use App\Enums\OrganizationRole;
 use App\Enums\ScanResult;
 use App\Enums\TicketStatus;
+use App\Events\CheckInRecorded;
 use App\Models\Event;
 use App\Models\Organization;
 use App\Models\PayoutAccount;
@@ -15,6 +16,7 @@ use App\Models\Subscription;
 use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Event as EventFacade;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -231,6 +233,18 @@ class ScannerTest extends TestCase
         $this->sync([$this->scan($this->ticket->qrPayload(), ['gate_id' => $foreignGate->id])]);
 
         $this->assertNull(ScanLog::sole()->gate_id);
+    }
+
+    public function test_a_synced_scan_tells_the_live_dashboard_once(): void
+    {
+        EventFacade::fake([CheckInRecorded::class]);
+        $scan = $this->scan($this->ticket->qrPayload());
+
+        $this->sync([$scan])->assertOk();
+        $this->sync([$scan])->assertOk();
+
+        EventFacade::assertDispatchedTimes(CheckInRecorded::class, 1);
+        EventFacade::assertDispatched(CheckInRecorded::class, fn (CheckInRecorded $event) => $event->broadcastOn()->name === "private-organizer.event.{$this->event->ulid}");
     }
 
     private function registerDevice(Organization $organization): string

@@ -58,6 +58,8 @@ class HandleInertiaRequests extends Middleware
                     'has_organization' => $user->organizations()->exists(),
                 ] : null,
             ],
+            // Live updates over Reverb; pages poll instead when this is off.
+            'realtime' => config('broadcasting.default') === 'reverb',
             'impersonating' => fn () => $user && session()->has(Impersonation::SESSION_KEY) ? ['name' => $user->name] : null,
             'footer_pages' => fn () => array_map(fn (array $page) => [
                 'slug' => $page['slug'],

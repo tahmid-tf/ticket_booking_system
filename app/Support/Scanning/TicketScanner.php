@@ -4,6 +4,7 @@ namespace App\Support\Scanning;
 
 use App\Enums\ScanResult;
 use App\Enums\TicketStatus;
+use App\Events\CheckInRecorded;
 use App\Models\Event;
 use App\Models\ScanLog;
 use App\Models\ScannerDevice;
@@ -42,6 +43,8 @@ class TicketScanner
                 $result = $ticket !== null && ! $this->isLiveCode($ticket, $scan['code'], $scannedAt)
                     ? ScanResult::Expired
                     : $this->decide($event, $ticket, $scannedAt);
+
+                CheckInRecorded::dispatch($event->ulid);
 
                 return ScanLog::create([
                     'ulid' => strtolower($scan['ulid']),

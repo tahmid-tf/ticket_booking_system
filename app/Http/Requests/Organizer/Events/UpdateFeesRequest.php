@@ -11,8 +11,15 @@ use Illuminate\Validation\Validator;
 
 class UpdateFeesRequest extends FormRequest
 {
+    /**
+     * Refuse before validating, so another organization's event never sees validation errors.
+     */
     public function authorize(): bool
     {
+        $event = $this->route('event');
+
+        abort_if($event !== null && $event->organization_id !== $this->attributes->get('organization')?->id, 404);
+
         return true;
     }
 

@@ -1,0 +1,4 @@
+# Laravel scheduler: releases expired holds, ends past events, creates
+# settlements, prunes waiting rooms, takes Horizon metrics snapshots.
+# Forge/Ploi: enable the site's "Scheduler" instead of adding this by hand.
+* * * * * forge cd /home/forge/[your-domain]/current && php artisan schedule:run >> /dev/null 2>&1
