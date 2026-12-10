@@ -1,11 +1,11 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
-import { AlertTriangle, ArrowLeft, Building2, Check, FileCheck2, Landmark, Smartphone, Upload } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Building2, Check, FileCheck2, Landmark, ShieldCheck, Smartphone, Upload } from 'lucide-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Toaster } from 'sonner';
 import { FlashToasts } from '@/components/flash-toasts';
 import { LocaleSwitcher } from '@/components/locale-switcher';
 import { ThemeToggle } from '@/components/theme-toggle';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Stepper } from '@/components/ui/controls';
 import { Field, Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/primitives';
@@ -48,6 +48,7 @@ interface PlanOption {
 }
 
 interface Props {
+    staffNotice: boolean;
     step: Step;
     progress: Record<Step, boolean>;
     organization: OrganizationData | null;
@@ -429,7 +430,7 @@ function PlanStep({ organization, plans }: { organization: OrganizationData; pla
     );
 }
 
-export default function Onboarding({ step, progress, organization, defaults, plans }: Props) {
+export default function Onboarding({ staffNotice, step, progress, organization, defaults, plans }: Props) {
     const { t } = useTrans();
     const labels: Record<Step, string> = {
         organization: t('Organizer'),
@@ -461,6 +462,30 @@ export default function Onboarding({ step, progress, organization, defaults, pla
                     </button>
                 </div>
             </header>
+            {staffNotice ? (
+                <main className="mx-auto max-w-lg px-4 py-12 sm:py-20">
+                    <Card className="p-6 sm:p-8">
+                        <span className="flex size-11 items-center justify-center rounded-full bg-primary/10 text-primary">
+                            <ShieldCheck className="size-5" aria-hidden />
+                        </span>
+                        <h1 className="mt-4 text-xl font-bold tracking-tight">{t('You are signed in as platform staff')}</h1>
+                        <p className="mt-2 text-sm text-muted-foreground">
+                            {t('Staff accounts run the admin panel. To sell tickets, sign out and use an organizer account, or create a new one.')}
+                        </p>
+                        <div className="mt-6 grid gap-2 sm:grid-cols-2">
+                            <a href="/admin" className={buttonVariants()}>
+                                {t('Go to the admin panel')}
+                            </a>
+                            <Button variant="outline" onClick={() => router.post(route('logout'))}>
+                                {t('Sign out')}
+                            </Button>
+                        </div>
+                        <Link href={route('organizer.onboarding', { as_organizer: 1 })} className="mt-5 block text-center text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
+                            {t('Set up an organization with this account anyway')}
+                        </Link>
+                    </Card>
+                </main>
+            ) : (
             <main className="mx-auto max-w-2xl px-4 py-8 sm:py-12">
                 <p className="text-sm font-semibold text-primary">{t('Start selling in 4 steps')}</p>
                 <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">{t('Set up your organizer account')}</h1>
@@ -472,6 +497,7 @@ export default function Onboarding({ step, progress, organization, defaults, pla
                     {Object.values(progress).filter(Boolean).length} / 4 {t('steps done')}
                 </p>
             </main>
+            )}
             <FlashToasts />
             <Toaster position="top-center" richColors />
         </div>

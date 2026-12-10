@@ -14,6 +14,8 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 class OnboardingTest extends TestCase
@@ -31,6 +33,36 @@ class OnboardingTest extends TestCase
     public function test_guests_are_sent_to_login(): void
     {
         $this->get(route('organizer.dashboard'))->assertRedirect(route('login'));
+    }
+
+    /**
+     * @return array<string, array{0: string|null, 1: array<string, int>, 2: bool}>
+     */
+    public static function staffNoticeCases(): array
+    {
+        return [
+            'staff without an organization' => ['admin', [], true],
+            'staff who chose to continue anyway' => ['admin', ['as_organizer' => 1], false],
+            'finance staff' => ['finance', [], true],
+            'regular user' => [null, [], false],
+        ];
+    }
+
+    /**
+     * @param  array<string, int>  $query
+     */
+    #[DataProvider('staffNoticeCases')]
+    public function test_platform_staff_get_a_note_instead_of_onboarding(?string $role, array $query, bool $expected): void
+    {
+        $user = User::factory()->create();
+
+        if ($role !== null) {
+            $user->assignRole(Role::findOrCreate($role));
+        }
+
+        $this->actingAs($user)
+            ->get(route('organizer.onboarding', $query))
+            ->assertInertia(fn (Assert $page) => $page->component('organizer/onboarding')->where('staffNotice', $expected));
     }
 
     public function test_users_without_an_organization_land_on_the_first_step(): void

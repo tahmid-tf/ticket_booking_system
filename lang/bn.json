@@ -1298,5 +1298,9 @@
     "Waiting for manual refund": "ম্যানুয়াল রিফান্ডের অপেক্ষায়",
     "Your payout": "আপনার পেআউট",
     "Scroll left": "বাঁয়ে সরান",
-    "Scroll right": "ডানে সরান"
+    "Scroll right": "ডানে সরান",
+    "You are signed in as platform staff": "আপনি প্ল্যাটফর্ম স্টাফ হিসেবে সাইন ইন করেছেন",
+    "Staff accounts run the admin panel. To sell tickets, sign out and use an organizer account, or create a new one.": "স্টাফ অ্যাকাউন্ট দিয়ে অ্যাডমিন প্যানেল চালানো হয়। টিকিট বিক্রি করতে সাইন আউট করে একটি আয়োজক অ্যাকাউন্ট ব্যবহার করুন, অথবা নতুন একটি খুলুন।",
+    "Go to the admin panel": "অ্যাডমিন প্যানেলে যান",
+    "Set up an organization with this account anyway": "তবুও এই অ্যাকাউন্ট দিয়ে প্রতিষ্ঠান সেট আপ করুন"
 }

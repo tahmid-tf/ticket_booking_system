@@ -12,6 +12,7 @@ use App\Http\Requests\Organizer\StorePlanChoiceRequest;
 use App\Http\Requests\Organizer\StoreVerificationRequest;
 use App\Models\Organization;
 use App\Models\Plan;
+use App\Models\User;
 use App\Support\Billing\SubscriptionBilling;
 use App\Support\PhoneNumber;
 use Illuminate\Http\RedirectResponse;
@@ -45,6 +46,8 @@ class OnboardingController extends Controller
         $step = in_array($requested, $reachable, true) ? $requested : ($firstOpenStep ?: 'plan');
 
         return Inertia::render('organizer/onboarding', [
+            // Platform staff usually land here by mistake: explain before they set up an organization.
+            'staffNotice' => $organization === null && $request->user()->hasAnyRole(User::ADMIN_ROLES) && ! $request->boolean('as_organizer'),
             'step' => $step,
             'progress' => $progress,
             'organization' => $organization ? [
