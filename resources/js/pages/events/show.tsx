@@ -49,6 +49,8 @@ type PublicEvent = {
     organizer: { name: string; slug: string; logo_url: string | null; verified: boolean; events_count: number; followers_count: number; is_following: boolean };
     cover: CoverImages | null;
     is_on_sale: boolean;
+    waiting_room: { admitted: boolean } | null;
+    max_per_buyer: number | null;
     sales_start_at: string | null;
     is_seated: boolean;
     cancellation_reason: string | null;
@@ -83,7 +85,14 @@ export default function EventShow({ event, isPreview, related }: { event: Public
     const [holding, setHolding] = useState(false);
     const hasGeneralAdmission = event.ticket_types.some((type) => !type.is_seated);
 
+    const mustQueue = event.waiting_room !== null && !event.waiting_room.admitted;
+
     const checkout = () => {
+        if (mustQueue) {
+            router.get(route('events.queue', event.slug));
+            return;
+        }
+
         if (count === 0 && event.is_seated) {
             router.get(route('events.seats', event.slug));
             return;
@@ -297,6 +306,23 @@ export default function EventShow({ event, isPreview, related }: { event: Public
                         <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
                             <Info className="size-3.5" aria-hidden /> {t('Prices include all fees')}
                         </p>
+                        {event.max_per_buyer !== null && <p className="mt-1 text-xs text-muted-foreground">{t('Up to :max tickets per buyer.', { max: event.max_per_buyer })}</p>}
+
+                        {event.waiting_room && (
+                            <div className="mt-4 rounded-lg border border-primary/30 bg-primary/5 p-4 text-sm">
+                                {mustQueue ? (
+                                    <>
+                                        <p className="font-semibold">{t('High demand: tickets are sold through a queue')}</p>
+                                        <p className="mt-1 text-muted-foreground">{t('Join the queue to get your turn. Everyone who joins before sales open gets a random place.')}</p>
+                                        <Link href={route('events.queue', event.slug)} className={cn(buttonVariants({ size: 'sm' }), 'mt-3')}>
+                                            {t('Join the queue')}
+                                        </Link>
+                                    </>
+                                ) : (
+                                    <p className="font-semibold">{t("It's your turn. Choose your tickets before your time runs out.")}</p>
+                                )}
+                            </div>
+                        )}
 
                         <ul className="mt-4 divide-y">
                             {event.ticket_types.map((type) => {

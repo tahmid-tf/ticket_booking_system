@@ -19,12 +19,19 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * The signature is an HMAC of the ULID keyed by the event's ticket_secret, so
  * offline scanners holding that secret can verify tickets without the server.
  */
-#[Fillable(['ulid', 'short_code', 'order_id', 'order_item_id', 'event_id', 'ticket_type_id', 'seat_id', 'holder_name', 'holder_phone', 'holder_email', 'status', 'signature', 'checked_in_at'])]
+#[Fillable(['ulid', 'short_code', 'order_id', 'order_item_id', 'event_id', 'ticket_type_id', 'seat_id', 'holder_name', 'holder_phone', 'holder_email', 'status', 'signature', 'checked_in_at', 'transfer_count'])]
 #[Hidden(['signature', 'active_seat_id'])]
 class Ticket extends Model
 {
     /** @use HasFactory<TicketFactory> */
     use HasFactory, HasPublicUlid;
+
+    /**
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'transfer_count' => 0,
+    ];
 
     public const QR_PREFIX = 'T1';
 
@@ -57,6 +64,7 @@ class Ticket extends Model
         return [
             'status' => TicketStatus::class,
             'checked_in_at' => 'datetime',
+            'transfer_count' => 'integer',
         ];
     }
 

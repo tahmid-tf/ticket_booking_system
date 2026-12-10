@@ -9,6 +9,7 @@ use App\Models\Event;
 use App\Models\EventSession;
 use App\Models\TicketType;
 use App\Models\User;
+use App\Support\Access\WaitingRoom;
 use App\Support\Discovery\EventCatalog;
 use App\Support\Events\EventPricing;
 use App\Support\Seo\PageMeta;
@@ -51,7 +52,7 @@ class EventController extends Controller
         ));
     }
 
-    public function show(Request $request, Event $event): Response
+    public function show(Request $request, Event $event, WaitingRoom $waitingRoom): Response
     {
         $viewer = $request->user();
         abort_unless($this->canView($event, $viewer), 404);
@@ -103,6 +104,8 @@ class EventController extends Controller
                 ],
                 'cover' => $cover,
                 'is_on_sale' => $onSale,
+                'waiting_room' => $waitingRoom->isActive($event) ? ['admitted' => $waitingRoom->admits($event, $request)] : null,
+                'max_per_buyer' => $event->max_per_buyer,
                 'sales_start_at' => $event->sales_start_at?->toIso8601String(),
                 'is_seated' => $event->ticketTypes->contains('is_seated', true),
                 'cancellation_reason' => $event->status === EventStatus::Cancelled ? $event->cancellation_reason : null,

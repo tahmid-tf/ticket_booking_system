@@ -1,8 +1,9 @@
+import { checkRotatingCode } from '../rotating-code';
 import { hmacSha256Hex } from './hmac';
 import { getSetting, getTicket, getTicketByShortCode, mergeTickets, putTicket, queueScan, queuedScans, removeQueued, setSetting, type LocalTicket } from './store';
 import { ulid } from './ulid';
 
-export type ScanResult = 'valid' | 'already_used' | 'invalid' | 'wrong_event' | 'void';
+export type ScanResult = 'valid' | 'already_used' | 'invalid' | 'wrong_event' | 'void' | 'expired';
 
 export interface Gate {
     id: number;
@@ -15,6 +16,8 @@ export interface ScannerEvent {
     title: string;
     starts_at: string;
     secret: string;
+    rotating_qr?: boolean;
+    requires_id_check?: boolean;
     gates: Gate[];
     ticket_types: { id: number; name: string }[];
 }
@@ -25,6 +28,8 @@ export interface Verdict {
     ticket: LocalTicket | null;
     /** Admitted, but this ticket type belongs at another gate. */
     wrongGate: string[] | null;
+    /** Staff must match the name to a photo ID. */
+    checkId: boolean;
     scannedAt: string;
 }
 
@@ -44,8 +49,14 @@ export async function scan(rawCode: string, event: ScannerEvent, gate: Gate | nu
     let ticket: LocalTicket | null = null;
     let result: ScanResult = 'invalid';
     const qr = code.match(QR);
+    const rotating = await checkRotatingCode(code, event.secret);
+    // Events with live codes only take a fresh rotating code.
+    let expired = false;
 
-    if (qr) {
+    if (rotating) {
+        ticket = rotating.authentic ? ((await getTicket(rotating.ulid)) ?? { u: rotating.ulid, s: null, t: null, n: null, seat: null, st: 'valid', ci: null, g: null }) : null;
+        expired = ticket !== null && !rotating.current;
+    } else if (qr) {
         const [, ticketUlid, signature] = qr;
         const authentic = (await hmacSha256Hex(event.secret, ticketUlid.toLowerCase())).slice(0, 16) === signature.toLowerCase();
         // Authentic but not downloaded yet: sold after the last sync.
@@ -55,8 +66,11 @@ export async function scan(rawCode: string, event: ScannerEvent, gate: Gate | nu
     }
 
     let wrongGate: string[] | null = null;
+    expired ||= ticket !== null && event.rotating_qr === true && rotating === null;
 
-    if (ticket) {
+    if (ticket && expired) {
+        result = 'expired';
+    } else if (ticket) {
         if (ticket.st === 'valid') {
             result = 'valid';
             const allowed = event.gates.filter((candidate) => candidate.ticket_type_ids === null || (ticket!.t !== null && candidate.ticket_type_ids.includes(ticket!.t)));
@@ -74,7 +88,7 @@ export async function scan(rawCode: string, event: ScannerEvent, gate: Gate | nu
 
     await queueScan({ ulid: ulid(), code, scanned_at: scannedAt, gate_id: gate?.id ?? null, offline: !online, local_result: result });
 
-    return { result, code, ticket, wrongGate, scannedAt };
+    return { result, code, ticket, wrongGate, checkId: result === 'valid' && event.requires_id_check === true, scannedAt };
 }
 
 async function api<T>(token: string, path: string, init: RequestInit = {}): Promise<T> {
@@ -101,7 +115,7 @@ export function listEvents(token: string) {
 type Manifest = {
     server_time: string;
     full: boolean;
-    event: { ulid: string; title: string; starts_at: string; secret: string };
+    event: { ulid: string; title: string; starts_at: string; secret: string; rotating_qr: boolean; requires_id_check: boolean };
     gates: Gate[];
     ticket_types: { id: number; name: string }[];
     tickets: LocalTicket[];

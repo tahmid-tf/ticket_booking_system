@@ -63,7 +63,7 @@ class TicketDelivery
             return;
         }
 
-        $message = $this->withLocale($order->locale, fn () => $this->smsText($order, $tickets->count(), $tickets->count() === 1 ? $tickets->first()->short_code : null, TicketLinks::order($order)));
+        $message = $this->withLocale($order->locale, fn () => $this->smsText($order, $tickets->count(), $tickets->count() === 1 && ! $order->event->rotating_qr ? $tickets->first()->short_code : null, TicketLinks::order($order)));
 
         $this->sendSms($order->buyer_phone, $message, $order);
     }
@@ -101,7 +101,7 @@ class TicketDelivery
                 'date' => $ticket->event->starts_at->timezone(config('brand.display_timezone'))->format('j M, g:i A'),
                 'link' => TicketLinks::ticket($ticket),
             ])
-            : $this->smsText($ticket->order, 1, $ticket->short_code, TicketLinks::ticket($ticket)));
+            : $this->smsText($ticket->order, 1, $ticket->event->rotating_qr ? null : $ticket->short_code, TicketLinks::ticket($ticket)));
 
         $this->sendSms($ticket->holder_phone, $message, $ticket);
     }

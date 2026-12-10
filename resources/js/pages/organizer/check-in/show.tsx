@@ -15,7 +15,7 @@ interface GateRow {
     ticket_type_ids: number[] | null;
 }
 
-type ScanResult = 'valid' | 'already_used' | 'invalid' | 'wrong_event' | 'void';
+type ScanResult = 'valid' | 'already_used' | 'invalid' | 'wrong_event' | 'void' | 'expired';
 
 interface Stats {
     tickets_total: number;
@@ -202,6 +202,7 @@ export default function CheckInShow({ event, gates, ticketTypes, stats, canManag
         already_used: t('Already used'),
         invalid: t('Not a valid ticket'),
         wrong_event: t('Wrong event'),
+        expired: t('Code expired'),
         void: t('Ticket cancelled'),
     };
 

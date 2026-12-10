@@ -25,8 +25,9 @@ final class TicketPdf
         return (new self)->withLocale('en', fn () => Pdf::loadView('tickets.pdf', [
             'tickets' => $tickets->map(fn (Ticket $ticket) => [
                 'ticket' => $ticket,
-                'qr' => TicketCodes::dataUri(TicketCodes::qrPng($ticket->qrPayload())),
-                'barcode' => TicketCodes::dataUri(TicketCodes::barcodePng($ticket->short_code)),
+                'qr' => $ticket->event->rotating_qr ? null : TicketCodes::dataUri(TicketCodes::qrPng($ticket->qrPayload())),
+                'barcode' => $ticket->event->rotating_qr ? null : TicketCodes::dataUri(TicketCodes::barcodePng($ticket->short_code)),
+                'link' => $ticket->event->rotating_qr ? TicketLinks::ticket($ticket) : null,
                 'gates' => $ticket->gateNames(),
             ]),
         ])->setPaper('a4')->setOption('isFontSubsettingEnabled', true)->output());

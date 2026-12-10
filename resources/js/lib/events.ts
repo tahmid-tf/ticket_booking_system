@@ -43,6 +43,8 @@ export interface CityOption {
     longitude: number | null;
 }
 
+export type TransferPolicy = 'allowed' | 'once' | 'disabled';
+
 export interface AddonOption {
     slug: string;
     name: string;
@@ -121,6 +123,12 @@ export interface EditorEvent {
     sales_end_at: string | null;
     requires_attendee_names: boolean;
     requires_phone_otp: boolean;
+    max_per_buyer: number | null;
+    waiting_room: boolean;
+    waiting_room_rate: number;
+    requires_id_check: boolean;
+    transfer_policy: TransferPolicy;
+    rotating_qr: boolean;
     fee_mode: FeeMode;
     uses_pay_per_event: boolean;
     addons: Record<string, number>;

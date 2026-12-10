@@ -9,6 +9,9 @@ use App\Models\Event;
 use App\Models\EventQuestion;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Support\Access\BuyerLimits;
+use App\Support\Access\Turnstile;
+use App\Support\Access\WaitingRoom;
 use App\Support\Checkout\CheckoutAccess;
 use App\Support\Checkout\CheckoutException;
 use App\Support\Checkout\Inventory;
@@ -38,6 +41,8 @@ class CheckoutController extends Controller
         private OrderPricer $pricer,
         private PaymentProcessor $processor,
         private PaymentManager $payments,
+        private WaitingRoom $waitingRoom,
+        private BuyerLimits $buyerLimits,
     ) {}
 
     /**
@@ -52,8 +57,17 @@ class CheckoutController extends Controller
             'seats.*' => ['integer'],
         ]);
 
+        if (! $this->waitingRoom->admits($event, $request)) {
+            return redirect()->route('events.queue', $event);
+        }
+
+        $user = $request->user();
+
         try {
-            $order = $this->inventory->reserve($event, $validated['tickets'] ?? [], $validated['seats'] ?? [], $request->session()->getId(), $request->user());
+            $adding = array_sum(array_map('intval', $validated['tickets'] ?? [])) + count(array_unique($validated['seats'] ?? []));
+            $this->buyerLimits->ensure($event, $adding, $user?->id, $user?->phone, $user?->email);
+
+            $order = $this->inventory->reserve($event, $validated['tickets'] ?? [], $validated['seats'] ?? [], $request->session()->getId(), $user);
         } catch (CheckoutException $exception) {
             return back()->with('error', $exception->getMessage());
         }
@@ -116,7 +130,9 @@ class CheckoutController extends Controller
                 'city' => $event->city?->localizedName($locale),
                 'is_online' => $event->is_online,
                 'requires_phone_otp' => $event->requires_phone_otp,
-                'requires_attendee_names' => $event->requires_attendee_names,
+                'requires_attendee_names' => $event->needsAttendeeNames(),
+                'requires_id_check' => $event->requires_id_check,
+                'max_per_buyer' => $event->max_per_buyer,
             ],
             'questions' => $event->questions()->orderBy('sort_order')->get()->map(fn (EventQuestion $question) => [
                 'id' => $question->id,
@@ -129,6 +145,7 @@ class CheckoutController extends Controller
             'phoneVerified' => CheckoutAccess::phoneVerified($request, $order->buyer_phone),
             'gateways' => array_map(fn (PaymentGateway $gateway) => $gateway->value, $this->payments->checkoutGateways()),
             'sandbox' => PaymentManager::sandboxEnabled(),
+            'turnstileSiteKey' => Turnstile::siteKey(),
         ]);
     }
 
@@ -136,6 +153,12 @@ class CheckoutController extends Controller
     {
         $this->authorizePending($request, $order);
         $details = $request->details();
+
+        try {
+            $this->buyerLimits->ensureForOrder($order, $details['phone'], $details['email']);
+        } catch (CheckoutException $exception) {
+            throw ValidationException::withMessages(['phone' => $exception->getMessage()]);
+        }
 
         $order->update([
             'buyer_name' => $details['name'],
@@ -197,9 +220,10 @@ class CheckoutController extends Controller
         return redirect()->route('checkout.show', $order);
     }
 
-    public function pay(Request $request, Order $order, OrderFulfiller $fulfiller): HttpResponse
+    public function pay(Request $request, Order $order, OrderFulfiller $fulfiller, Turnstile $turnstile): HttpResponse
     {
         $this->authorizePending($request, $order);
+        $turnstile->ensure($request->input(Turnstile::FIELD), $request->ip());
 
         if (! $this->detailsComplete($order)) {
             return redirect()->route('checkout.show', $order)->with('error', __('Please add your details first.'));
@@ -213,6 +237,12 @@ class CheckoutController extends Controller
             $this->inventory->release($order, OrderStatus::Cancelled, 'hold_expired');
 
             return redirect()->route('orders.show', $order);
+        }
+
+        try {
+            $this->buyerLimits->ensureForOrder($order);
+        } catch (CheckoutException $exception) {
+            return redirect()->route('checkout.show', $order)->with('error', $exception->getMessage());
         }
 
         if ($order->total === 0) {

@@ -75,7 +75,7 @@ class TicketController extends Controller
 
     public function appleWallet(Ticket $ticket, string $token, AppleWalletPass $pass): HttpResponse
     {
-        abort_unless(TicketLinks::valid($ticket->ulid, $token) && $pass->enabled() && $this->isLive($ticket), 404);
+        abort_unless(TicketLinks::valid($ticket->ulid, $token) && $pass->enabled() && $this->walletAllowed($ticket), 404);
 
         return response($pass->build($ticket), 200, [
             'Content-Type' => 'application/vnd.apple.pkpass',
@@ -85,7 +85,7 @@ class TicketController extends Controller
 
     public function googleWallet(Ticket $ticket, string $token, GoogleWalletPass $pass): RedirectResponse
     {
-        abort_unless(TicketLinks::valid($ticket->ulid, $token) && $pass->enabled() && $this->isLive($ticket), 404);
+        abort_unless(TicketLinks::valid($ticket->ulid, $token) && $pass->enabled() && $this->walletAllowed($ticket), 404);
 
         return redirect()->away($pass->saveUrl($ticket));
     }
@@ -131,5 +131,13 @@ class TicketController extends Controller
     private function isLive(Ticket $ticket): bool
     {
         return in_array($ticket->status, [TicketStatus::Valid, TicketStatus::Used], true);
+    }
+
+    /**
+     * Wallet passes carry a fixed code, so they are off for rotating-code events.
+     */
+    private function walletAllowed(Ticket $ticket): bool
+    {
+        return $this->isLive($ticket) && ! $ticket->event->rotating_qr;
     }
 }

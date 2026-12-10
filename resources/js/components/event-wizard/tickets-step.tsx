@@ -5,7 +5,8 @@ import { Field, Input, NativeSelect } from '@/components/ui/input';
 import { Badge } from '@/components/ui/primitives';
 import { useAutosave } from '@/hooks/use-autosave';
 import { useTrans } from '@/hooks/use-trans';
-import { fieldError, paisaToTaka, takaToPaisa, type EditorEvent, type EditorProps, type PromoCodeForm, type QuestionForm, type QuestionType, type TicketTypeForm } from '@/lib/events';
+import { fieldError, paisaToTaka, takaToPaisa, type EditorEvent, type EditorProps, type PromoCodeForm, type QuestionForm, type QuestionType, type TicketTypeForm, type TransferPolicy } from '@/lib/events';
+import { formatMoney } from '@/lib/money';
 import { CheckboxRow, InlineError, SectionCard, StepFooter } from './shared';
 
 type TicketsForm = {
@@ -14,6 +15,12 @@ type TicketsForm = {
     sales_end_at: string;
     requires_attendee_names: boolean;
     requires_phone_otp: boolean;
+    max_per_buyer: number | null;
+    waiting_room: boolean;
+    waiting_room_rate: number;
+    requires_id_check: boolean;
+    transfer_policy: TransferPolicy;
+    rotating_qr: boolean;
     ticket_types: TicketTypeForm[];
     promo_codes: PromoCodeForm[];
     questions: QuestionForm[];
@@ -39,14 +46,20 @@ function withIds<T extends { id: number | null }>(rows: T[], saved: { id: number
     return rows.map((row, index) => (row.id === null && saved[index]?.id ? { ...row, id: saved[index].id } : row));
 }
 
-export function TicketsStep({ event, venues, canManage = true }: EditorProps & { event: EditorEvent }) {
-    const { t } = useTrans();
+export function TicketsStep({ event, venues, addons, canManage = true }: EditorProps & { event: EditorEvent }) {
+    const { t, locale } = useTrans();
     const form = useForm<TicketsForm>({
         seat_map_id: event.seat_map_id,
         sales_start_at: event.sales_start_at ?? '',
         sales_end_at: event.sales_end_at ?? '',
         requires_attendee_names: event.requires_attendee_names,
         requires_phone_otp: event.requires_phone_otp,
+        max_per_buyer: event.max_per_buyer,
+        waiting_room: event.waiting_room,
+        waiting_room_rate: event.waiting_room_rate,
+        requires_id_check: event.requires_id_check,
+        transfer_policy: event.transfer_policy,
+        rotating_qr: event.rotating_qr,
         ticket_types: event.ticket_types.length > 0 ? event.ticket_types : [{ ...NEW_TICKET, name: t('General admission') }],
         promo_codes: event.promo_codes,
         questions: event.questions,
@@ -65,6 +78,7 @@ export function TicketsStep({ event, venues, canManage = true }: EditorProps & {
     });
     const { data, setData, errors } = form;
 
+    const waitingRoomAddon = addons.find((addon) => addon.slug === 'waiting-room') ?? null;
     const venue = venues.find((item) => item.id === event.venue_id) ?? null;
     const seatMap = venue?.seat_maps.find((map) => map.id === data.seat_map_id) ?? null;
 
@@ -213,8 +227,42 @@ export function TicketsStep({ event, venues, canManage = true }: EditorProps & {
                         <Input id="sales_end_at" type="datetime-local" value={data.sales_end_at} onChange={(e) => setData('sales_end_at', e.target.value)} />
                     </Field>
                 </div>
-                <CheckboxRow checked={data.requires_attendee_names} onChange={(checked) => setData('requires_attendee_names', checked)} label={t('Name on every ticket')} hint={t('Buyers enter a name for each ticket; staff can check ID at the gate.')} />
+                <CheckboxRow checked={data.requires_attendee_names || data.requires_id_check} disabled={data.requires_id_check} onChange={(checked) => setData('requires_attendee_names', checked)} label={t('Name on every ticket')} hint={t('Buyers enter a name for each ticket.')} />
                 <CheckboxRow checked={data.requires_phone_otp} onChange={(checked) => setData('requires_phone_otp', checked)} label={t('Verify buyer phone numbers')} hint={t('A one-time code before payment. Recommended for high-demand events.')} />
+            </SectionCard>
+
+            <SectionCard title={t('Fair access')} description={t('Keep tickets with real fans when demand is high.')}>
+                <div className="grid gap-5 sm:grid-cols-2">
+                    <Field label={t('Tickets per buyer')} htmlFor="max_per_buyer" hint={t('Across all their orders, matched by account, phone and email. Leave empty for no limit.')} error={errors.max_per_buyer}>
+                        <Input id="max_per_buyer" type="number" min={1} max={100} value={data.max_per_buyer ?? ''} onChange={(e) => setData('max_per_buyer', e.target.value === '' ? null : Number(e.target.value))} />
+                    </Field>
+                    <Field label={t('Ticket transfers')} htmlFor="transfer_policy" hint={t('Transfers are always free. Turning them off makes resale harder.')} error={errors.transfer_policy}>
+                        <NativeSelect id="transfer_policy" value={data.transfer_policy} onChange={(e) => setData('transfer_policy', e.target.value as TransferPolicy)}>
+                            <option value="allowed">{t('Allowed')}</option>
+                            <option value="once">{t('Once per ticket')}</option>
+                            <option value="disabled">{t('Turned off')}</option>
+                        </NativeSelect>
+                    </Field>
+                </div>
+                <CheckboxRow
+                    checked={data.waiting_room}
+                    onChange={(checked) => setData('waiting_room', checked)}
+                    label={t('Waiting room')}
+                    hint={
+                        waitingRoomAddon && !waitingRoomAddon.included
+                            ? t('Buyers queue before sales open and get a random place, so refreshing early gives no advantage. Adds the :addon add-on (:price).', { addon: waitingRoomAddon.name, price: formatMoney(waitingRoomAddon.price, { locale }) })
+                            : t('Buyers queue before sales open and get a random place, so refreshing early gives no advantage.')
+                    }
+                />
+                {data.waiting_room && (
+                    <div className="max-w-xs pl-7">
+                        <Field label={t('People let in per minute')} htmlFor="waiting_room_rate" hint={t('Lower this if your tickets sell out in seconds.')} error={errors.waiting_room_rate}>
+                            <Input id="waiting_room_rate" type="number" min={10} max={10000} value={data.waiting_room_rate} onChange={(e) => setData('waiting_room_rate', Number(e.target.value))} />
+                        </Field>
+                    </div>
+                )}
+                <CheckboxRow checked={data.requires_id_check} onChange={(checked) => setData('requires_id_check', checked)} label={t('Check ID at the gate')} hint={t('Every ticket carries a name, and scanners ask staff to match it to a photo ID.')} />
+                <CheckboxRow checked={data.rotating_qr} onChange={(checked) => setData('rotating_qr', checked)} label={t('Live QR codes')} hint={t('The QR code on the ticket changes every 30 seconds, so screenshots and printouts do not work. Buyers must open their ticket on their phone.')} />
             </SectionCard>
 
             <SectionCard

@@ -3,6 +3,7 @@
 namespace App\Support\Tickets;
 
 use App\Enums\TicketStatus;
+use App\Enums\TransferPolicy;
 use App\Jobs\DeliverTickets;
 use App\Models\Ticket;
 use App\Models\TicketTransfer;
@@ -17,6 +18,19 @@ use Illuminate\Support\Facades\DB;
 class TicketTransferrer
 {
     /**
+     * Why the organizer's transfer rules stop this ticket being passed on,
+     * or null when they allow it.
+     */
+    public static function blockedReason(Ticket $ticket): ?string
+    {
+        return match ($ticket->event->transfer_policy) {
+            TransferPolicy::Disabled => __('The organizer has turned off transfers for this event.'),
+            TransferPolicy::Once => $ticket->transfer_count > 0 ? __('This ticket has already been transferred once, the most this event allows.') : null,
+            TransferPolicy::Allowed => null,
+        };
+    }
+
+    /**
      * @param  array{name: string, phone: string, email: string|null}  $recipient
      */
     public function transfer(Ticket $ticket, array $recipient, ?User $by = null): Ticket
@@ -28,6 +42,10 @@ class TicketTransferrer
 
             if ($ticket->status !== TicketStatus::Valid || $ticket->checked_in_at !== null || ! $ticket->event->starts_at->isFuture()) {
                 throw new CheckoutException(__('This ticket can no longer be transferred.'));
+            }
+
+            if (($blocked = self::blockedReason($ticket)) !== null) {
+                throw new CheckoutException($blocked);
             }
 
             if ($ticket->holder_phone === $recipient['phone']) {
@@ -50,6 +68,7 @@ class TicketTransferrer
                 'holder_email' => $recipient['email'],
                 'status' => TicketStatus::Valid,
                 'signature' => Ticket::sign($ulid, $ticket->event->ticket_secret),
+                'transfer_count' => $ticket->transfer_count + 1,
             ]);
 
             TicketTransfer::create([

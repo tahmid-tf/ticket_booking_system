@@ -37,7 +37,7 @@
                                         @if ($ticket->seat) · {{ __('Seat') }} {{ $ticket->seat->label }} @endif
                                         <div style="color:#71717a;font-size:13px;">{{ $ticket->holder_name }}</div>
                                     </td>
-                                    <td align="right" style="padding:10px 0;border-bottom:1px solid #f4f4f5;font-family:monospace;font-size:13px;color:#52525b;">{{ $ticket->short_code }}</td>
+                                    <td align="right" style="padding:10px 0;border-bottom:1px solid #f4f4f5;font-family:monospace;font-size:13px;color:#52525b;">{{ $ticket->event->rotating_qr ? '' : $ticket->short_code }}</td>
                                 </tr>
                             @endforeach
                         </table>

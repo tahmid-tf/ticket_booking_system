@@ -24,6 +24,9 @@
         .short { font-family: DejaVu Sans Mono, monospace; font-size: 14px; letter-spacing: 3px; margin-top: 6px; }
         .note { color: #71717a; font-size: 9px; margin-top: 18px; line-height: 1.5; }
         .void { color: #b91c1c; font-weight: bold; font-size: 14px; }
+        .live { font-size: 12px; line-height: 1.5; max-width: 260px; margin: 0 auto; }
+        .link { font-family: DejaVu Sans Mono, monospace; font-size: 9px; margin-top: 8px; word-break: break-all; }
+        .id-check { font-weight: bold; font-size: 11px; margin-top: 14px; }
     </style>
 </head>
 <body>
@@ -67,7 +70,10 @@
             </table>
 
             <div class="codes">
-                @if ($ticket->status === \App\Enums\TicketStatus::Valid || $ticket->status === \App\Enums\TicketStatus::Used)
+                @if (($ticket->status === \App\Enums\TicketStatus::Valid || $ticket->status === \App\Enums\TicketStatus::Used) && $item['qr'] === null)
+                    <div class="live">{{ __('This event uses a live QR code that changes every 30 seconds. Open your ticket on your phone at the gate:') }}</div>
+                    <div class="link">{{ $item['link'] }}</div>
+                @elseif ($ticket->status === \App\Enums\TicketStatus::Valid || $ticket->status === \App\Enums\TicketStatus::Used)
                     <img src="{{ $item['qr'] }}" width="190" height="190" alt="">
                     <div style="margin-top: 18px"><img src="{{ $item['barcode'] }}" height="56" alt=""></div>
                     <div class="short">{{ $ticket->short_code }}</div>
@@ -76,6 +82,10 @@
                 @endif
             </div>
         </div>
+
+        @if ($ticket->event->requires_id_check)
+            <p class="id-check">{{ __('Bring a photo ID that matches the name on this ticket.') }}</p>
+        @endif
 
         <p class="note">
             {{ __('Show this ticket on your phone or printed. Each code works once; do not share it or post it online.') }}<br>

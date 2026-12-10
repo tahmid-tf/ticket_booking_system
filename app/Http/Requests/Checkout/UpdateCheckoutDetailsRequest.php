@@ -30,11 +30,11 @@ class UpdateCheckoutDetailsRequest extends FormRequest
             'email' => ['required', 'email:rfc', 'max:190'],
             'phone' => ['required', new BangladeshPhone],
             'attendees' => ['array', 'max:'.$ticketCount],
-            'attendees.*' => [$order->event->requires_attendee_names ? 'required' : 'nullable', 'string', 'max:120'],
+            'attendees.*' => [$order->event->needsAttendeeNames() ? 'required' : 'nullable', 'string', 'max:120'],
             'answers' => ['array'],
         ];
 
-        if ($order->event->requires_attendee_names) {
+        if ($order->event->needsAttendeeNames()) {
             $rules['attendees'][] = 'size:'.$ticketCount;
             $rules['attendees'][] = 'required';
         }

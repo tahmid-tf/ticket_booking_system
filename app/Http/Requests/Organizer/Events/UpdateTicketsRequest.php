@@ -4,6 +4,7 @@ namespace App\Http\Requests\Organizer\Events;
 
 use App\Enums\DiscountType;
 use App\Enums\QuestionType;
+use App\Enums\TransferPolicy;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -30,6 +31,12 @@ class UpdateTicketsRequest extends FormRequest
             'sales_end_at' => ['nullable', 'date', 'after:sales_start_at'],
             'requires_attendee_names' => ['boolean'],
             'requires_phone_otp' => ['boolean'],
+            'max_per_buyer' => ['nullable', 'integer', 'min:1', 'max:100'],
+            'waiting_room' => ['boolean'],
+            'waiting_room_rate' => ['required_if_accepted:waiting_room', 'nullable', 'integer', 'min:10', 'max:10000'],
+            'requires_id_check' => ['boolean'],
+            'transfer_policy' => ['nullable', Rule::enum(TransferPolicy::class)],
+            'rotating_qr' => ['boolean'],
 
             'ticket_types' => ['present', 'array', 'max:30'],
             'ticket_types.*.id' => ['nullable', 'integer'],

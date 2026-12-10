@@ -71,6 +71,8 @@ class ScannerController extends Controller
                 'title' => $event->title,
                 'starts_at' => $event->starts_at->toIso8601String(),
                 'secret' => $event->ticket_secret,
+                'rotating_qr' => $event->rotating_qr,
+                'requires_id_check' => $event->requires_id_check,
             ],
             'gates' => $event->gates()->get()->map(fn (Gate $gate) => ['id' => $gate->id, 'name' => $gate->name, 'ticket_type_ids' => $gate->ticket_type_ids]),
             'ticket_types' => $event->ticketTypes()->get(['id', 'name'])->map(fn (TicketType $type) => ['id' => $type->id, 'name' => $type->name]),

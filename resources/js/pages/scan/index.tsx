@@ -133,6 +133,7 @@ function ResultOverlay({ verdict, onClose }: { verdict: Verdict; onClose: () => 
         invalid: t('Not a valid ticket'),
         wrong_event: t('Wrong event'),
         void: t('Ticket cancelled'),
+        expired: t('Code expired'),
     }[verdict.result];
 
     const Icon = ok ? (warn ? AlertTriangle : CheckCircle2) : XCircle;
@@ -147,7 +148,9 @@ function ResultOverlay({ verdict, onClose }: { verdict: Verdict; onClose: () => 
         >
             <Icon className="size-28" strokeWidth={2.5} aria-hidden />
             <p className="text-4xl font-black tracking-tight uppercase">{title}</p>
+            {verdict.checkId && <p className="rounded-full bg-white px-5 py-1.5 text-lg font-black tracking-wide text-green-700 uppercase">{t('Check photo ID')}</p>}
             {verdict.ticket?.n && <p className="text-2xl font-semibold">{verdict.ticket.n}</p>}
+            {verdict.result === 'expired' && <p className="max-w-sm text-lg font-semibold">{t('Ask them to open their ticket on their phone and show the live code. Screenshots and printouts do not work for this event.')}</p>}
             {verdict.ticket?.seat && <p className="text-xl">{t('Seat :seat', { seat: verdict.ticket.seat })}</p>}
             {warn && (
                 <p className="max-w-sm text-lg font-semibold">

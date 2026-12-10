@@ -10,6 +10,9 @@ enum ScanResult: string
     case WrongEvent = 'wrong_event';
     case Void = 'void';
 
+    /** A stale rotating code, or a static code for an event that rotates them. */
+    case Expired = 'expired';
+
     /**
      * @return list<string>
      */

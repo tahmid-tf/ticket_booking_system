@@ -143,7 +143,7 @@ class CheckInController extends Controller
             'tickets_total' => (int) $counts->sum('total'),
             'checked_in' => (int) $counts->sum('checked_in'),
             'duplicates' => (int) ($results[ScanResult::AlreadyUsed->value] ?? 0),
-            'invalid' => (int) (($results[ScanResult::Invalid->value] ?? 0) + ($results[ScanResult::WrongEvent->value] ?? 0) + ($results[ScanResult::Void->value] ?? 0)),
+            'invalid' => (int) (($results[ScanResult::Invalid->value] ?? 0) + ($results[ScanResult::WrongEvent->value] ?? 0) + ($results[ScanResult::Void->value] ?? 0) + ($results[ScanResult::Expired->value] ?? 0)),
             'by_type' => $event->ticketTypes()->get(['id', 'name'])->map(fn (TicketType $type) => [
                 'name' => $type->name,
                 'total' => (int) ($counts[$type->id]->total ?? 0),

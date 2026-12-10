@@ -8,6 +8,7 @@ use App\Models\Event;
 use App\Models\ScanLog;
 use App\Models\ScannerDevice;
 use App\Models\Ticket;
+use App\Support\Tickets\RotatingCode;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -37,8 +38,10 @@ class TicketScanner
         try {
             return DB::transaction(function () use ($device, $event, $scan, $scannedAt, $gateId) {
                 $ticket = $this->resolve($scan['code']);
-                $ticket = $ticket ? Ticket::whereKey($ticket->id)->lockForUpdate()->first() : null;
-                $result = $this->decide($event, $ticket, $scannedAt);
+                $ticket = $ticket ? Ticket::whereKey($ticket->id)->with('event')->lockForUpdate()->first() : null;
+                $result = $ticket !== null && ! $this->isLiveCode($ticket, $scan['code'], $scannedAt)
+                    ? ScanResult::Expired
+                    : $this->decide($event, $ticket, $scannedAt);
 
                 return ScanLog::create([
                     'ulid' => strtolower($scan['ulid']),
@@ -61,11 +64,18 @@ class TicketScanner
     }
 
     /**
-     * Find the ticket a code points to: a signed QR payload or a 12-digit barcode.
+     * Find the ticket a code points to: a signed QR payload, a rotating QR
+     * code (whatever its age) or a 12-digit barcode.
      */
     public function resolve(string $code): ?Ticket
     {
         $code = trim($code);
+
+        if ($rotating = RotatingCode::parse($code)) {
+            $ticket = Ticket::with('event')->where('ulid', $rotating['ulid'])->first();
+
+            return $ticket !== null && RotatingCode::isAuthentic($ticket, $rotating['step'], $rotating['signature']) ? $ticket : null;
+        }
 
         if (preg_match('/^'.Ticket::QR_PREFIX.'\.([0-9a-z]{26})\.([0-9a-f]{16})$/i', $code, $matches) === 1) {
             $ticket = Ticket::with('event')->where('ulid', strtolower($matches[1]))->first();
@@ -78,6 +88,21 @@ class TicketScanner
         }
 
         return null;
+    }
+
+    /**
+     * Events with rotating codes accept only a rotating code from around the
+     * time of the scan; static QR codes and barcodes are refused.
+     */
+    private function isLiveCode(Ticket $ticket, string $code, CarbonImmutable $scannedAt): bool
+    {
+        if (! $ticket->event->rotating_qr) {
+            return true;
+        }
+
+        $rotating = RotatingCode::parse($code);
+
+        return $rotating !== null && RotatingCode::isCurrent($rotating['step'], $scannedAt);
     }
 
     private function decide(Event $event, ?Ticket $ticket, CarbonImmutable $scannedAt): ScanResult

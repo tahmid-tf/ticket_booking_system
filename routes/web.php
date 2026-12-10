@@ -35,6 +35,7 @@ use App\Http\Controllers\Settings\SecurityController;
 use App\Http\Controllers\SitemapController;
 use App\Http\Controllers\TicketActionController;
 use App\Http\Controllers\TicketController;
+use App\Http\Controllers\WaitingRoomController;
 use App\Http\Controllers\Webhooks\BrevoWebhookController;
 use Illuminate\Support\Facades\Route;
 
@@ -54,6 +55,9 @@ Route::get('/sitemap.xml', SitemapController::class)->name('sitemap');
 Route::get('/robots.txt', fn () => response(implode(PHP_EOL, ['User-agent: *', 'Disallow: /organizer', 'Disallow: /admin', 'Disallow: /checkout', 'Disallow: /t/', 'Disallow: /o/', 'Disallow: /scan', '', 'Sitemap: '.route('sitemap'), '']), 200, ['Content-Type' => 'text/plain; charset=UTF-8']))->name('robots');
 
 Route::get('/events/{event}/seats', [SeatPickerController::class, 'show'])->name('events.seats');
+Route::get('/events/{event}/queue', [WaitingRoomController::class, 'show'])->name('events.queue');
+Route::post('/events/{event}/queue', [WaitingRoomController::class, 'store'])->middleware('throttle:waiting-room')->name('events.queue.join');
+Route::get('/events/{event}/queue/status', [WaitingRoomController::class, 'status'])->middleware('throttle:waiting-room-status')->name('events.queue.status');
 Route::post('/events/{event}/checkout', [CheckoutController::class, 'store'])->middleware('throttle:checkout')->name('checkout.store');
 
 Route::prefix('checkout/{order}')->name('checkout.')->controller(CheckoutController::class)->group(function () {

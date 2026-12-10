@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\EventStatus;
 use App\Enums\EventVisibility;
 use App\Enums\FeeMode;
+use App\Enums\TransferPolicy;
 use App\Models\Concerns\HasPublicUlid;
 use App\Support\Discovery\EventCatalog;
 use Carbon\CarbonInterface;
@@ -30,6 +31,7 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
     'status', 'visibility', 'is_online', 'is_featured',
     'starts_at', 'ends_at', 'doors_at', 'timezone', 'sales_start_at', 'sales_end_at',
     'fee_mode', 'fee_snapshot', 'capacity', 'requires_phone_otp', 'requires_attendee_names',
+    'max_per_buyer', 'waiting_room', 'waiting_room_rate', 'requires_id_check', 'transfer_policy', 'rotating_qr',
     'published_at', 'submitted_at', 'cancelled_at', 'cancellation_reason', 'review_notes',
 ])]
 #[Hidden(['ticket_secret'])]
@@ -37,6 +39,19 @@ class Event extends Model implements HasMedia
 {
     /** @use HasFactory<EventFactory> */
     use HasFactory, HasPublicUlid, InteractsWithMedia, SoftDeletes;
+
+    /**
+     * Column defaults, so fresh models match the database before a refresh.
+     *
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'waiting_room' => false,
+        'waiting_room_rate' => 200,
+        'requires_id_check' => false,
+        'transfer_policy' => 'allowed',
+        'rotating_qr' => false,
+    ];
 
     protected static function booted(): void
     {
@@ -64,6 +79,12 @@ class Event extends Model implements HasMedia
             'is_featured' => 'boolean',
             'requires_phone_otp' => 'boolean',
             'requires_attendee_names' => 'boolean',
+            'max_per_buyer' => 'integer',
+            'waiting_room' => 'boolean',
+            'waiting_room_rate' => 'integer',
+            'requires_id_check' => 'boolean',
+            'transfer_policy' => TransferPolicy::class,
+            'rotating_qr' => 'boolean',
             'capacity' => 'integer',
             'starts_at' => 'datetime',
             'ends_at' => 'datetime',
@@ -127,6 +148,14 @@ class Event extends Model implements HasMedia
     public function plan(): BelongsTo
     {
         return $this->belongsTo(Plan::class);
+    }
+
+    /**
+     * @return HasMany<WaitingRoomEntry, $this>
+     */
+    public function waitingRoomEntries(): HasMany
+    {
+        return $this->hasMany(WaitingRoomEntry::class);
     }
 
     /**
@@ -261,6 +290,14 @@ class Event extends Model implements HasMedia
     public function hasSales(): bool
     {
         return $this->ticketTypes()->where('quantity_sold', '>', 0)->exists();
+    }
+
+    /**
+     * Names on tickets are needed when asked for, and always with ID checks.
+     */
+    public function needsAttendeeNames(): bool
+    {
+        return $this->requires_attendee_names || $this->requires_id_check;
     }
 
     public function isOnSale(?CarbonInterface $at = null): bool

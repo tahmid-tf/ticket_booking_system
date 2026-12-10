@@ -5,6 +5,7 @@ namespace Tests\Feature\Organizer;
 use App\Enums\EventStatus;
 use App\Enums\KycStatus;
 use App\Enums\OrganizationRole;
+use App\Enums\TransferPolicy;
 use App\Events\EventCancelled;
 use App\Models\Category;
 use App\Models\Event;
@@ -250,6 +251,55 @@ class EventWizardTest extends TestCase
         ]))->assertSessionHasNoErrors();
 
         $this->assertSame(['seat-map'], $event->addons()->pluck('slug')->all());
+    }
+
+    public function test_fair_access_settings_are_saved_and_id_checks_turn_on_names(): void
+    {
+        $event = $this->draft();
+
+        $this->actingAs($this->owner)->put(route('organizer.events.tickets', $event), [
+            'max_per_buyer' => 4,
+            'requires_id_check' => true,
+            'requires_attendee_names' => false,
+            'transfer_policy' => 'once',
+            'rotating_qr' => true,
+        ] + $this->ticketsPayload([['name' => 'General', 'price' => 50000, 'quantity' => 100]]))->assertSessionHasNoErrors();
+
+        $event->refresh();
+        $this->assertSame(4, $event->max_per_buyer);
+        $this->assertTrue($event->requires_id_check);
+        $this->assertTrue($event->requires_attendee_names);
+        $this->assertSame(TransferPolicy::Once, $event->transfer_policy);
+        $this->assertTrue($event->rotating_qr);
+    }
+
+    /**
+     * @return array<string, array{string, list<string>}>
+     */
+    public static function waitingRoomPlans(): array
+    {
+        return [
+            'starter pays for the add-on' => ['starter', ['waiting-room']],
+            'pro has it included' => ['pro', []],
+        ];
+    }
+
+    /**
+     * @param  list<string>  $expectedAddons
+     */
+    #[DataProvider('waitingRoomPlans')]
+    public function test_the_waiting_room_is_an_add_on_unless_the_plan_includes_it(string $plan, array $expectedAddons): void
+    {
+        $owner = User::factory()->create();
+        $organization = $this->onboardedOrganization($owner, $plan);
+        $event = Event::factory()->for($organization)->create(['plan_id' => $organization->currentPlan()->id]);
+
+        $this->actingAs($owner)->put(route('organizer.events.tickets', $event), ['waiting_room' => true, 'waiting_room_rate' => 300] + $this->ticketsPayload([
+            ['name' => 'General', 'price' => 50000, 'quantity' => 100],
+        ]))->assertSessionHasNoErrors();
+
+        $this->assertSame($expectedAddons, $event->addons()->pluck('slug')->all());
+        $this->assertSame(300, $event->fresh()->waiting_room_rate);
     }
 
     public function test_choosing_pay_per_event_switches_the_events_plan(): void

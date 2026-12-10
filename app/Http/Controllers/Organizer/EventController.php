@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Organizer;
 
 use App\Enums\EventStatus;
 use App\Enums\EventVisibility;
+use App\Enums\TransferPolicy;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Organizer\Events\UpdateBasicsRequest;
 use App\Http\Requests\Organizer\Events\UpdateFeesRequest;
@@ -184,8 +185,14 @@ class EventController extends Controller
                 'seat_map_id' => $seatMap?->id,
                 'sales_start_at' => LocalTime::fromInput($request->input('sales_start_at')),
                 'sales_end_at' => LocalTime::fromInput($request->input('sales_end_at')),
-                'requires_attendee_names' => $request->boolean('requires_attendee_names'),
+                'requires_attendee_names' => $request->boolean('requires_attendee_names') || $request->boolean('requires_id_check'),
                 'requires_phone_otp' => $request->boolean('requires_phone_otp'),
+                'max_per_buyer' => $request->filled('max_per_buyer') ? $request->integer('max_per_buyer') : null,
+                'waiting_room' => $request->boolean('waiting_room'),
+                'waiting_room_rate' => $request->integer('waiting_room_rate', 200) ?: 200,
+                'requires_id_check' => $request->boolean('requires_id_check'),
+                'transfer_policy' => $request->enum('transfer_policy', TransferPolicy::class) ?? $event->transfer_policy,
+                'rotating_qr' => $request->boolean('rotating_qr'),
             ]);
 
             $this->syncTicketTypes($event, $request->array('ticket_types'), $zoneSeats);
@@ -405,19 +412,28 @@ class EventController extends Controller
      */
     private function syncRequiredAddons(Event $event): void
     {
-        $seatMapAddon = Addon::where('slug', 'seat-map')->first();
+        $plan = $event->plan?->per_event_price !== null ? $event->plan : $event->organization->currentPlan();
+        $inPlan = fn (string $feature) => (bool) $plan?->hasFeature($feature) || (bool) $plan?->hasFeature('everything_in_pro');
 
-        if ($seatMapAddon === null) {
+        $this->syncRequiredAddon($event, 'seat-map', $event->seat_map_id !== null && ! $inPlan('seat_maps'));
+        $this->syncRequiredAddon($event, 'waiting-room', $event->waiting_room && ! $inPlan('waiting_room'));
+    }
+
+    /**
+     * Attach a paid add-on the event's settings need, or drop it when they no longer do.
+     */
+    private function syncRequiredAddon(Event $event, string $slug, bool $needed): void
+    {
+        $addon = Addon::where('slug', $slug)->first();
+
+        if ($addon === null) {
             return;
         }
 
-        $plan = $event->plan?->per_event_price !== null ? $event->plan : $event->organization->currentPlan();
-        $needed = $event->seat_map_id !== null && ! $plan?->hasFeature('seat_maps') && ! $plan?->hasFeature('everything_in_pro');
-
         if ($needed) {
-            $event->addons()->syncWithoutDetaching([$seatMapAddon->id => ['quantity' => 1, 'unit_price' => $seatMapAddon->price, 'total' => $seatMapAddon->price]]);
+            $event->addons()->syncWithoutDetaching([$addon->id => ['quantity' => 1, 'unit_price' => $addon->price, 'total' => $addon->price]]);
         } else {
-            $event->addons()->detach($seatMapAddon->id);
+            $event->addons()->detach($addon->id);
         }
     }
 

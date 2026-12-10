@@ -1,8 +1,9 @@
 import JsBarcode from 'jsbarcode';
 import { QRCodeSVG } from 'qrcode.react';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTrans } from '@/hooks/use-trans';
 import { formatEventDate, formatTime } from '@/lib/dates';
+import { currentStep, ROTATING_STEP_SECONDS, rotatingPayload } from '@/lib/rotating-code';
 
 /** A ticket as the server sends it (TicketPassResource). */
 export interface TicketPassData {
@@ -22,7 +23,10 @@ export interface TicketPassData {
     gates: string[];
     order_reference: string;
     checked_in_at: string | null;
+    rotation_key: string | null;
+    requires_id_check: boolean;
     can_transfer: boolean;
+    transfer_blocked: string | null;
     links: { view: string; pdf: string; apple: string | null; google: string | null };
 }
 
@@ -39,13 +43,56 @@ export function Barcode({ value, className }: { value: string; className?: strin
 }
 
 /**
+ * A QR code that changes every 30 seconds, drawn on the phone from the
+ * ticket's own key so it keeps working offline. The ticking clock and
+ * countdown show gate staff it is live, not a screenshot.
+ */
+function LiveQrCode({ ulid, rotationKey }: { ulid: string; rotationKey: string }) {
+    const { t } = useTrans();
+    const [now, setNow] = useState(() => Date.now());
+    const [code, setCode] = useState<string | null>(null);
+    const step = currentStep(now);
+
+    useEffect(() => {
+        const id = window.setInterval(() => setNow(Date.now()), 1000);
+
+        return () => window.clearInterval(id);
+    }, []);
+
+    useEffect(() => {
+        let cancelled = false;
+        rotatingPayload(ulid, rotationKey, step).then((payload) => !cancelled && setCode(payload));
+
+        return () => {
+            cancelled = true;
+        };
+    }, [ulid, rotationKey, step]);
+
+    const secondsLeft = ROTATING_STEP_SECONDS - (Math.floor(now / 1000) % ROTATING_STEP_SECONDS);
+
+    return (
+        <div className="flex flex-col items-center gap-3">
+            {code ? <QRCodeSVG value={code} size={208} level="Q" marginSize={0} title={t('Live ticket QR code')} /> : <div className="size-52 animate-pulse rounded-lg bg-zinc-200" />}
+            <div className="h-1.5 w-52 overflow-hidden rounded-full bg-zinc-200" aria-hidden>
+                <div className="h-full bg-zinc-900 transition-[width] duration-1000 ease-linear" style={{ width: `${(secondsLeft / ROTATING_STEP_SECONDS) * 100}%` }} />
+            </div>
+            <p className="flex items-center gap-2 text-xs font-medium">
+                <span className="size-2 animate-pulse rounded-full bg-emerald-500" aria-hidden />
+                {t('Live code')} · <time className="tabular-nums">{new Date(now).toLocaleTimeString('en-GB')}</time>
+            </p>
+        </div>
+    );
+}
+
+/**
  * Mobile ticket with both a QR code and a Code128 barcode, so phone cameras
  * and cheap laser handhelds can both scan it. Codes stay dark-on-white in
  * dark mode for scanner contrast.
  */
 export function TicketPass({ ticket }: { ticket: TicketPassData }) {
     const { t, locale } = useTrans();
-    const isLive = ticket.code !== null && ticket.short_code !== null;
+    const isRotating = ticket.rotation_key !== null;
+    const isLive = isRotating || (ticket.code !== null && ticket.short_code !== null);
 
     return (
         <article className="mx-auto w-full max-w-sm overflow-hidden rounded-3xl border bg-card shadow-sm">
@@ -78,12 +125,23 @@ export function TicketPass({ ticket }: { ticket: TicketPassData }) {
                 {isLive ? (
                     <>
                         <div className="flex flex-col items-center gap-4 rounded-2xl bg-white p-5 text-black">
-                            <QRCodeSVG value={ticket.code!} size={184} level="Q" marginSize={0} title={t('Ticket QR code')} />
-                            <Barcode value={ticket.short_code!} className="h-20 w-full max-w-64" />
+                            {isRotating ? (
+                                <LiveQrCode ulid={ticket.ulid} rotationKey={ticket.rotation_key!} />
+                            ) : (
+                                <>
+                                    <QRCodeSVG value={ticket.code!} size={184} level="Q" marginSize={0} title={t('Ticket QR code')} />
+                                    <Barcode value={ticket.short_code!} className="h-20 w-full max-w-64" />
+                                </>
+                            )}
                         </div>
                         <p className="mt-3 text-center text-xs text-muted-foreground">
-                            {ticket.status === 'used' ? t('Checked in. Enjoy the event!') : t('Show this at the gate. Works offline.')}
+                            {ticket.status === 'used'
+                                ? t('Checked in. Enjoy the event!')
+                                : isRotating
+                                  ? t('This code changes every 30 seconds. Screenshots will not work, so open this page at the gate.')
+                                  : t('Show this at the gate. Works offline.')}
                         </p>
+                        {ticket.requires_id_check && ticket.status === 'valid' && <p className="mt-2 text-center text-xs font-semibold">{t('Bring a photo ID that matches the name on this ticket.')}</p>}
                     </>
                 ) : (
                     <p className="rounded-2xl bg-muted p-6 text-center text-sm font-medium text-muted-foreground">

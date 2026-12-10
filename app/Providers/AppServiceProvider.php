@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Models\Order;
 use App\Models\User;
 use App\Support\Billing\FeeCalculator;
 use App\Support\Payments\PaymentManager;
@@ -40,9 +41,18 @@ class AppServiceProvider extends ServiceProvider
             ->causedBy($event->user)->performedOn($event->user)->log('two_factor_disabled'));
 
         // Holding tickets and starting payments: generous for people, tight for bots.
-        RateLimiter::for('checkout', fn (Request $request) => [
+        RateLimiter::for('checkout', fn (Request $request) => array_filter([
             Limit::perMinute(20)->by('checkout-ip:'.$request->ip()),
             Limit::perMinute(10)->by('checkout-session:'.$request->session()->getId()),
+            (($order = $request->route('order')) instanceof Order && $order->buyer_phone !== null) ? Limit::perMinute(10)->by('checkout-phone:'.$order->buyer_phone) : null,
+        ]));
+
+        RateLimiter::for('waiting-room', fn (Request $request) => [
+            Limit::perMinute(10)->by('queue-join-ip:'.$request->ip()),
+        ]);
+
+        RateLimiter::for('waiting-room-status', fn (Request $request) => [
+            Limit::perMinute(30)->by('queue-status:'.$request->session()->getId()),
         ]);
     }
 }

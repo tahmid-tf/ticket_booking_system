@@ -4,7 +4,9 @@ namespace App\Http\Resources;
 
 use App\Enums\TicketStatus;
 use App\Models\Ticket;
+use App\Support\Tickets\RotatingCode;
 use App\Support\Tickets\TicketLinks;
+use App\Support\Tickets\TicketTransferrer;
 use App\Support\Tickets\Wallet\AppleWalletPass;
 use App\Support\Tickets\Wallet\GoogleWalletPass;
 use Illuminate\Http\Request;
@@ -25,11 +27,15 @@ class TicketPassResource extends JsonResource
         $event = $this->event;
         $token = TicketLinks::token($this->ulid);
         $isLive = in_array($this->status, [TicketStatus::Valid, TicketStatus::Used], true);
+        $rotating = $event->rotating_qr;
 
         return [
             'ulid' => $this->ulid,
-            'code' => $isLive ? $this->qrPayload() : null,
-            'short_code' => $isLive ? $this->short_code : null,
+            'code' => $isLive && ! $rotating ? $this->qrPayload() : null,
+            'short_code' => $isLive && ! $rotating ? $this->short_code : null,
+            // Only this ticket's key, never the event secret: enough to draw the live code.
+            'rotation_key' => $isLive && $rotating ? RotatingCode::key($this->ulid, $event->ticket_secret) : null,
+            'requires_id_check' => $event->requires_id_check,
             'status' => $this->status->value,
             'event_slug' => $event->slug,
             'event_title' => $event->title,
@@ -43,12 +49,13 @@ class TicketPassResource extends JsonResource
             'gates' => $this->gateNames(),
             'order_reference' => $this->order->reference,
             'checked_in_at' => $this->checked_in_at?->toIso8601String(),
-            'can_transfer' => $this->status === TicketStatus::Valid && $this->checked_in_at === null && $event->starts_at->isFuture(),
+            'can_transfer' => $this->status === TicketStatus::Valid && $this->checked_in_at === null && $event->starts_at->isFuture() && TicketTransferrer::blockedReason($this->resource) === null,
+            'transfer_blocked' => $this->status === TicketStatus::Valid ? TicketTransferrer::blockedReason($this->resource) : null,
             'links' => [
                 'view' => route('tickets.show', [$this->ulid, $token]),
                 'pdf' => route('tickets.pdf', [$this->ulid, $token]),
-                'apple' => $isLive && app(AppleWalletPass::class)->enabled() ? route('tickets.wallet.apple', [$this->ulid, $token]) : null,
-                'google' => $isLive && app(GoogleWalletPass::class)->enabled() ? route('tickets.wallet.google', [$this->ulid, $token]) : null,
+                'apple' => $isLive && ! $rotating && app(AppleWalletPass::class)->enabled() ? route('tickets.wallet.apple', [$this->ulid, $token]) : null,
+                'google' => $isLive && ! $rotating && app(GoogleWalletPass::class)->enabled() ? route('tickets.wallet.google', [$this->ulid, $token]) : null,
             ],
         ];
     }

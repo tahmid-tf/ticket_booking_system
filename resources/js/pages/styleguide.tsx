@@ -194,7 +194,10 @@ export default function Styleguide() {
                             gates: ['Gate 2'],
                             order_reference: 'XNFR625X',
                             checked_in_at: null,
+                            rotation_key: null,
+                            requires_id_check: false,
                             can_transfer: true,
+                            transfer_blocked: null,
                             links: { view: '#', pdf: '#', apple: null, google: null },
                         }}
                     />

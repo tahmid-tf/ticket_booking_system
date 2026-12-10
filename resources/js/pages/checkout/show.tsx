@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { CountdownTimer, Stepper } from '@/components/ui/controls';
 import { Field, Input, NativeSelect } from '@/components/ui/input';
 import { Card, Separator } from '@/components/ui/primitives';
+import { TurnstileWidget } from '@/components/turnstile-widget';
 import { useTrans } from '@/hooks/use-trans';
 import PublicLayout from '@/layouts/public-layout';
 import { formatEventDate, formatTime } from '@/lib/dates';
@@ -38,11 +39,12 @@ type Question = { id: number; label: string; type: 'text' | 'select' | 'checkbox
 
 type CheckoutProps = {
     order: CheckoutOrder;
-    event: { slug: string; title: string; starts_at: string | null; venue: string | null; city: string | null; is_online: boolean; requires_phone_otp: boolean; requires_attendee_names: boolean };
+    event: { slug: string; title: string; starts_at: string | null; venue: string | null; city: string | null; is_online: boolean; requires_phone_otp: boolean; requires_attendee_names: boolean; requires_id_check: boolean; max_per_buyer: number | null };
     questions: Question[];
     phoneVerified: boolean;
     gateways: Gateway[];
     sandbox: boolean;
+    turnstileSiteKey: string | null;
 };
 
 type DetailsForm = {
@@ -102,7 +104,9 @@ function QuestionInput({ question, id, value, error, onChange }: { question: Que
     );
 }
 
-export default function CheckoutShow({ order, event, questions, phoneVerified, gateways, sandbox }: CheckoutProps) {
+export default function CheckoutShow({ order, event, questions, phoneVerified, gateways, sandbox, turnstileSiteKey }: CheckoutProps) {
+    const [botToken, setBotToken] = useState<string | null>(null);
+    const [botError, setBotError] = useState<string | null>(null);
     const { t, locale } = useTrans();
     const [editingDetails, setEditingDetails] = useState(!order.details_complete);
     const [gateway, setGateway] = useState<Gateway>(gateways[0] ?? 'bkash');
@@ -149,8 +153,15 @@ export default function CheckoutShow({ order, event, questions, phoneVerified, g
     };
 
     const pay = () => {
-        router.post(route('checkout.pay', order.ulid), order.total > 0 ? { gateway } : {}, { onStart: () => setPaying(true), onFinish: () => setPaying(false) });
+        const data = { ...(order.total > 0 ? { gateway } : {}), ...(botToken ? { 'cf-turnstile-response': botToken } : {}) };
+
+        router.post(route('checkout.pay', order.ulid), data, {
+            onStart: () => setPaying(true),
+            onFinish: () => setPaying(false),
+            onError: (errors) => setBotError(errors['cf-turnstile-response'] ?? null),
+        });
     };
+    const waitingForBotCheck = turnstileSiteKey !== null && botToken === null;
 
     const setAnswer = (scope: 'order' | number, questionId: number, value: string | boolean) => {
         details.setData((data) => {
@@ -238,6 +249,7 @@ export default function CheckoutShow({ order, event, questions, phoneVerified, g
                             {askAttendees && (
                                 <fieldset className="grid gap-4">
                                     <legend className="mb-1 font-semibold">{t('Attendees')}</legend>
+                                    {event.requires_id_check && <p className="text-sm text-muted-foreground">{t('Each name must match a photo ID; staff check it at the gate.')}</p>}
                                     {details.data.attendees.map((name, index) => (
                                         <Card key={index} className="grid gap-4 p-4">
                                             <p className="text-sm font-medium text-muted-foreground">{t('Ticket :number', { number: index + 1 })}</p>
@@ -326,6 +338,16 @@ export default function CheckoutShow({ order, event, questions, phoneVerified, g
 
                     {step === 2 && (
                         <div className="mt-6">
+                            {turnstileSiteKey && (
+                                <div className="mb-4">
+                                    <TurnstileWidget siteKey={turnstileSiteKey} onToken={setBotToken} />
+                                    {botError && (
+                                        <p role="alert" className="mt-2 text-sm text-destructive">
+                                            {botError}
+                                        </p>
+                                    )}
+                                </div>
+                            )}
                             {order.total > 0 ? (
                                 <>
                                     <fieldset>
@@ -357,7 +379,7 @@ export default function CheckoutShow({ order, event, questions, phoneVerified, g
                                             <FlaskConical className="size-4" aria-hidden /> {t('Test mode: no real money moves. You will choose to pay or cancel on a test page.')}
                                         </p>
                                     )}
-                                    <Button size="lg" className="mt-6 w-full" onClick={pay} disabled={paying}>
+                                    <Button size="lg" className="mt-6 w-full" onClick={pay} disabled={paying || waitingForBotCheck}>
                                         <Lock /> {paying ? t('Redirecting to payment…') : t('Pay :amount', { amount: formatMoney(order.total, { locale }) })}
                                     </Button>
                                     <p className="mt-3 flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
@@ -365,7 +387,7 @@ export default function CheckoutShow({ order, event, questions, phoneVerified, g
                                     </p>
                                 </>
                             ) : (
-                                <Button size="lg" className="w-full" onClick={pay} disabled={paying}>
+                                <Button size="lg" className="w-full" onClick={pay} disabled={paying || waitingForBotCheck}>
                                     {t('Get my free tickets')}
                                 </Button>
                             )}

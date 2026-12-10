@@ -165,6 +165,7 @@ function TicketActions({ ticket }: { ticket: TicketPassData }) {
                     <TransferDialog ticket={ticket} open={transferOpen} onOpenChange={setTransferOpen} />
                 </>
             )}
+            {ticket.transfer_blocked && <p className="col-span-full text-center text-xs text-muted-foreground">{ticket.transfer_blocked}</p>}
         </div>
     );
 }
