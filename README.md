@@ -1,8 +1,8 @@
-# [Brand] — Event ticketing for Bangladesh
+# Ticketbari — Event ticketing for Bangladesh
 
 A self-serve ticketing platform built for the Bangladeshi market. Organizers sign up, publish an event and start selling in minutes; buyers pay with bKash, EPS (Nagad, Rocket, bank cards) or international cards and receive tickets that work offline; gate staff scan tickets with a phone or a handheld scanner, even without signal.
 
-> `[Brand]` is a placeholder. The name, colours, support details and legal entity all come from `config/brand.php` (set through `BRAND_*` variables in `.env`).
+> The name, colours, support details and legal entity all come from `config/brand.php`, set through `BRAND_*` variables in `.env`, so a rebrand needs no code changes.
 
 **What sets it apart**
 

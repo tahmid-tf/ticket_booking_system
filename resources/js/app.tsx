@@ -6,7 +6,7 @@ import { startErrorReporting } from '@/lib/monitoring';
 import { registerOfflineTickets } from '@/lib/offline';
 import { resolvePage } from '@/lib/resolve-page';
 
-const appName = import.meta.env.VITE_APP_NAME || '[Brand]';
+const appName = import.meta.env.VITE_APP_NAME || 'Ticketbari';
 
 startErrorReporting();
 

@@ -1,4 +1,4 @@
-# [Brand] — Self-serve Event Ticketing for Bangladesh: Audit, Strategy & Phase-by-Phase Build Plan
+# Ticketbari — Self-serve Event Ticketing for Bangladesh: Audit, Strategy & Phase-by-Phase Build Plan
 
 ## Context
 You want a ticketing platform that beats Tickify and Quicket in Bangladesh. The repo at `C:\laragon\www\ticket-booking` is a **fresh Laravel 13 skeleton** (PHP ^8.3, Tailwind 4, Vite 8, 3 default migrations, nothing built yet). Decisions confirmed:
@@ -6,7 +6,7 @@ You want a ticketing platform that beats Tickify and Quicket in Bangladesh. The 
 - **Admin:** Filament 4
 - **Scanner:** installable PWA first (camera + USB/Bluetooth handheld scanners, offline); native Flutter app later
 - **DB:** MySQL 8 · **Payments:** bKash (Tokenized Checkout), EPS, Stripe · **Email:** Brevo (SMTP + API) · **SMS:** local provider behind a driver interface
-- **Brand:** `[Brand]` placeholder, driven by `config('app.name')` + a `config/brand.php` file
+- **Brand:** `Ticketbari` placeholder, driven by `config('app.name')` + a `config/brand.php` file
 
 > Note: I have no saved notes on your past projects. Prompts assume solid Laravel skills; adjust depth as you like.
 
@@ -120,7 +120,7 @@ How to use: run one phase per Claude Code session, start each in **plan mode**, 
 
 ### Phase 0 — Foundations
 ```
-Set up the foundations for [Brand], a self-serve event ticketing platform for Bangladesh, in this fresh Laravel 13 app.
+Set up the foundations for Ticketbari, a self-serve event ticketing platform for Bangladesh, in this fresh Laravel 13 app.
 1. git init, install Laravel Boost (composer require laravel/boost --dev; php artisan boost:install) and follow its guidelines.
 2. Switch DB to MySQL 8 (utf8mb4, timezone UTC; app display timezone Asia/Dhaka). Use Laragon's MySQL; database "ticket_booking".
 3. Install Inertia + React 19 + TypeScript + Tailwind 4 + shadcn/ui + Ziggy; Vite SSR-ready. Install Filament 4 at /admin, spatie/laravel-permission, laravel/sanctum, spatie/laravel-activitylog, spatie/laravel-data.
@@ -133,7 +133,7 @@ Do not build features yet. Finish with tests passing and `npm run build` succeed
 
 ### Phase 1 — Design system & UI/UX (static screens with mock data)
 ```
-Read docs/PRODUCT.md. Build an award-quality, mobile-first design system and the key screens for [Brand] using Inertia + React + Tailwind 4 + shadcn/ui, with mock data only (no backend logic).
+Read docs/PRODUCT.md. Build an award-quality, mobile-first design system and the key screens for Ticketbari using Inertia + React + Tailwind 4 + shadcn/ui, with mock data only (no backend logic).
 Design system: tokens in Tailwind @theme (one bold brand colour, neutrals, success/warn/danger), light+dark mode, Inter + Hind Siliguri fonts, 8pt spacing, radii, shadows, motion (respect prefers-reduced-motion). Components: Button, Input, Select, DatePicker, Badge, Card, EventCard, PriceTag (always all-in price), Stepper, Sheet/Drawer, Dialog, Toast, Skeleton, EmptyState, Tabs, DataTable, StatCard, CountdownTimer, BottomNav.
 Screens: Home (search-first hero, city chips, "This weekend", categories, trending, organizer CTA), Browse/search with filters, Event detail (sticky Get Tickets bar, ticket types with all-in prices, venue map, organizer badge, share), Seat picker (SVG zoom/pan + accessible list fallback), Checkout (guest, phone OTP step, payment method cards for bKash / EPS / Card, hold countdown, fee breakdown), Order success, My Tickets (QR + barcode card, add to wallet, offline note), Organizer dashboard shell (sidebar, KPIs), Pricing page with a fee calculator UI.
 Requirements: WCAG 2.2 AA, works at 360/768/1280/1920, LCP-friendly (lazy images, responsive srcset), en/bn toggle. Add a /styleguide page showing all components. Keep it simple, clean and fast.
@@ -141,14 +141,14 @@ Requirements: WCAG 2.2 AA, works at 360/768/1280/1920, LCP-friendly (lazy images
 
 ### Phase 2 — Database schema & models
 ```
-Read docs/PRODUCT.md. Implement the full MySQL schema for [Brand] as migrations, Eloquent models, enums, factories and seeders.
+Read docs/PRODUCT.md. Implement the full MySQL schema for Ticketbari as migrations, Eloquent models, enums, factories and seeders.
 Tables: (list from section 6 of the plan — paste it here).
 Rules: money as BIGINT UNSIGNED paisa with a Money cast; public ULID columns for URLs and ticket codes; soft deletes on business tables; proper FKs, indexes (events status/starts_at/city_id, fulltext title/description), UNIQUE(gateway, gateway_txn_id), UNIQUE active seat per event, UNIQUE ticket code and short_code. PHP backed enums for all statuses. Model relationships, casts, and scopes (published, upcoming, inCity). Seeders: cities of Bangladesh, categories, 4 plans with commission tiers, gateway_fee_rules, VAT 15%, demo organizer with 10 events, a venue with a seat map. Write model/relationship tests. Run migrate:fresh --seed successfully.
 ```
 
 ### Phase 3 — Auth, roles & organizer onboarding
 ```
-Implement authentication and organizer onboarding for [Brand].
+Implement authentication and organizer onboarding for Ticketbari.
 - Buyer: email or phone sign-up/login, phone OTP via the SMS driver (create SmsManager with a "log" driver now and an interface for the local provider), Google login optional, guest checkout supported later.
 - Roles (spatie/permission): super_admin, admin, support, finance; organization roles owner, manager, finance, scanner (scoped per organization).
 - Organizer onboarding wizard (Inertia): create organization, profile & logo, KYC (trade licence, NID/TIN/BIN uploads via medialibrary), payout account (bank or bKash, encrypted), choose plan (links to Phase 4). Status: pending → verified/rejected by admin.
@@ -157,7 +157,7 @@ Implement authentication and organizer onboarding for [Brand].
 
 ### Phase 4 — Plans, subscriptions & commission calculator
 ```
-Read docs/PRODUCT.md (plans & fee formula). Build the billing core of [Brand].
+Read docs/PRODUCT.md (plans & fee formula). Build the billing core of Ticketbari.
 1. FeeCalculator service (pure, fully unit-tested) returning a FeeBreakdown DTO: inputs = plan, ticket types (price, qty), expected attendees, fee_mode (pass_on/absorb), expected payment mix, add-ons (seat map, SMS count, wallet, featured, scanners, staff). Applies attendee tiers, per-ticket fixed fee, per-ticket cap, gateway fees from gateway_fee_rules, VAT from tax_rules. Outputs buyer price per type, commission, gateway fee, VAT, add-ons, net payout, effective %, and a cheapest-plan recommendation.
 2. Public /pricing page with an interactive calculator (React, debounced POST to a calculator endpoint) and a plan comparison table.
 3. Organizer subscription management: choose/upgrade/downgrade plan, proration, invoices (PDF), pay via Stripe or bKash; free plan by default. Pay-per-event option.
@@ -167,7 +167,7 @@ Tests: at least 25 calculator cases including edge cases (free tickets, cap hit,
 
 ### Phase 5 — Event creation wizard & seat map designer
 ```
-Build the organizer event wizard for [Brand] (Inertia + React), self-serve, publishable in under 10 minutes.
+Build the organizer event wizard for Ticketbari (Inertia + React), self-serve, publishable in under 10 minutes.
 Steps: 1) Basics (title, category, description rich text, cover image with crop, tags), 2) When & where (venue search/create with map pin, sessions for multi-day), 3) Tickets (types, price, quantity, min/max per order, sale windows, GA or seated, promo codes, custom checkout questions), 4) Fees & payout (live FeeCalculator panel: buyer price, our fee, VAT, net payout; fee mode toggle; add-ons), 5) Review & publish (preview as buyer). Autosave drafts.
 Seat map designer: drag-and-drop sections/rows/seats on an SVG canvas, price zones, accessible seats, holds/kills, save versioned JSON layout to seat_maps/seats; reusable per venue.
 Event lifecycle: draft → in_review (auto-approve for verified organizers) → published → ended/cancelled; duplicate event; cancel flow triggers refunds (Phase 7). Feature tests.
@@ -175,12 +175,12 @@ Event lifecycle: draft → in_review (auto-approve for verified organizers) → 
 
 ### Phase 6 — Discovery & event pages
 ```
-Make discovery fast for [Brand]: home feed (featured, this weekend, near you by city, categories, trending by sales velocity), search with MySQL fulltext + filters (city, date range, category, price, free, online), SEO-friendly event URLs, Open Graph/Twitter cards, schema.org Event JSON-LD, sitemap.xml, past events auto-hidden by a scheduled job, organizer public profile pages, follow organizer. Cache hot queries (Redis), paginate with cursor, responsive images (WebP/AVIF via medialibrary conversions). Lighthouse mobile ≥ 90 on home and event pages.
+Make discovery fast for Ticketbari: home feed (featured, this weekend, near you by city, categories, trending by sales velocity), search with MySQL fulltext + filters (city, date range, category, price, free, online), SEO-friendly event URLs, Open Graph/Twitter cards, schema.org Event JSON-LD, sitemap.xml, past events auto-hidden by a scheduled job, organizer public profile pages, follow organizer. Cache hot queries (Redis), paginate with cursor, responsive images (WebP/AVIF via medialibrary conversions). Lighthouse mobile ≥ 90 on home and event pages.
 ```
 
 ### Phase 7 — Cart, holds, checkout & payments
 ```
-Implement checkout and payments for [Brand].
+Implement checkout and payments for Ticketbari.
 - Inventory holds: transactional SELECT ... FOR UPDATE, 10-minute hold with countdown, scheduled release of expired holds, Reverb broadcast for seat availability, per-buyer limits, phone OTP before payment for high-demand events.
 - Checkout: guest or logged-in, attendee names (optional per event), custom questions, promo codes, all-in total with fee breakdown from FeeCalculator snapshotted to the order.
 - PaymentGateway interface with BkashGateway (Tokenized Checkout: grant token, create, execute, query, refund), EpsGateway (initialize, verify, refund per EPS API docs), StripeGateway (Checkout/Payment Element, webhooks). Server-side verification on every callback, idempotency keys, webhook dedupe table, retry-safe queued OrderFulfilled job.
@@ -191,7 +191,7 @@ Sandbox credentials from .env. Feature tests with faked gateway HTTP responses c
 
 ### Phase 8 — Tickets & delivery
 ```
-Generate and deliver tickets for [Brand].
+Generate and deliver tickets for Ticketbari.
 - Each ticket: ULID code, signed QR payload "T1.{ulid}.{hmac}" (secret per event, so offline scanners can verify), 12-digit Code128 short_code, holder name, seat, gate info.
 - Render: QR (endroid/qr-code, ECC Q) + Code128 barcode (picqer) on a branded mobile-friendly PDF and on the My Tickets page (works offline via service worker cache).
 - Delivery (queued, retried, logged): email via Brevo SMTP with Blade/MJML template + PDF attachment; SMS via the local provider driver with short link and short_code; Apple Wallet .pkpass and Google Wallet event ticket.
@@ -201,7 +201,7 @@ Generate and deliver tickets for [Brand].
 
 ### Phase 9 — Scanner PWA (offline, camera + handheld)
 ```
-Build the gate scanner as an installable PWA at /scan for [Brand].
+Build the gate scanner as an installable PWA at /scan for Ticketbari.
 - Login with organization scanner role; pick event + gate; device registered in scanner_devices with a Sanctum token.
 - Download an offline manifest: ticket codes, short_codes, statuses and the event HMAC key, stored in IndexedDB; delta sync every 30s when online.
 - Input: camera scanning of QR and Code128 (@zxing/browser), plus USB/Bluetooth HID handheld scanners (keyboard-wedge listener, Enter-terminated), plus manual code entry.
@@ -212,22 +212,22 @@ Workbox service worker, works in airplane mode, large tap targets, one-hand use.
 
 ### Phase 10 — Organizer dashboard, attendees & payouts
 ```
-Build the organizer back office for [Brand]: KPIs (sales today, revenue, tickets sold vs capacity, check-ins), sales charts by day and ticket type, attendee list with search/filter/export CSV, order lookup & refund, promo code management, team management, messaging attendees (email/SMS with cost preview from add-on pricing), payout centre (balance from ledger, settlement statements per event with full fee breakdown, payout history, request payout per plan schedule), downloadable VAT invoices. Settlement job: after event end + plan delay, create settlement and payout records; finance admin approves in Filament. Tests for ledger balances and settlement math.
+Build the organizer back office for Ticketbari: KPIs (sales today, revenue, tickets sold vs capacity, check-ins), sales charts by day and ticket type, attendee list with search/filter/export CSV, order lookup & refund, promo code management, team management, messaging attendees (email/SMS with cost preview from add-on pricing), payout centre (balance from ledger, settlement statements per event with full fee breakdown, payout history, request payout per plan schedule), downloadable VAT invoices. Settlement job: after event end + plan delay, create settlement and payout records; finance admin approves in Filament. Tests for ledger balances and settlement math.
 ```
 
 ### Phase 11 — Super-admin (Filament 4)
 ```
-Build the Filament 4 admin for [Brand]: dashboard (GMV, revenue, fees, active events, top organizers), organizations & KYC review queue, events moderation (approve/reject/feature/cancel), orders & refunds, payments & webhook logs, settlements & payout approvals with export for bank/bKash bulk transfer, plans/tiers/add-ons/fee rules/tax rules, categories/cities/venues, CMS pages, banners, SMS/email logs, activity log viewer, impersonate organizer (logged), role & permission management. Every money action requires a reason and is audited.
+Build the Filament 4 admin for Ticketbari: dashboard (GMV, revenue, fees, active events, top organizers), organizations & KYC review queue, events moderation (approve/reject/feature/cancel), orders & refunds, payments & webhook logs, settlements & payout approvals with export for bank/bKash bulk transfer, plans/tiers/add-ons/fee rules/tax rules, categories/cities/venues, CMS pages, banners, SMS/email logs, activity log viewer, impersonate organizer (logged), role & permission management. Every money action requires a reason and is audited.
 ```
 
 ### Phase 12 — Fair access & high-demand sales
 ```
-Add fair-access features to [Brand]: virtual waiting room for flagged events (queue tokens, randomised entry at sale start, Redis-backed, position page), Cloudflare Turnstile on checkout, rate limits per IP/phone, per-buyer and per-phone limits across orders, optional name-on-ticket with ID check at gate, official transfer only (cap price at face value if resale is enabled), rotating QR option for premium events (TOTP-style refresh in the app). Load test checkout with k6 (target: 500 concurrent buyers, no oversell).
+Add fair-access features to Ticketbari: virtual waiting room for flagged events (queue tokens, randomised entry at sale start, Redis-backed, position page), Cloudflare Turnstile on checkout, rate limits per IP/phone, per-buyer and per-phone limits across orders, optional name-on-ticket with ID check at gate, official transfer only (cap price at face value if resale is enabled), rotating QR option for premium events (TOTP-style refresh in the app). Load test checkout with k6 (target: 500 concurrent buyers, no oversell).
 ```
 
 ### Phase 13 — Hardening & launch
 ```
-Prepare [Brand] for production: security review against OWASP ASVS L2 (headers/CSP, CSRF, mass assignment, authorization tests for every route), encrypted sensitive columns, backups, Sentry error tracking, Horizon + Redis + Reverb on a Linux server (Forge/Ploi or Docker), queues supervised, scheduled jobs, CDN for media, Lighthouse/WCAG audit fixes, Bangla copy review, legal pages (terms, privacy, refund policy, organizer agreement) templates, status page, analytics (privacy-friendly), seed production plans. Write a runbook in docs/OPERATIONS.md.
+Prepare Ticketbari for production: security review against OWASP ASVS L2 (headers/CSP, CSRF, mass assignment, authorization tests for every route), encrypted sensitive columns, backups, Sentry error tracking, Horizon + Redis + Reverb on a Linux server (Forge/Ploi or Docker), queues supervised, scheduled jobs, CDN for media, Lighthouse/WCAG audit fixes, Bangla copy review, legal pages (terms, privacy, refund policy, organizer agreement) templates, status page, analytics (privacy-friendly), seed production plans. Write a runbook in docs/OPERATIONS.md.
 ```
 
 ### Phase 14 — Later (growth)

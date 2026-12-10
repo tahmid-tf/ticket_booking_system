@@ -1,4 +1,4 @@
-# [Brand] — Product Brief
+# Ticketbari — Product Brief
 
 Source of truth for every build phase. Read this before planning any feature.
 The full audit, schema and phase prompts live in [BUILD_PLAN.md](BUILD_PLAN.md).

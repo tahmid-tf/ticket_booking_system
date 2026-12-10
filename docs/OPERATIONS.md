@@ -1,6 +1,6 @@
-# [Brand] operations runbook
+# Ticketbari operations runbook
 
-How to run [Brand] in production: server setup, deploys, background workers, backups, incidents and the launch checklist. Config files referenced here live in [`deploy/`](../deploy) and [`.env.production.example`](../.env.production.example).
+How to run Ticketbari in production: server setup, deploys, background workers, backups, incidents and the launch checklist. Config files referenced here live in [`deploy/`](../deploy) and [`.env.production.example`](../.env.production.example).
 
 ---
 

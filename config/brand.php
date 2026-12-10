@@ -13,7 +13,7 @@
 
 return [
 
-    'name' => env('BRAND_NAME', env('APP_NAME', '[Brand]')),
+    'name' => env('BRAND_NAME', env('APP_NAME', 'Ticketbari')),
 
     'tagline' => env('BRAND_TAGLINE', 'Event tickets for Bangladesh, with every fee shown upfront.'),
 
@@ -31,7 +31,7 @@ return [
     ],
 
     'legal' => [
-        'entity' => env('BRAND_LEGAL_ENTITY', '[Brand] Limited'),
+        'entity' => env('BRAND_LEGAL_ENTITY', 'Ticketbari Limited'),
         'trade_licence' => env('BRAND_TRADE_LICENCE'),
         'bin' => env('BRAND_BIN'),
         'address' => env('BRAND_ADDRESS', 'Dhaka, Bangladesh'),
