@@ -38,4 +38,16 @@ class AdminPanelAccessTest extends TestCase
 
         $this->actingAs($admin)->get('/admin')->assertOk();
     }
+
+    public function test_the_admin_avatar_shows_initials_without_an_outside_service(): void
+    {
+        $admin = User::factory()->withTwoFactor()->create(['name' => 'Platform Admin']);
+        $admin->assignRole(Role::create(['name' => 'super_admin']));
+
+        $response = $this->actingAs($admin)->get('/admin')->assertOk();
+
+        $response->assertDontSee('ui-avatars.com');
+        preg_match('#data:image/svg\+xml;base64,([A-Za-z0-9+/=]+)#', $response->getContent(), $matches);
+        $this->assertStringContainsString('>PA</text>', base64_decode($matches[1] ?? ''));
+    }
 }
