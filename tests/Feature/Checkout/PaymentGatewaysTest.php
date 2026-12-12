@@ -188,6 +188,33 @@ class PaymentGatewaysTest extends TestCase
         $this->artisan('bkash:check')->expectsOutputToContain('Invalid username and password (2079)')->assertFailed();
     }
 
+    public function test_an_eps_payment_reported_as_cancel_is_rechecked_with_a_fresh_token(): void
+    {
+        $event = $this->onSaleEvent();
+        $this->holdTickets($event, [$event->ticketTypes->first()->id => 1]);
+        $order = $this->latestOrder();
+        $this->fillDetails($order);
+        $amount = number_format($order->fresh()->total / 100, 2, '.', '');
+
+        Http::fake([
+            self::EPS.'/Auth/GetToken' => Http::sequence()->push(['token' => 'first-token'])->push(['token' => 'second-token']),
+            self::EPS.'/EPSEngine/InitializeEPS' => Http::response(['RedirectURL' => 'https://pg.eps.com.bd/pay/1']),
+            self::EPS.'/EPSEngine/CheckMerchantTransactionStatus*' => Http::sequence()
+                ->push(['Status' => 'Cancel', 'TotalAmount' => $amount])
+                ->push(['Status' => 'Success', 'TotalAmount' => $amount, 'EPSTransactionId' => 'EPS78']),
+        ]);
+
+        $this->post(route('checkout.pay', $order), ['gateway' => 'eps']);
+        $this->get(route('payments.return', Payment::sole()))->assertRedirect(route('checkout.show', $order));
+        $this->assertSame(PaymentStatus::Initiated, Payment::sole()->status);
+
+        $this->travel(5)->minutes();
+        $this->artisan('payments:reconcile')->assertSuccessful();
+
+        $this->assertSame(OrderStatus::Paid, $order->fresh()->status);
+        Http::assertSent(fn (Request $request) => str_contains($request->url(), 'CheckMerchantTransactionStatus') && $request->hasHeader('Authorization', 'Bearer second-token'));
+    }
+
     public function test_eps_payment_is_signed_and_verified(): void
     {
         $event = $this->onSaleEvent();

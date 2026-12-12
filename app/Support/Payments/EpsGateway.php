@@ -17,6 +17,9 @@ use RuntimeException;
  */
 class EpsGateway implements GatewayDriver
 {
+    /** EPS tokens stop working about five minutes after they are issued. */
+    private const TOKEN_SECONDS = 120;
+
     /**
      * @param  array{base_url: string|null, merchant_id: string|null, store_id: string|null, username: string|null, password: string|null, hash_key: string|null}  $config
      */
@@ -70,8 +73,9 @@ class EpsGateway implements GatewayDriver
 
         $status = match (strtolower((string) ($response['Status'] ?? ''))) {
             'success' => PaymentStatus::Succeeded,
-            'cancel', 'cancelled' => PaymentStatus::Cancelled,
-            'pending', 'initiated', '' => PaymentStatus::Initiated,
+            // EPS reports "Cancel" from the moment a payment is created until it is
+            // paid, so it only means "not paid yet" and we must keep checking.
+            'cancel', 'cancelled', 'pending', 'initiated', '' => PaymentStatus::Initiated,
             default => PaymentStatus::Failed,
         };
 
@@ -108,7 +112,7 @@ class EpsGateway implements GatewayDriver
 
     private function token(): string
     {
-        return $this->cache->remember('eps:token:'.md5((string) $this->config['username']), 1800, function () {
+        return $this->cache->remember('eps:token:'.md5((string) $this->config['username']), self::TOKEN_SECONDS, function () {
             $response = Http::baseUrl(rtrim((string) $this->config['base_url'], '/'))->acceptJson()->asJson()->timeout(30)
                 ->withHeaders(['x-hash' => $this->hash((string) $this->config['username'])])
                 ->post('/Auth/GetToken', ['userName' => $this->config['username'], 'password' => $this->config['password']])
