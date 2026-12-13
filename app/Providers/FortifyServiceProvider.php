@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Laravel\Fortify\Actions\RedirectIfTwoFactorAuthenticatable;
 use Laravel\Fortify\Fortify;
@@ -69,6 +70,7 @@ class FortifyServiceProvider extends ServiceProvider
     {
         Fortify::loginView(fn (Request $request) => Inertia::render('auth/login', [
             'status' => $request->session()->get('status'),
+            'forOrganizer' => Str::is(['/organizer', '/organizer/*'], parse_url((string) $request->session()->get('url.intended'), PHP_URL_PATH) ?: ''),
         ]));
 
         Fortify::registerView(fn () => Inertia::render('auth/register'));
@@ -84,6 +86,9 @@ class FortifyServiceProvider extends ServiceProvider
 
         Fortify::twoFactorChallengeView(fn () => Inertia::render('auth/two-factor-challenge'));
 
-        Fortify::confirmPasswordView(fn () => Inertia::render('auth/confirm-password'));
+        // Nothing to confirm yet on an account without a password: set one first.
+        Fortify::confirmPasswordView(fn (Request $request) => $request->user()->password === null
+            ? redirect()->route('settings.security')
+            : Inertia::render('auth/confirm-password'));
     }
 }

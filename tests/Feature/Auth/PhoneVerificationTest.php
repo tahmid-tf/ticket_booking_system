@@ -52,6 +52,24 @@ class PhoneVerificationTest extends TestCase
         $this->assertNull($user->fresh()->phone_verified_at);
     }
 
+    public function test_the_number_cannot_be_changed_to_one_with_an_account(): void
+    {
+        User::factory()->create(['phone' => '+8801812345678']);
+
+        $this->actingAs(User::factory()->unverifiedPhone()->create())
+            ->put(route('phone.verify.number'), ['phone' => '01812345678'])
+            ->assertSessionHasErrors('phone');
+    }
+
+    public function test_a_confirmed_number_cannot_be_changed_here(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->put(route('phone.verify.number'), ['phone' => '01812345678'])->assertForbidden();
+
+        $this->assertNotSame('+8801812345678', $user->fresh()->phone);
+    }
+
     private function lastCode(): string
     {
         preg_match('/\b(\d{6})\b/', SmsLog::latest('id')->value('message'), $matches);

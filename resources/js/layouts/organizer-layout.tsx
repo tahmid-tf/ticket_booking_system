@@ -1,5 +1,5 @@
 import { Link, usePage } from '@inertiajs/react';
-import { BarChart3, CalendarDays, Clock, CreditCard, Menu, Plus, ScanLine, Settings, ShieldAlert, Ticket, Users, Wallet } from 'lucide-react';
+import { BarChart3, CalendarDays, Clock, CreditCard, Menu, Plus, ScanLine, Settings, ShieldAlert, Store, Ticket, Users, Wallet } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Toaster } from 'sonner';
 import { FlashToasts } from '@/components/flash-toasts';
@@ -32,6 +32,9 @@ function SidebarNav() {
         ...(canBill ? [{ route: 'organizer.payouts.index', match: 'organizer.payouts.*', label: t('Payouts'), icon: Wallet }] : []),
         { route: 'organizer.team', label: t('Team'), icon: Users },
         ...(canBill ? [{ route: 'organizer.billing', label: t('Billing'), icon: CreditCard }] : []),
+        ...(organization?.role === 'owner' || organization?.role === 'manager'
+            ? [{ route: 'organizer.details', label: t('Organizer details'), icon: Store }]
+            : []),
         { route: 'settings.profile', label: t('Settings'), icon: Settings },
     ];
 
@@ -81,7 +84,7 @@ function VerificationBanner() {
                     : t('We are reviewing your documents. You can create events now; payouts start once you are verified.')}
             </p>
             {rejected && (
-                <Link href={route('organizer.onboarding', { step: 'verification' })} className="font-semibold text-destructive hover:underline">
+                <Link href={`${route('organizer.details')}#verification`} className="font-semibold text-destructive hover:underline">
                     {t('Review documents')}
                 </Link>
             )}

@@ -79,7 +79,7 @@ export default function PublicLayout({ children, hideBottomNav = false }: { chil
                         <Link href={route('tickets.index')} className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), 'hidden md:inline-flex')}>
                             <Ticket /> {t('My tickets')}
                         </Link>
-                        <Link href={route('organizer.dashboard')} className={cn(buttonVariants({ size: 'sm' }), 'hidden sm:inline-flex')}>
+                        <Link href={route('organizer.register')} className={cn(buttonVariants({ size: 'sm' }), 'hidden sm:inline-flex')}>
                             {t('Start selling')}
                         </Link>
                         <UserMenu />

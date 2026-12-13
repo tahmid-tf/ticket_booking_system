@@ -57,6 +57,36 @@ function PasswordCard() {
     );
 }
 
+function SetPasswordCard() {
+    const { t } = useTrans();
+    const form = useForm({ password: '', password_confirmation: '' });
+
+    const submit = (event: FormEvent) => {
+        event.preventDefault();
+        form.post(route('settings.password.store'), { preserveScroll: true, onError: () => form.reset() });
+    };
+
+    return (
+        <Card className="p-6">
+            <h2 className="text-lg font-semibold">{t('Set a password')}</h2>
+            <p className="mt-1 max-w-prose text-sm text-muted-foreground">{t('You sign in with an SMS code. Add a password to sign in without one and to turn on two-factor authentication.')}</p>
+            <form onSubmit={submit} className="mt-6 grid max-w-lg gap-5">
+                <Field label={t('New password')} htmlFor="first_password" error={form.errors.password} hint={t('At least 8 characters.')}>
+                    <Input id="first_password" type="password" autoComplete="new-password" value={form.data.password} onChange={(event) => form.setData('password', event.target.value)} required />
+                </Field>
+                <Field label={t('Confirm password')} htmlFor="first_password_confirmation" error={form.errors.password_confirmation}>
+                    <Input id="first_password_confirmation" type="password" autoComplete="new-password" value={form.data.password_confirmation} onChange={(event) => form.setData('password_confirmation', event.target.value)} required />
+                </Field>
+                <div>
+                    <Button type="submit" disabled={form.processing}>
+                        {t('Save password')}
+                    </Button>
+                </div>
+            </form>
+        </Card>
+    );
+}
+
 function TwoFactorCard({ twoFactor }: { twoFactor: TwoFactor }) {
     const { t } = useTrans();
     const confirmForm = useForm({ code: '' });
@@ -152,13 +182,13 @@ function TwoFactorCard({ twoFactor }: { twoFactor: TwoFactor }) {
     );
 }
 
-export default function SecuritySettings({ twoFactor, hasPassword }: { twoFactor: TwoFactor; hasPassword: boolean }) {
+export default function SecuritySettings({ twoFactor, hasPassword }: { twoFactor: TwoFactor | null; hasPassword: boolean }) {
     const { t } = useTrans();
 
     return (
         <SettingsLayout title={t('Security')}>
-            {hasPassword && <PasswordCard />}
-            <TwoFactorCard twoFactor={twoFactor} />
+            {hasPassword ? <PasswordCard /> : <SetPasswordCard />}
+            {twoFactor && <TwoFactorCard twoFactor={twoFactor} />}
         </SettingsLayout>
     );
 }

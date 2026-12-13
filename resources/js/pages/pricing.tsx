@@ -399,7 +399,7 @@ export default function Pricing({ plans, addons, defaults, initial }: PricingPro
                             )}
                         </Card>
                         <p className="mt-3 px-1 text-xs text-muted-foreground">{t('Estimate only. Gateway fees depend on how buyers pay. Final fees are shown before you publish.')}</p>
-                        <Link href={route('organizer.dashboard')} className="mt-4 block">
+                        <Link href={route('organizer.register')} className="mt-4 block">
                             <Button className="w-full">{t('Start selling with :plan', { plan: t(plan?.name ?? '') })}</Button>
                         </Link>
                     </aside>

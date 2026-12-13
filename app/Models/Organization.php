@@ -16,6 +16,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Str;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
 
@@ -181,9 +183,84 @@ class Organization extends Model implements HasMedia
         return $this->hasMany(OrganizationInvitation::class);
     }
 
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    public static function createOwnedBy(User $owner, array $attributes): self
+    {
+        $organization = self::create($attributes);
+        $organization->members()->attach($owner, ['role' => OrganizationRole::Owner]);
+        $owner->forceFill(['current_organization_id' => $organization->id])->save();
+        $owner->unsetRelation('organizations');
+
+        activity('organizer')->causedBy($owner)->performedOn($organization)->log('organization_created');
+
+        return $organization;
+    }
+
+    /**
+     * Page address from the name: "nightjar-live", with a random ending when that is taken or too short.
+     */
+    public static function uniqueSlug(string $name): string
+    {
+        $slug = rtrim(Str::limit(Str::slug($name), 50, ''), '-');
+
+        if (strlen($slug) >= 3 && self::withTrashed()->where('slug', $slug)->doesntExist()) {
+            return $slug;
+        }
+
+        return ($slug ?: 'organizer').'-'.Str::lower(Str::random(5));
+    }
+
     public function isVerified(): bool
     {
         return $this->kyc_status === KycStatus::Verified;
+    }
+
+    /**
+     * Business details as shown to the organizer, with the names of the files on record.
+     *
+     * @return array{legal_name: string|null, trade_licence: string|null, tin: string|null, bin: string|null, status: string, notes: string|null, documents: array<string, string|null>}
+     */
+    public function kycDetails(): array
+    {
+        return [
+            ...$this->only('legal_name', 'trade_licence', 'tin', 'bin'),
+            'status' => $this->kyc_status->value,
+            'notes' => $this->kyc_status === KycStatus::Rejected ? $this->kyc_notes : null,
+            'documents' => collect(self::KYC_DOCUMENTS)
+                ->mapWithKeys(fn (string $document) => [$document => $this->getFirstMedia("kyc_{$document}")?->file_name])
+                ->all(),
+        ];
+    }
+
+    /**
+     * Store business details and any newly uploaded documents ("{document}_file"), without sending them to review.
+     *
+     * @param  array<string, mixed>  $validated
+     */
+    public function saveKycDetails(array $validated): void
+    {
+        $this->update(Arr::only($validated, ['legal_name', 'trade_licence', 'tin', 'bin']));
+
+        foreach (self::KYC_DOCUMENTS as $document) {
+            if (isset($validated["{$document}_file"])) {
+                $this->addMedia($validated["{$document}_file"])->toMediaCollection("kyc_{$document}");
+            }
+        }
+    }
+
+    /**
+     * Send the papers to review. Resubmitting after a rejection puts the organization back in the queue.
+     */
+    public function submitKyc(User $submitter): void
+    {
+        $this->update([
+            'kyc_status' => $this->isVerified() ? KycStatus::Verified : KycStatus::Pending,
+            'kyc_submitted_at' => now(),
+        ]);
+
+        activity('organizer')->causedBy($submitter)->performedOn($this)->log('kyc_submitted');
     }
 
     public function approveKyc(User $reviewer): void
@@ -216,22 +293,9 @@ class Organization extends Model implements HasMedia
         return $this->activeSubscription?->plan ?? Plan::where('slug', 'starter')->first();
     }
 
-    /**
-     * Onboarding steps in order, with whether each is done.
-     *
-     * @return array{organization: bool, verification: bool}
-     */
-    public function onboardingProgress(): array
-    {
-        return [
-            'organization' => true,
-            'verification' => $this->hasSubmittedKyc(),
-        ];
-    }
-
     public function hasCompletedOnboarding(): bool
     {
-        return ! in_array(false, $this->onboardingProgress(), true);
+        return $this->hasSubmittedKyc();
     }
 
     public function logoUrl(): ?string

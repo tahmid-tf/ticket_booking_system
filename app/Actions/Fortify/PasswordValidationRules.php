@@ -16,4 +16,14 @@ trait PasswordValidationRules
     {
         return ['required', 'string', Password::default(), 'confirmed'];
     }
+
+    /**
+     * Sign-up: people may leave the password out and sign in with SMS codes.
+     *
+     * @return array<int, Rule|array<mixed>|string>
+     */
+    protected function optionalPasswordRules(): array
+    {
+        return ['nullable', 'required_with:password_confirmation', 'string', Password::default(), 'confirmed'];
+    }
 }

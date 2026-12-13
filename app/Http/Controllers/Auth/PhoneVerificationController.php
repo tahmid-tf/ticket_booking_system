@@ -2,11 +2,17 @@
 
 namespace App\Http\Controllers\Auth;
 
+use App\Enums\OrganizationRole;
 use App\Http\Controllers\Controller;
+use App\Models\Organization;
+use App\Models\User;
+use App\Rules\BangladeshPhone;
 use App\Support\PhoneNumber;
 use App\Support\PhoneOtp;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -34,6 +40,33 @@ class PhoneVerificationController extends Controller
         return back()->with('status', 'code-sent');
     }
 
+    /**
+     * Correct a mistyped number before it is confirmed. A confirmed number cannot be changed here.
+     */
+    public function update(Request $request, PhoneOtp $otp): RedirectResponse
+    {
+        $user = $request->user();
+        abort_if($user->hasVerifiedPhone(), 403);
+
+        $request->merge(['phone' => PhoneNumber::normalize($request->string('phone')) ?? $request->input('phone')]);
+        $validated = $request->validate([
+            'phone' => ['required', 'string', new BangladeshPhone, Rule::unique(User::class)->ignore($user->id)],
+        ], [
+            'phone.unique' => __('This number already has an account. Sign in instead.'),
+        ]);
+
+        DB::transaction(function () use ($user, $validated, $otp) {
+            // The organization created at sign-up took the same number as its contact.
+            $user->organizations()->wherePivot('role', OrganizationRole::Owner)->where('phone', $user->phone)->get()
+                ->each(fn (Organization $organization) => $organization->update(['phone' => $validated['phone']]));
+            $user->update(['phone' => $validated['phone']]);
+
+            $otp->send($validated['phone'], PhoneOtp::PURPOSE_VERIFY);
+        });
+
+        return back()->with('status', 'code-sent');
+    }
+
     public function store(Request $request, PhoneOtp $otp): RedirectResponse
     {
         $request->validate(['code' => ['required', 'digits:6']]);
@@ -44,7 +77,7 @@ class PhoneVerificationController extends Controller
             throw ValidationException::withMessages(['code' => __('That code is wrong or has expired.')]);
         }
 
-        $user->forceFill(['phone_verified_at' => now()])->save();
+        $user->markPhoneVerified();
 
         return redirect()->intended(route('home'))->with('success', __('Your phone number is verified.'));
     }

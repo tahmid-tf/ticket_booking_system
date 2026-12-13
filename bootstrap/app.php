@@ -5,6 +5,7 @@ use App\Http\Middleware\EnsurePhoneIsVerified;
 use App\Http\Middleware\EnsureScannerDevice;
 use App\Http\Middleware\EnsureTwoFactorEnabled;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\RequirePasswordIfSet;
 use App\Http\Middleware\RestrictWhileImpersonating;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetLocale;
@@ -37,6 +38,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'phone.verified' => EnsurePhoneIsVerified::class,
+            'password.confirm-if-set' => RequirePasswordIfSet::class,
             'two-factor' => EnsureTwoFactorEnabled::class,
             'organizer' => EnsureOrganizerOnboarded::class,
             'scanner.device' => EnsureScannerDevice::class,

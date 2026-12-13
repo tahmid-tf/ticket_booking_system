@@ -49,7 +49,7 @@ class OtpLoginController extends Controller
 
         // Receiving the code proves the user controls this number.
         if ($user->phone_verified_at === null) {
-            $user->forceFill(['phone_verified_at' => now()])->save();
+            $user->markPhoneVerified();
         }
 
         if ($user->hasTwoFactorEnabled()) {

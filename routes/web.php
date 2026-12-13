@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\KycDocumentController;
+use App\Http\Controllers\Auth\OrganizerRegistrationController;
 use App\Http\Controllers\Auth\OtpLoginController;
 use App\Http\Controllers\Auth\PhoneVerificationController;
 use App\Http\Controllers\CheckoutController;
@@ -17,6 +18,7 @@ use App\Http\Controllers\Organizer\DashboardController;
 use App\Http\Controllers\Organizer\EventController;
 use App\Http\Controllers\Organizer\OnboardingController;
 use App\Http\Controllers\Organizer\OrderController as OrganizerOrderController;
+use App\Http\Controllers\Organizer\OrganizationController;
 use App\Http\Controllers\Organizer\PayoutController;
 use App\Http\Controllers\Organizer\PromoCodeController;
 use App\Http\Controllers\Organizer\SeatMapController;
@@ -114,13 +116,18 @@ Route::post('/locale/{locale}', [LocaleController::class, 'update'])->name('loca
 | two-factor endpoints; these routes add SMS codes and settings pages.
 */
 
+// Signed-in visitors go on to the organizer area, so "Start selling" can always link here.
+Route::get('/organizer/register', [OrganizerRegistrationController::class, 'create'])->name('organizer.register');
+
 Route::middleware('guest')->group(function () {
+    Route::post('/organizer/register', [OrganizerRegistrationController::class, 'store'])->middleware('throttle:6,1')->name('organizer.register.store');
     Route::post('/login/otp/send', [OtpLoginController::class, 'send'])->middleware('throttle:6,1')->name('otp.send');
     Route::post('/login/otp', [OtpLoginController::class, 'store'])->middleware('throttle:10,1')->name('otp.login');
 });
 
 Route::middleware('auth')->group(function () {
     Route::get('/verify-phone', [PhoneVerificationController::class, 'show'])->name('phone.verify');
+    Route::put('/verify-phone/number', [PhoneVerificationController::class, 'update'])->middleware('throttle:6,1')->name('phone.verify.number');
     Route::post('/verify-phone/send', [PhoneVerificationController::class, 'send'])->middleware('throttle:6,1')->name('phone.verify.send');
     Route::post('/verify-phone', [PhoneVerificationController::class, 'store'])->middleware('throttle:10,1')->name('phone.verify.store');
 });
@@ -135,17 +142,21 @@ Route::get('/invitations/{token}', [InvitationController::class, 'show'])->name(
 
 Route::middleware(['auth', 'phone.verified'])->group(function () {
     Route::get('/settings/profile', [ProfileController::class, 'show'])->name('settings.profile');
-    Route::get('/settings/security', [SecurityController::class, 'show'])->middleware('password.confirm')->name('settings.security');
+    Route::get('/settings/security', [SecurityController::class, 'show'])->middleware('password.confirm-if-set')->name('settings.security');
+    Route::post('/settings/password', [SecurityController::class, 'storePassword'])->name('settings.password.store');
 
     Route::post('/invitations/{token}/accept', [InvitationController::class, 'accept'])->name('invitations.accept');
 
     Route::prefix('organizer')->name('organizer.')->group(function () {
         Route::get('/onboarding', [OnboardingController::class, 'show'])->name('onboarding');
-        Route::post('/onboarding/organization', [OnboardingController::class, 'storeOrganization'])->name('onboarding.organization');
-        Route::post('/onboarding/verification', [OnboardingController::class, 'storeVerification'])->name('onboarding.verification');
+        Route::post('/onboarding', [OnboardingController::class, 'store'])->name('onboarding.store');
 
         Route::middleware('organizer')->group(function () {
             Route::get('/', DashboardController::class)->name('dashboard');
+
+            Route::get('/details', [OrganizationController::class, 'edit'])->name('details');
+            Route::post('/details', [OrganizationController::class, 'update'])->name('details.update');
+            Route::post('/details/verification', [OrganizationController::class, 'updateVerification'])->name('details.verification');
 
             Route::get('/orders', [OrganizerOrderController::class, 'index'])->name('orders.index');
             Route::get('/orders/{order:ulid}', [OrganizerOrderController::class, 'show'])->name('orders.show');

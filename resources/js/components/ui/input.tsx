@@ -34,7 +34,7 @@ export function NativeSelect({ className, children, ...props }: ComponentProps<'
 
 export function Field({ label, hint, error, children, htmlFor }: { label: string; hint?: string; error?: string; htmlFor: string; children: React.ReactNode }) {
     return (
-        <div className="grid gap-2">
+        <div className="grid min-w-0 grid-cols-1 gap-2">
             <Label htmlFor={htmlFor}>{label}</Label>
             {children}
             {error ? <p className="text-sm text-destructive">{error}</p> : hint ? <p className="text-sm text-muted-foreground">{hint}</p> : null}

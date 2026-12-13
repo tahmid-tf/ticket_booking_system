@@ -114,6 +114,22 @@ class User extends Authenticatable implements FilamentUser
         return $this->phone !== null && $this->phone_verified_at !== null;
     }
 
+    /**
+     * Record that the user controls this number. Papers uploaded at organizer
+     * sign-up go to review only now, so unconfirmed sign-ups never reach staff.
+     */
+    public function markPhoneVerified(): void
+    {
+        $this->forceFill(['phone_verified_at' => now()])->save();
+
+        $this->organizations()
+            ->wherePivot('role', OrganizationRole::Owner)
+            ->whereNull('kyc_submitted_at')
+            ->get()
+            ->filter(fn (Organization $organization) => $organization->hasMedia('kyc_trade_licence') && $organization->hasMedia('kyc_owner_nid'))
+            ->each(fn (Organization $organization) => $organization->submitKyc($this));
+    }
+
     public function hasTwoFactorEnabled(): bool
     {
         return $this->two_factor_confirmed_at !== null;

@@ -32,7 +32,7 @@ class RouteAuthorizationTest extends TestCase
         'payments.sandbox.show', 'payments.sandbox.complete', 'payments.return', 'payments.webhook', 'webhooks.brevo',
         'organizers.show', 'pages.show', 'pricing', 'pricing.calculate', 'locale.update', 'invitations.show',
         'robots', 'sitemap', 'scan', 'styleguide',
-        'login', 'login.store', 'register', 'register.store', 'password.request', 'password.email', 'password.reset', 'password.update',
+        'login', 'login.store', 'register', 'register.store', 'organizer.register', 'organizer.register.store', 'password.request', 'password.email', 'password.reset', 'password.update',
         'two-factor.login', 'two-factor.login.store', 'otp.login', 'otp.send', 'sanctum.csrf-cookie',
     ];
 

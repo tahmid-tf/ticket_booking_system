@@ -125,7 +125,7 @@ function PasswordLogin() {
     );
 }
 
-export default function Login({ status }: { status?: string | null }) {
+export default function Login({ status, forOrganizer }: { status?: string | null; forOrganizer: boolean }) {
     const { t } = useTrans();
 
     return (
@@ -135,8 +135,8 @@ export default function Login({ status }: { status?: string | null }) {
             footer={
                 <>
                     {t('New here?')}{' '}
-                    <Link href={route('register')} className="font-semibold text-primary hover:underline">
-                        {t('Create an account')}
+                    <Link href={route(forOrganizer ? 'organizer.register' : 'register')} className="font-semibold text-primary hover:underline">
+                        {forOrganizer ? t('Create an organizer account') : t('Create an account')}
                     </Link>
                 </>
             }

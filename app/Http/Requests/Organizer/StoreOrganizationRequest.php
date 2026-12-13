@@ -14,7 +14,7 @@ class StoreOrganizationRequest extends FormRequest
     {
         $organization = $this->user()->resolveCurrentOrganization();
 
-        return $organization === null || $this->user()->can('update', $organization);
+        return $organization !== null && $this->user()->can('update', $organization);
     }
 
     /**
@@ -26,7 +26,7 @@ class StoreOrganizationRequest extends FormRequest
 
         return [
             'name' => ['required', 'string', 'max:120'],
-            'slug' => ['required', 'string', 'min:3', 'max:60', 'alpha_dash:ascii', 'lowercase', Rule::unique(Organization::class)->ignore($organization?->id)],
+            'slug' => ['required', 'string', 'min:3', 'max:60', 'alpha_dash:ascii', 'lowercase', Rule::unique(Organization::class)->ignore($organization->id)],
             'email' => ['required', 'email', 'max:255'],
             'phone' => ['required', 'string', new BangladeshPhone],
             'website' => ['nullable', 'url', 'max:255'],
