@@ -143,8 +143,6 @@ Route::middleware(['auth', 'phone.verified'])->group(function () {
         Route::get('/onboarding', [OnboardingController::class, 'show'])->name('onboarding');
         Route::post('/onboarding/organization', [OnboardingController::class, 'storeOrganization'])->name('onboarding.organization');
         Route::post('/onboarding/verification', [OnboardingController::class, 'storeVerification'])->name('onboarding.verification');
-        Route::post('/onboarding/payout', [OnboardingController::class, 'storePayoutAccount'])->name('onboarding.payout');
-        Route::post('/onboarding/plan', [OnboardingController::class, 'storePlan'])->name('onboarding.plan');
 
         Route::middleware('organizer')->group(function () {
             Route::get('/', DashboardController::class)->name('dashboard');
@@ -163,6 +161,7 @@ Route::middleware(['auth', 'phone.verified'])->group(function () {
 
             Route::get('/payouts', [PayoutController::class, 'index'])->name('payouts.index');
             Route::post('/payouts', [PayoutController::class, 'store'])->middleware('throttle:5,10')->name('payouts.store');
+            Route::post('/payouts/account', [PayoutController::class, 'storeAccount'])->middleware('throttle:5,10')->name('payouts.account.store');
             Route::get('/settlements/{settlement:ulid}/statement', [PayoutController::class, 'statement'])->name('settlements.statement');
             Route::get('/team', [TeamController::class, 'index'])->name('team');
             Route::post('/team/invitations', [TeamController::class, 'invite'])->name('team.invite');

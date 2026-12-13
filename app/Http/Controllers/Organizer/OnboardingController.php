@@ -4,16 +4,11 @@ namespace App\Http\Controllers\Organizer;
 
 use App\Enums\KycStatus;
 use App\Enums\OrganizationRole;
-use App\Enums\PayoutAccountType;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Organizer\StoreOrganizationRequest;
-use App\Http\Requests\Organizer\StorePayoutAccountRequest;
-use App\Http\Requests\Organizer\StorePlanChoiceRequest;
 use App\Http\Requests\Organizer\StoreVerificationRequest;
 use App\Models\Organization;
-use App\Models\Plan;
 use App\Models\User;
-use App\Support\Billing\SubscriptionBilling;
 use App\Support\PhoneNumber;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -22,13 +17,13 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Four-step organizer setup: organization profile, KYC documents, payout
- * account and plan. Each step saves on its own so organizers can leave and
- * come back; the organizer area opens once every step is done.
+ * Two-step organizer setup: organization profile and KYC documents. Each step
+ * saves on its own so organizers can leave and come back; the organizer area
+ * opens once both are done. Payout accounts and plans are managed from there.
  */
 class OnboardingController extends Controller
 {
-    private const STEPS = ['organization', 'verification', 'payout', 'plan'];
+    private const STEPS = ['organization', 'verification'];
 
     public function show(Request $request): Response|RedirectResponse
     {
@@ -42,8 +37,8 @@ class OnboardingController extends Controller
 
         // Steps up to the first unfinished one can be opened; later ones cannot.
         $requested = $request->query('step');
-        $reachable = array_slice(self::STEPS, 0, $firstOpenStep === false ? 4 : array_search($firstOpenStep, self::STEPS, true) + 1);
-        $step = in_array($requested, $reachable, true) ? $requested : ($firstOpenStep ?: 'plan');
+        $reachable = array_slice(self::STEPS, 0, $firstOpenStep === false ? count(self::STEPS) : array_search($firstOpenStep, self::STEPS, true) + 1);
+        $step = in_array($requested, $reachable, true) ? $requested : ($firstOpenStep ?: 'verification');
 
         return Inertia::render('organizer/onboarding', [
             // Platform staff usually land here by mistake: explain before they set up an organization.
@@ -67,23 +62,11 @@ class OnboardingController extends Controller
                 'documents' => collect(Organization::KYC_DOCUMENTS)
                     ->mapWithKeys(fn (string $document) => [$document => $organization->getFirstMedia("kyc_{$document}")?->file_name])
                     ->all(),
-                'payout_account' => $organization->payoutAccounts()->where('is_default', true)->first()?->only('type', 'account_name', 'display_hint'),
-                'plan' => $organization->subscriptions()->latest('id')->first()?->plan?->slug,
             ] : null,
             'defaults' => [
                 'email' => $request->user()->email,
                 'phone' => $request->user()->phone,
             ],
-            'plans' => Plan::available()->whereNull('per_event_price')->get()->map(fn (Plan $plan) => [
-                'slug' => $plan->slug,
-                'name' => $plan->name,
-                'description' => $plan->description,
-                'monthly_price' => $plan->monthly_price,
-                'per_event_price' => $plan->per_event_price,
-                'commission_bps' => $plan->commission_bps,
-                'per_ticket_fixed' => $plan->per_ticket_fixed,
-                'payout_delay_days' => $plan->payout_delay_days,
-            ]),
         ]);
     }
 
@@ -135,52 +118,6 @@ class OnboardingController extends Controller
         ]);
 
         activity('organizer')->causedBy($request->user())->performedOn($organization)->log('kyc_submitted');
-
-        return redirect()->route('organizer.onboarding', ['step' => 'payout']);
-    }
-
-    public function storePayoutAccount(StorePayoutAccountRequest $request): RedirectResponse
-    {
-        $organization = $request->user()->resolveCurrentOrganization();
-        $type = $request->enum('type', PayoutAccountType::class);
-
-        if ($type === PayoutAccountType::Bank) {
-            $details = $request->safe()->only('bank_name', 'branch', 'account_number', 'routing_number');
-            $hint = "{$details['bank_name']} ••".substr($details['account_number'], -4);
-        } else {
-            $wallet = PhoneNumber::normalize($request->string('wallet_number'));
-            $details = ['wallet_number' => $wallet];
-            $hint = ucfirst($type->value).' ••'.substr($wallet, -3);
-        }
-
-        DB::transaction(function () use ($organization, $request, $type, $details, $hint) {
-            $organization->payoutAccounts()->where('is_default', true)->update(['is_default' => false]);
-            $organization->payoutAccounts()->create([
-                'type' => $type,
-                'account_name' => $request->string('account_name'),
-                'details' => $details,
-                'display_hint' => $hint,
-                'is_default' => true,
-            ]);
-        });
-
-        activity('organizer')->causedBy($request->user())->performedOn($organization)
-            ->withProperties(['account' => $hint])->log('payout_account_added');
-
-        return redirect()->route('organizer.onboarding', ['step' => 'plan']);
-    }
-
-    public function storePlan(StorePlanChoiceRequest $request, SubscriptionBilling $billing): RedirectResponse
-    {
-        $organization = $request->user()->resolveCurrentOrganization();
-        $plan = Plan::where('slug', $request->string('plan'))->firstOrFail();
-
-        $change = $billing->changePlan($organization, $plan, $request->user());
-
-        if ($change->needsPayment()) {
-            return redirect()->route('organizer.billing.invoices.show', $change->invoice)
-                ->with('success', __('You are set up. :plan starts once its first payment is made; Starter rates apply until then.', ['plan' => $plan->name]));
-        }
 
         return redirect()->route('organizer.dashboard')->with('success', __('You are set up. You can create events while we verify your documents.'));
     }

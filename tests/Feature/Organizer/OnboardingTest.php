@@ -4,14 +4,10 @@ namespace Tests\Feature\Organizer;
 
 use App\Enums\KycStatus;
 use App\Enums\OrganizationRole;
-use App\Enums\PayoutAccountType;
-use App\Enums\SubscriptionStatus;
 use App\Models\Organization;
-use App\Models\Plan;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -78,7 +74,7 @@ class OnboardingTest extends TestCase
     public function test_later_steps_cannot_be_opened_before_earlier_ones(): void
     {
         $this->actingAs(User::factory()->create())
-            ->get(route('organizer.onboarding', ['step' => 'plan']))
+            ->get(route('organizer.onboarding', ['step' => 'verification']))
             ->assertInertia(fn (Assert $page) => $page->where('step', 'organization'));
     }
 
@@ -127,7 +123,8 @@ class OnboardingTest extends TestCase
             'owner_nid_file' => UploadedFile::fake()->image('nid.jpg'),
         ]);
 
-        $response->assertRedirect(route('organizer.onboarding', ['step' => 'payout']));
+        $response->assertRedirect(route('organizer.dashboard'));
+        $this->get(route('organizer.dashboard'))->assertOk()->assertInertia(fn (Assert $page) => $page->component('organizer/dashboard'));
 
         $organization->refresh();
         $this->assertNotNull($organization->kyc_submitted_at);
@@ -163,71 +160,7 @@ class OnboardingTest extends TestCase
         $this->assertSame(KycStatus::Pending, $organization->fresh()->kyc_status);
     }
 
-    public function test_payout_step_saves_bank_details_encrypted_with_a_masked_hint(): void
-    {
-        [$user, $organization] = $this->ownerWithOrganization();
-
-        $this->actingAs($user)->post(route('organizer.onboarding.payout'), [
-            'type' => 'bank',
-            'account_name' => 'Nightjar Live Entertainment Ltd.',
-            'bank_name' => 'City Bank',
-            'branch' => 'Gulshan',
-            'account_number' => '1234567890123',
-            'routing_number' => '225261732',
-        ])->assertRedirect(route('organizer.onboarding', ['step' => 'plan']));
-
-        $account = $organization->payoutAccounts()->sole();
-        $this->assertSame(PayoutAccountType::Bank, $account->type);
-        $this->assertSame('City Bank ••0123', $account->display_hint);
-        $this->assertSame('1234567890123', $account->details['account_number']);
-        $this->assertStringNotContainsString('1234567890123', DB::table('payout_accounts')->value('details'));
-    }
-
-    public function test_wallet_payouts_require_a_valid_wallet_number(): void
-    {
-        [$user] = $this->ownerWithOrganization();
-
-        $this->actingAs($user)->post(route('organizer.onboarding.payout'), [
-            'type' => 'bkash',
-            'account_name' => 'Nightjar Live',
-            'wallet_number' => '12345',
-        ])->assertSessionHasErrors('wallet_number');
-    }
-
-    public function test_choosing_the_free_plan_activates_it_and_opens_the_dashboard(): void
-    {
-        [$user, $organization] = $this->ownerWithOrganization(onboardedUpTo: 'payout');
-        $starter = Plan::factory()->create(['slug' => 'starter', 'monthly_price' => 0]);
-
-        $this->actingAs($user)->post(route('organizer.onboarding.plan'), ['plan' => 'starter'])
-            ->assertRedirect(route('organizer.dashboard'));
-
-        $this->assertSame($starter->id, $organization->fresh()->currentPlan()->id);
-        $this->get(route('organizer.dashboard'))->assertOk()->assertInertia(fn (Assert $page) => $page->component('organizer/dashboard'));
-    }
-
-    public function test_a_paid_plan_waits_for_payment_and_starter_rates_apply_meanwhile(): void
-    {
-        [$user, $organization] = $this->ownerWithOrganization(onboardedUpTo: 'payout');
-        $starter = Plan::factory()->create(['slug' => 'starter', 'monthly_price' => 0]);
-        Plan::factory()->create(['slug' => 'growth', 'monthly_price' => 299900]);
-
-        $this->actingAs($user)->post(route('organizer.onboarding.plan'), ['plan' => 'growth']);
-
-        $this->assertSame(SubscriptionStatus::Incomplete, $organization->subscriptions()->sole()->status);
-        $this->assertSame($starter->id, $organization->fresh()->currentPlan()->id);
-    }
-
-    public function test_private_plans_cannot_be_chosen(): void
-    {
-        [$user] = $this->ownerWithOrganization(onboardedUpTo: 'payout');
-        Plan::factory()->create(['slug' => 'enterprise', 'is_public' => false]);
-
-        $this->actingAs($user)->post(route('organizer.onboarding.plan'), ['plan' => 'enterprise'])
-            ->assertSessionHasErrors('plan');
-    }
-
-    public function test_scanners_cannot_change_organization_or_payout_details(): void
+    public function test_scanners_cannot_change_organization_details(): void
     {
         $scanner = User::factory()->create();
         Organization::factory()->onboarded()->withMember(OrganizationRole::Scanner, $scanner)->create();
@@ -238,26 +171,15 @@ class OnboardingTest extends TestCase
             'email' => 'x@example.com',
             'phone' => '01712345678',
         ])->assertForbidden();
-
-        $this->post(route('organizer.onboarding.payout'), [
-            'type' => 'bkash',
-            'account_name' => 'Someone',
-            'wallet_number' => '01712345678',
-        ])->assertForbidden();
     }
 
     /**
      * @return array{0: User, 1: Organization}
      */
-    private function ownerWithOrganization(string $onboardedUpTo = 'organization'): array
+    private function ownerWithOrganization(): array
     {
         $user = User::factory()->create();
         $organization = Organization::factory()->withMember(OrganizationRole::Owner, $user)->create();
-
-        if ($onboardedUpTo === 'payout') {
-            $organization->update(['kyc_submitted_at' => now()]);
-            $organization->payoutAccounts()->create(['type' => PayoutAccountType::Bkash, 'account_name' => 'Owner', 'details' => ['wallet_number' => '+8801712345678'], 'display_hint' => 'bKash ••678', 'is_default' => true]);
-        }
 
         return [$user, $organization];
     }

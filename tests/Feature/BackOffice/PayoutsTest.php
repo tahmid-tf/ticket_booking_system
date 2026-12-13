@@ -4,6 +4,7 @@ namespace Tests\Feature\BackOffice;
 
 use App\Enums\LedgerEntryType;
 use App\Enums\OrganizationRole;
+use App\Enums\PayoutAccountType;
 use App\Enums\PayoutStatus;
 use App\Enums\SettlementStatus;
 use App\Models\Event;
@@ -18,6 +19,8 @@ use App\Models\User;
 use App\Support\Payouts\PayoutException;
 use App\Support\Payouts\PayoutLedger;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class PayoutsTest extends TestCase
@@ -140,6 +143,49 @@ class PayoutsTest extends TestCase
 
         $this->expectException(PayoutException::class);
         $this->ledger->request($this->organization, $this->account, 100_000, $owner);
+    }
+
+    public function test_the_owner_saves_bank_details_encrypted_with_a_masked_hint(): void
+    {
+        $owner = $this->member(OrganizationRole::Owner);
+
+        $this->actingAs($owner)->post(route('organizer.payouts.account.store'), [
+            'type' => 'bank',
+            'account_name' => 'Nightjar Live Entertainment Ltd.',
+            'bank_name' => 'City Bank',
+            'branch' => 'Gulshan',
+            'account_number' => '1234567890123',
+            'routing_number' => '225261732',
+        ])->assertSessionHasNoErrors();
+
+        $account = $this->organization->payoutAccounts()->where('is_default', true)->sole();
+        $this->assertSame(PayoutAccountType::Bank, $account->type);
+        $this->assertSame('City Bank ••0123', $account->display_hint);
+        $this->assertSame('1234567890123', $account->details['account_number']);
+        $this->assertNull($account->verified_at);
+        $this->assertStringNotContainsString('1234567890123', DB::table('payout_accounts')->where('id', $account->id)->value('details'));
+        $this->get(route('organizer.payouts.index'))->assertInertia(fn (Assert $page) => $page
+            ->where('defaultAccount.display_hint', 'City Bank ••0123')
+            ->where('defaultAccount.verified', false)
+        );
+    }
+
+    public function test_wallet_accounts_require_a_valid_wallet_number(): void
+    {
+        $this->actingAs($this->member(OrganizationRole::Owner))->post(route('organizer.payouts.account.store'), [
+            'type' => 'bkash',
+            'account_name' => 'Nightjar Live',
+            'wallet_number' => '12345',
+        ])->assertSessionHasErrors('wallet_number');
+    }
+
+    public function test_scanners_cannot_change_the_payout_account(): void
+    {
+        $this->actingAs($this->member(OrganizationRole::Scanner))->post(route('organizer.payouts.account.store'), [
+            'type' => 'bkash',
+            'account_name' => 'Someone',
+            'wallet_number' => '01712345678',
+        ])->assertForbidden();
     }
 
     public function test_managers_cannot_see_or_request_payouts(): void

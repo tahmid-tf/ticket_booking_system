@@ -145,10 +145,10 @@ export default function Login({ status }: { status?: string | null }) {
             <Tabs defaultValue="code">
                 <TabsList className="mb-6 grid w-full grid-cols-2">
                     <TabsTrigger value="code">
-                        <Smartphone className="size-4" /> {t('Phone code')}
+                        <Smartphone className="size-4" /> {t('Use SMS code')}
                     </TabsTrigger>
                     <TabsTrigger value="password">
-                        <KeyRound className="size-4" /> {t('Password')}
+                        <KeyRound className="size-4" /> {t('Use password')}
                     </TabsTrigger>
                 </TabsList>
                 <TabsContent value="code">

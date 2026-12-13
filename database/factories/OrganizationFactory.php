@@ -46,7 +46,7 @@ class OrganizationFactory extends Factory
     }
 
     /**
-     * Every onboarding step done: KYC submitted, payout account and an active plan.
+     * Onboarding done, plus a payout account and an active plan.
      */
     public function onboarded(): static
     {

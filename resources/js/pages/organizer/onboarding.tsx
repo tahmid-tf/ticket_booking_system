@@ -1,5 +1,5 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
-import { AlertTriangle, ArrowLeft, Building2, Check, FileCheck2, Landmark, ShieldCheck, Smartphone, Upload } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Building2, FileCheck2, ShieldCheck, Upload } from 'lucide-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Toaster } from 'sonner';
 import { FlashToasts } from '@/components/flash-toasts';
@@ -11,10 +11,9 @@ import { Field, Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/primitives';
 import { useTrans } from '@/hooks/use-trans';
 import { Logo } from '@/layouts/public-layout';
-import { formatMoney } from '@/lib/money';
 import { cn } from '@/lib/utils';
 
-type Step = 'organization' | 'verification' | 'payout' | 'plan';
+type Step = 'organization' | 'verification';
 type DocumentKey = 'trade_licence' | 'owner_nid' | 'tin_certificate';
 
 interface OrganizationData {
@@ -32,19 +31,6 @@ interface OrganizationData {
     kyc_status: 'pending' | 'verified' | 'rejected';
     kyc_notes: string | null;
     documents: Record<DocumentKey, string | null>;
-    payout_account: { type: string; account_name: string; display_hint: string } | null;
-    plan: string | null;
-}
-
-interface PlanOption {
-    slug: string;
-    name: string;
-    description: string | null;
-    monthly_price: number;
-    per_event_price: number | null;
-    commission_bps: number;
-    per_ticket_fixed: number;
-    payout_delay_days: number;
 }
 
 interface Props {
@@ -53,10 +39,9 @@ interface Props {
     progress: Record<Step, boolean>;
     organization: OrganizationData | null;
     defaults: { email: string | null; phone: string | null };
-    plans: PlanOption[];
 }
 
-const STEPS: Step[] = ['organization', 'verification', 'payout', 'plan'];
+const STEPS: Step[] = ['organization', 'verification'];
 
 function slugify(value: string): string {
     return value
@@ -145,7 +130,7 @@ function OrganizationStep({ organization, defaults }: Pick<Props, 'organization'
 
     const submit = (event: FormEvent) => {
         event.preventDefault();
-        form.post(route('organizer.onboarding.organization'), { forceFormData: true, preserveScroll: true });
+        form.post(route('organizer.onboarding.organization'), { forceFormData: true, preserveScroll: 'errors' });
     };
 
     return (
@@ -252,7 +237,7 @@ function VerificationStep({ organization }: { organization: OrganizationData }) 
 
     const submit = (event: FormEvent) => {
         event.preventDefault();
-        form.post(route('organizer.onboarding.verification'), { forceFormData: true, preserveScroll: true });
+        form.post(route('organizer.onboarding.verification'), { forceFormData: true, preserveScroll: 'errors' });
     };
 
     return (
@@ -292,161 +277,17 @@ function VerificationStep({ organization }: { organization: OrganizationData }) 
     );
 }
 
-function PayoutStep({ organization }: { organization: OrganizationData }) {
-    const { t } = useTrans();
-    const form = useForm({
-        type: (organization.payout_account?.type ?? 'bkash') as 'bank' | 'bkash' | 'nagad',
-        account_name: organization.payout_account?.account_name ?? organization.legal_name ?? organization.name,
-        bank_name: '',
-        branch: '',
-        account_number: '',
-        routing_number: '',
-        wallet_number: '',
-    });
-
-    const submit = (event: FormEvent) => {
-        event.preventDefault();
-        form.post(route('organizer.onboarding.payout'), { preserveScroll: true });
-    };
-
-    const types = [
-        { value: 'bkash', label: 'bKash', icon: Smartphone },
-        { value: 'nagad', label: 'Nagad', icon: Smartphone },
-        { value: 'bank', label: t('Bank account'), icon: Landmark },
-    ] as const;
-
-    return (
-        <form onSubmit={submit}>
-            <StepHeader title={t('Where should we send your money?')} description={t('Ticket revenue is paid here after each event, on your plan’s payout schedule.')} />
-            {organization.payout_account && (
-                <p className="mb-5 rounded-lg bg-muted p-3 text-sm">
-                    {t('Current account:')} <span className="font-semibold">{organization.payout_account.display_hint}</span>. {t('Saving a new one replaces it.')}
-                </p>
-            )}
-            <div className="grid gap-5">
-                <fieldset>
-                    <legend className="mb-2 text-sm font-medium">{t('Account type')}</legend>
-                    <div className="grid grid-cols-3 gap-2">
-                        {types.map(({ value, label, icon: Icon }) => (
-                            <label
-                                key={value}
-                                className={cn(
-                                    'flex cursor-pointer flex-col items-center gap-1.5 rounded-xl border p-3 text-sm font-medium transition-colors has-focus-visible:ring-3 has-focus-visible:ring-ring/25',
-                                    form.data.type === value ? 'border-primary bg-primary/5 text-primary' : 'hover:bg-muted/50',
-                                )}
-                            >
-                                <input type="radio" name="type" value={value} checked={form.data.type === value} onChange={() => form.setData('type', value)} className="sr-only" />
-                                <Icon className="size-5" aria-hidden />
-                                {label}
-                            </label>
-                        ))}
-                    </div>
-                </fieldset>
-                <Field label={t('Account holder name')} htmlFor="account_name" error={form.errors.account_name}>
-                    <Input id="account_name" value={form.data.account_name} onChange={(event) => form.setData('account_name', event.target.value)} required />
-                </Field>
-                {form.data.type === 'bank' ? (
-                    <div className="grid gap-5 sm:grid-cols-2">
-                        <Field label={t('Bank name')} htmlFor="bank_name" error={form.errors.bank_name}>
-                            <Input id="bank_name" value={form.data.bank_name} onChange={(event) => form.setData('bank_name', event.target.value)} required />
-                        </Field>
-                        <Field label={t('Branch')} htmlFor="branch" error={form.errors.branch}>
-                            <Input id="branch" value={form.data.branch} onChange={(event) => form.setData('branch', event.target.value)} required />
-                        </Field>
-                        <Field label={t('Account number')} htmlFor="account_number" error={form.errors.account_number}>
-                            <Input id="account_number" inputMode="numeric" value={form.data.account_number} onChange={(event) => form.setData('account_number', event.target.value.replace(/\D/g, ''))} required />
-                        </Field>
-                        <Field label={t('Routing number')} htmlFor="routing_number" error={form.errors.routing_number} hint={t('9 digits')}>
-                            <Input id="routing_number" inputMode="numeric" value={form.data.routing_number} onChange={(event) => form.setData('routing_number', event.target.value.replace(/\D/g, '').slice(0, 9))} required />
-                        </Field>
-                    </div>
-                ) : (
-                    <Field label={t(':wallet number (merchant or personal)', { wallet: form.data.type === 'bkash' ? 'bKash' : 'Nagad' })} htmlFor="wallet_number" error={form.errors.wallet_number}>
-                        <Input id="wallet_number" type="tel" inputMode="tel" placeholder="01712 345678" value={form.data.wallet_number} onChange={(event) => form.setData('wallet_number', event.target.value)} required />
-                    </Field>
-                )}
-                <p className="text-xs text-muted-foreground">{t('Account details are encrypted and only used for payouts.')}</p>
-            </div>
-            <StepActions step="payout" processing={form.processing} submitLabel={t('Save and continue')} />
-        </form>
-    );
-}
-
-function PlanStep({ organization, plans }: { organization: OrganizationData; plans: PlanOption[] }) {
-    const { t, locale } = useTrans();
-    const form = useForm({ plan: organization.plan ?? 'starter' });
-
-    const submit = (event: FormEvent) => {
-        event.preventDefault();
-        form.post(route('organizer.onboarding.plan'));
-    };
-
-    const priceLabel = (plan: PlanOption): string => {
-        if (plan.per_event_price) {
-            return t(':price per event', { price: formatMoney(plan.per_event_price, { locale }) });
-        }
-
-        return plan.monthly_price === 0 ? t('Free') : t(':price / month', { price: formatMoney(plan.monthly_price, { locale }) });
-    };
-
-    return (
-        <form onSubmit={submit}>
-            <StepHeader title={t('Choose how you pay')} description={t('Free events are always free. You can change plans any time; past orders keep the rates they sold at.')} />
-            <fieldset className="grid gap-3">
-                <legend className="sr-only">{t('Plan')}</legend>
-                {plans.map((plan) => (
-                    <label
-                        key={plan.slug}
-                        className={cn(
-                            'flex cursor-pointer gap-4 rounded-xl border p-4 transition-colors has-focus-visible:ring-3 has-focus-visible:ring-ring/25',
-                            form.data.plan === plan.slug ? 'border-primary bg-primary/5' : 'hover:bg-muted/50',
-                        )}
-                    >
-                        <input type="radio" name="plan" value={plan.slug} checked={form.data.plan === plan.slug} onChange={() => form.setData('plan', plan.slug)} className="sr-only" />
-                        <span className={cn('mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border', form.data.plan === plan.slug && 'border-primary bg-primary text-primary-foreground')}>
-                            {form.data.plan === plan.slug && <Check className="size-3" />}
-                        </span>
-                        <span className="grid flex-1 gap-1">
-                            <span className="flex flex-wrap items-baseline justify-between gap-x-4">
-                                <span className="font-semibold">{plan.name}</span>
-                                <span className="text-sm font-semibold">{priceLabel(plan)}</span>
-                            </span>
-                            {plan.description && <span className="text-sm text-muted-foreground">{plan.description}</span>}
-                            <span className="text-sm">
-                                {t(':rate% + :fixed per paid ticket', { rate: plan.commission_bps / 100, fixed: formatMoney(plan.per_ticket_fixed, { locale }) })}
-                                <span className="text-muted-foreground"> · {t('payout :days days after the event', { days: plan.payout_delay_days })}</span>
-                            </span>
-                        </span>
-                    </label>
-                ))}
-            </fieldset>
-            <p className="mt-4 text-sm">
-                <Link href={route('pricing')} className="font-medium text-primary hover:underline">
-                    {t('Compare plans with the fee calculator')}
-                </Link>
-            </p>
-            <StepActions step="plan" processing={form.processing} submitLabel={t('Finish setup')} />
-        </form>
-    );
-}
-
-export default function Onboarding({ staffNotice, step, progress, organization, defaults, plans }: Props) {
+export default function Onboarding({ staffNotice, step, progress, organization, defaults }: Props) {
     const { t } = useTrans();
     const labels: Record<Step, string> = {
         organization: t('Organizer'),
         verification: t('Verification'),
-        payout: t('Payout'),
-        plan: t('Plan'),
     };
 
     let content: ReactNode = <OrganizationStep organization={organization} defaults={defaults} />;
 
     if (organization && step === 'verification') {
         content = <VerificationStep organization={organization} />;
-    } else if (organization && step === 'payout') {
-        content = <PayoutStep organization={organization} />;
-    } else if (organization && step === 'plan') {
-        content = <PlanStep organization={organization} plans={plans} />;
     }
 
     return (
@@ -487,14 +328,14 @@ export default function Onboarding({ staffNotice, step, progress, organization, 
                 </main>
             ) : (
             <main className="mx-auto max-w-2xl px-4 py-8 sm:py-12">
-                <p className="text-sm font-semibold text-primary">{t('Start selling in 4 steps')}</p>
+                <p className="text-sm font-semibold text-primary">{t('Start selling in 2 steps')}</p>
                 <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">{t('Set up your organizer account')}</h1>
                 <div className="mt-6">
                     <Stepper steps={STEPS.map((key) => labels[key])} current={STEPS.indexOf(step)} />
                 </div>
                 <Card className="mt-6 p-5 sm:p-8">{content}</Card>
                 <p className="mt-4 text-center text-xs text-muted-foreground">
-                    {Object.values(progress).filter(Boolean).length} / 4 {t('steps done')}
+                    {Object.values(progress).filter(Boolean).length} / {STEPS.length} {t('steps done')}
                 </p>
             </main>
             )}

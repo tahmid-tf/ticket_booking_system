@@ -13,8 +13,10 @@ use App\Models\SubscriptionInvoice;
 use App\Models\User;
 use Database\Seeders\BillingSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Uri;
 use Illuminate\Testing\TestResponse;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 /**
@@ -224,12 +226,16 @@ class BillingTest extends TestCase
         $this->assertStringContainsString($invoice->number.'.pdf', $response->headers->get('content-disposition'));
     }
 
-    public function test_choosing_a_paid_plan_during_onboarding_opens_the_invoice(): void
+    public function test_starter_is_the_current_plan_before_any_plan_is_chosen(): void
     {
-        $response = $this->actingAs($this->owner)->post(route('organizer.onboarding.plan'), ['plan' => 'pro']);
-
-        $response->assertRedirect(route('organizer.billing.invoices.show', SubscriptionInvoice::sole()));
-        $this->get(route('organizer.dashboard'))->assertOk();
+        $this->actingAs($this->owner)->get(route('organizer.billing'))->assertInertia(fn (Assert $page) => $page
+            ->where('current.plan.slug', 'starter')
+            ->where('plans', fn (Collection $plans) => $plans->pluck('outcome', 'slug')->all() === [
+                'starter' => 'current',
+                'growth' => 'awaiting_payment',
+                'pro' => 'awaiting_payment',
+            ])
+        );
     }
 
     private function subscribe(string $slug, mixed $start = null, mixed $end = null): Subscription

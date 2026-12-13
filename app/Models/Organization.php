@@ -219,15 +219,13 @@ class Organization extends Model implements HasMedia
     /**
      * Onboarding steps in order, with whether each is done.
      *
-     * @return array{organization: bool, verification: bool, payout: bool, plan: bool}
+     * @return array{organization: bool, verification: bool}
      */
     public function onboardingProgress(): array
     {
         return [
             'organization' => true,
             'verification' => $this->hasSubmittedKyc(),
-            'payout' => $this->payoutAccounts()->exists(),
-            'plan' => $this->subscriptions()->exists(),
         ];
     }
 
