@@ -5,6 +5,8 @@ namespace App\Models;
 use App\Support\Discovery\EventCatalog;
 use Database\Factories\TicketTypeFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -67,6 +69,18 @@ class TicketType extends Model
     public function tickets(): HasMany
     {
         return $this->hasMany(Ticket::class);
+    }
+
+    /**
+     * Types buyers may see. A type with no seats, such as VIP at an event that has
+     * no VIP area, is left out instead of showing as sold out.
+     *
+     * @param  Builder<TicketType>  $query
+     */
+    #[Scope]
+    protected function offered(Builder $query): void
+    {
+        $query->where('is_hidden', false)->where('quantity', '>', 0);
     }
 
     public function remaining(): int

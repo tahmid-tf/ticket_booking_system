@@ -168,6 +168,15 @@ class Event extends Model implements HasMedia
     }
 
     /**
+     * The plan whose rates apply: pay-per-event if this event is on it, otherwise the
+     * organization's current plan.
+     */
+    public function sellingPlan(): ?Plan
+    {
+        return $this->plan?->per_event_price !== null ? $this->plan : ($this->organization->currentPlan() ?? $this->plan);
+    }
+
+    /**
      * @return HasMany<TicketType, $this>
      */
     public function ticketTypes(): HasMany

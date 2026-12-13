@@ -37,7 +37,7 @@ export function SectionCard({ title, description, children, action }: { title: s
                 </div>
                 {action}
             </div>
-            <div className="grid gap-5">{children}</div>
+            <div className="grid grid-cols-1 gap-5">{children}</div>
         </Card>
     );
 }

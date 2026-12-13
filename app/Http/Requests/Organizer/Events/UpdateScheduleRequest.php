@@ -5,6 +5,7 @@ namespace App\Http\Requests\Organizer\Events;
 use App\Rules\BelongsToCurrentOrganizationOrShared;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class UpdateScheduleRequest extends FormRequest
 {
@@ -30,6 +31,11 @@ class UpdateScheduleRequest extends FormRequest
         return [
             'is_online' => ['boolean'],
             'venue_id' => ['nullable', 'integer', new BelongsToCurrentOrganizationOrShared('venues')],
+            'venue_name' => ['nullable', 'string', 'max:120'],
+            'address' => ['nullable', 'string', 'max:255'],
+            'city_id' => ['nullable', 'integer', Rule::exists('cities', 'id')->where('is_active', true)],
+            'latitude' => ['nullable', 'required_with:longitude', 'numeric', 'between:20,27'],
+            'longitude' => ['nullable', 'required_with:latitude', 'numeric', 'between:88,93'],
             'starts_at' => ['nullable', 'date'],
             'ends_at' => ['nullable', 'date', 'after:starts_at'],
             'doors_at' => ['nullable', 'date', 'before_or_equal:starts_at'],
@@ -47,6 +53,8 @@ class UpdateScheduleRequest extends FormRequest
     {
         return [
             'ends_at.after' => __('The event must end after it starts.'),
+            'latitude.between' => __('Drop the pin inside Bangladesh.'),
+            'longitude.between' => __('Drop the pin inside Bangladesh.'),
             'doors_at.before_or_equal' => __('Doors should open before the event starts.'),
         ];
     }

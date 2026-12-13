@@ -23,7 +23,6 @@ use App\Http\Controllers\Organizer\PayoutController;
 use App\Http\Controllers\Organizer\PromoCodeController;
 use App\Http\Controllers\Organizer\SeatMapController;
 use App\Http\Controllers\Organizer\TeamController;
-use App\Http\Controllers\Organizer\VenueController;
 use App\Http\Controllers\OrganizerProfileController;
 use App\Http\Controllers\PageController;
 use App\Http\Controllers\Payments\PaymentReturnController;
@@ -184,13 +183,12 @@ Route::middleware(['auth', 'phone.verified'])->group(function () {
             Route::get('/events/create', [EventController::class, 'create'])->name('events.create');
             Route::post('/events', [EventController::class, 'store'])->name('events.store');
             Route::prefix('/events/{event:ulid}')->name('events.')->group(function () {
-                Route::get('/edit/{step?}', [EventController::class, 'edit'])->whereIn('step', ['basics', 'schedule', 'tickets', 'fees', 'publish'])->name('edit');
+                Route::get('/edit/{step?}', [EventController::class, 'edit'])->whereIn('step', ['basics', 'schedule', 'tickets', 'publish'])->name('edit');
                 Route::put('/basics', [EventController::class, 'updateBasics'])->name('basics');
                 Route::post('/cover', [EventController::class, 'updateCover'])->name('cover');
                 Route::delete('/cover', [EventController::class, 'destroyCover'])->name('cover.destroy');
                 Route::put('/schedule', [EventController::class, 'updateSchedule'])->name('schedule');
                 Route::put('/tickets', [EventController::class, 'updateTickets'])->name('tickets');
-                Route::put('/fees', [EventController::class, 'updateFees'])->name('fees');
                 Route::post('/publish', [EventController::class, 'publish'])->name('publish');
                 Route::post('/withdraw', [EventController::class, 'withdraw'])->name('withdraw');
                 Route::post('/duplicate', [EventController::class, 'duplicate'])->name('duplicate');
@@ -207,7 +205,6 @@ Route::middleware(['auth', 'phone.verified'])->group(function () {
                 Route::delete('/gates/{gate}', [CheckInController::class, 'destroyGate'])->name('gates.destroy');
             });
 
-            Route::post('/venues', [VenueController::class, 'store'])->name('venues.store');
             Route::get('/venues/{venue}/seat-maps/create', [SeatMapController::class, 'create'])->name('seat-maps.create');
             Route::post('/venues/{venue}/seat-maps', [SeatMapController::class, 'store'])->name('seat-maps.store');
             Route::get('/venues/{venue}/seat-maps/{seatMap}', [SeatMapController::class, 'edit'])->name('seat-maps.edit');

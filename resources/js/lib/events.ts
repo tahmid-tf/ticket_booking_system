@@ -2,13 +2,12 @@
  * Types for the organizer event wizard (App\Support\Events\EventEditorProps).
  * Money is paisa; local times are "YYYY-MM-DDTHH:mm" in Asia/Dhaka.
  */
-import type { FeeBreakdown, FeeMode } from '@/lib/fees';
 
 export type EventStatus = 'draft' | 'in_review' | 'published' | 'cancelled' | 'ended';
 
-export type WizardStep = 'basics' | 'schedule' | 'tickets' | 'fees' | 'publish';
+export type WizardStep = 'basics' | 'schedule' | 'tickets' | 'publish';
 
-export const WIZARD_STEPS: WizardStep[] = ['basics', 'schedule', 'tickets', 'fees', 'publish'];
+export const WIZARD_STEPS: WizardStep[] = ['basics', 'schedule', 'tickets', 'publish'];
 
 export interface SeatZone {
     key: string;
@@ -57,9 +56,13 @@ export interface AddonOption {
 
 export interface TicketTypeForm {
     id: number | null;
+    /** React key of a row added in this visit. */
+    key?: string;
     name: string;
     description: string | null;
     price: number;
+    /** What a buyer pays for the saved price, booking fee included. */
+    buyer_price?: number;
     quantity: number;
     quantity_sold?: number;
     min_per_order: number;
@@ -73,6 +76,8 @@ export interface TicketTypeForm {
 
 export interface PromoCodeForm {
     id: number | null;
+    /** React key of a row added in this visit. */
+    key?: string;
     code: string;
     discount_type: 'percent' | 'fixed';
     discount_value: number;
@@ -86,6 +91,8 @@ export type QuestionType = 'text' | 'select' | 'checkbox' | 'phone' | 'email';
 
 export interface QuestionForm {
     id: number | null;
+    /** React key of a row added in this visit. */
+    key?: string;
     label: string;
     type: QuestionType;
     options: string[];
@@ -129,9 +136,6 @@ export interface EditorEvent {
     requires_id_check: boolean;
     transfer_policy: TransferPolicy;
     rotating_qr: boolean;
-    fee_mode: FeeMode;
-    uses_pay_per_event: boolean;
-    addons: Record<string, number>;
     ticket_types: TicketTypeForm[];
     promo_codes: PromoCodeForm[];
     questions: QuestionForm[];
@@ -148,32 +152,15 @@ export interface ChecklistItem {
     done: boolean;
 }
 
-export interface EventFees {
-    plan: { slug: string; name: string };
-    breakdown: FeeBreakdown;
-    plan_cost: number;
-    net: number;
-}
-
-export interface PlanSummary {
-    slug: string;
-    name: string;
-    commission_bps: number;
-    per_ticket_fixed: number;
-    per_event_price?: number;
-}
-
 export interface EditorProps {
     step: WizardStep;
     event: EditorEvent | null;
     checklist: ChecklistItem[];
-    fees: EventFees | null;
     canManage?: boolean;
     categories: { id: number; name: string }[];
     cities: CityOption[];
     venues: VenueOption[];
     addons: AddonOption[];
-    plans: { current: PlanSummary | null; pay_per_event: PlanSummary | null };
 }
 
 export const STATUS_BADGE: Record<EventStatus, 'secondary' | 'warning' | 'success' | 'destructive' | 'outline'> = {

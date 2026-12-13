@@ -82,7 +82,7 @@ export function BasicsStep({ event, categories, canManage = true }: EditorProps)
     const create = () => form.post(route('organizer.events.store'));
 
     return (
-        <fieldset disabled={!canManage} className="grid min-w-0 gap-6">
+        <fieldset disabled={!canManage} className="grid min-w-0 grid-cols-1 gap-6">
             <SectionCard title={t('The basics')} description={t('What is it, and why should people come?')}>
                 <Field label={t('Event title')} htmlFor="title" error={errors.title}>
                     <Input id="title" value={data.title} onChange={(e) => setData('title', e.target.value)} maxLength={120} placeholder={t('e.g. Dhaka Jazz Night 2027')} aria-invalid={!!errors.title} autoFocus={!event} />

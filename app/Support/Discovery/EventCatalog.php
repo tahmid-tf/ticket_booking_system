@@ -56,7 +56,7 @@ class EventCatalog
                 'organization:id,slug,name,kyc_status',
                 'plan.commissionTiers',
                 'media',
-                'ticketTypes' => fn ($query) => $query->where('is_hidden', false)->orderBy('sort_order'),
+                'ticketTypes' => fn ($query) => $query->offered()->orderBy('sort_order'),
             ]);
     }
 
@@ -149,9 +149,9 @@ class EventCatalog
         $price = $filters['price'] ?? null;
 
         if ($price === 'free') {
-            $query->whereHas('ticketTypes', fn (Builder $query) => $query->where('is_hidden', false)->where('price', 0));
+            $query->whereHas('ticketTypes', fn (Builder $query) => $query->offered()->where('price', 0));
         } elseif (is_numeric($price)) {
-            $query->whereHas('ticketTypes', fn (Builder $query) => $query->where('is_hidden', false)->where('price', '<=', (int) $price * 100));
+            $query->whereHas('ticketTypes', fn (Builder $query) => $query->offered()->where('price', '<=', (int) $price * 100));
         }
 
         return $query->orderBy('starts_at')->orderBy('id')

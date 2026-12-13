@@ -7,13 +7,11 @@ use App\Enums\EventVisibility;
 use App\Enums\TransferPolicy;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Organizer\Events\UpdateBasicsRequest;
-use App\Http\Requests\Organizer\Events\UpdateFeesRequest;
 use App\Http\Requests\Organizer\Events\UpdateScheduleRequest;
 use App\Http\Requests\Organizer\Events\UpdateTicketsRequest;
 use App\Models\Addon;
 use App\Models\Event;
 use App\Models\Organization;
-use App\Models\Plan;
 use App\Models\TicketType;
 use App\Models\Venue;
 use App\Support\Events\EventEditorProps;
@@ -25,6 +23,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -69,7 +68,7 @@ class EventController extends Controller
         $organization = $this->organization($request);
         Gate::authorize('manageEvents', $organization);
 
-        return Inertia::render('organizer/events/edit', ['step' => 'basics', 'event' => null, 'checklist' => [], 'fees' => null] + $this->props->options($organization));
+        return Inertia::render('organizer/events/edit', ['step' => 'basics', 'event' => null, 'checklist' => []] + $this->props->options($organization));
     }
 
     public function store(UpdateBasicsRequest $request): RedirectResponse
@@ -141,13 +140,14 @@ class EventController extends Controller
 
         $startsAt = $sessions->isNotEmpty() ? $sessions->first()['starts_at'] : LocalTime::fromInput($request->input('starts_at'));
         $endsAt = $sessions->isNotEmpty() ? ($sessions->max('ends_at') ?? $sessions->last()['starts_at']) : LocalTime::fromInput($request->input('ends_at'));
-        $venue = $request->boolean('is_online') || ! $request->filled('venue_id') ? null : Venue::find($request->integer('venue_id'));
 
-        if ($event->seat_map_id !== null && $venue?->id !== $event->venue_id && $event->isLive()) {
-            throw ValidationException::withMessages(['venue_id' => __('A seated event that is live cannot move to another venue.')]);
-        }
+        DB::transaction(function () use ($event, $request, $sessions, $startsAt, $endsAt) {
+            $venue = $request->boolean('is_online') ? null : $this->venueFor($request, $event);
 
-        DB::transaction(function () use ($event, $request, $sessions, $startsAt, $endsAt, $venue) {
+            if ($event->seat_map_id !== null && $venue?->id !== $event->venue_id && $event->isLive()) {
+                throw ValidationException::withMessages(['venue_id' => __('A seated event that is live cannot move to another venue.')]);
+            }
+
             $event->update([
                 'is_online' => $request->boolean('is_online'),
                 'venue_id' => $venue?->id,
@@ -198,38 +198,6 @@ class EventController extends Controller
             $this->syncTicketTypes($event, $request->array('ticket_types'), $zoneSeats);
             $this->syncPromoCodes($event, $request->array('promo_codes'));
             $this->syncQuestions($event, $request->array('questions'));
-            $this->syncRequiredAddons($event->refresh());
-        });
-
-        return back();
-    }
-
-    public function updateFees(UpdateFeesRequest $request, Event $event): RedirectResponse
-    {
-        $this->authorizeEvent($request, $event);
-
-        if ($event->hasSales() && ($request->input('fee_mode') !== $event->fee_mode->value || $request->boolean('uses_pay_per_event') !== ($event->plan?->per_event_price !== null))) {
-            throw ValidationException::withMessages(['fee_mode' => __('Fees cannot change after tickets are sold.')]);
-        }
-
-        $organization = $this->organization($request);
-        $payPerEvent = Plan::available()->whereNotNull('per_event_price')->first();
-        $plan = $request->boolean('uses_pay_per_event') && $payPerEvent ? $payPerEvent : $organization->currentPlan();
-
-        DB::transaction(function () use ($request, $event, $plan) {
-            $event->update(['fee_mode' => $request->input('fee_mode'), 'plan_id' => $plan->id]);
-
-            $addons = Addon::active()->get()->keyBy('slug');
-            $sync = [];
-
-            foreach ($request->array('addons') as $slug => $quantity) {
-                if ($quantity > 0) {
-                    $addon = $addons[$slug];
-                    $sync[$addon->id] = ['quantity' => $quantity, 'unit_price' => $addon->price, 'total' => $addon->totalFor($quantity)];
-                }
-            }
-
-            $event->addons()->sync($sync);
             $this->syncRequiredAddons($event->refresh());
         });
 
@@ -301,6 +269,41 @@ class EventController extends Controller
             'lineup' => $clean($request->array('lineup')),
             'visibility' => $request->input('visibility', EventVisibility::Public->value),
         ];
+    }
+
+    /**
+     * The saved place the organizer picked, or the address they wrote. Written
+     * addresses are kept as the organization's own venues, so the event page, search
+     * and maps read every location the same way. A half-written address changes nothing.
+     */
+    private function venueFor(UpdateScheduleRequest $request, Event $event): ?Venue
+    {
+        if ($request->filled('venue_id')) {
+            return Venue::find($request->integer('venue_id'));
+        }
+
+        if (! $request->filled(['venue_name', 'address', 'city_id'])) {
+            return $event->venue;
+        }
+
+        $organization = $this->organization($request);
+        $place = [
+            'name' => $request->string('venue_name')->trim()->value(),
+            'address' => $request->string('address')->trim()->value(),
+            'city_id' => $request->integer('city_id'),
+            'latitude' => $request->input('latitude'),
+            'longitude' => $request->input('longitude'),
+        ];
+
+        // Correct the address in place, but never under another event or a drawn seat map.
+        if ($event->venue?->organization_id === $organization->id
+            && $event->venue->seatMaps()->doesntExist()
+            && Event::withTrashed()->where('venue_id', $event->venue_id)->whereKeyNot($event->id)->doesntExist()) {
+            return tap($event->venue)->update($place);
+        }
+
+        return $organization->venues()->where($place)->first()
+            ?? $organization->venues()->create($place + ['slug' => (Str::slug($place['name']) ?: 'venue').'-'.Str::lower(Str::random(5))]);
     }
 
     /**
@@ -412,7 +415,7 @@ class EventController extends Controller
      */
     private function syncRequiredAddons(Event $event): void
     {
-        $plan = $event->plan?->per_event_price !== null ? $event->plan : $event->organization->currentPlan();
+        $plan = $event->sellingPlan();
         $inPlan = fn (string $feature) => (bool) $plan?->hasFeature($feature) || (bool) $plan?->hasFeature('everything_in_pro');
 
         $this->syncRequiredAddon($event, 'seat-map', $event->seat_map_id !== null && ! $inPlan('seat_maps'));

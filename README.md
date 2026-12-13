@@ -191,7 +191,7 @@ Everything is configured through `.env`. `.env.example` lists every variable for
 
 1. **Start selling** (`/organizer/register`): one form takes the contact details and verification documents (trade licence, NID, TIN), then an SMS code confirms the number. The password is optional: sign-in also works by SMS code, and one can be added later under Settings → Security.
 2. **Dashboard:** opens straight away while staff review the documents. People who already have an account fill in the same form at `/organizer/onboarding`; the payout account (bank, bKash or Nagad) is added on the Payouts page and the plan is changed on the Billing page.
-3. **Event wizard** (five steps, autosaved): basics → date and venue → tickets → fees and payout → review and publish. Verified organizers publish straight away; others go to admin review.
+3. **Event wizard** (four steps, autosaved): basics → when and where (write the address or pick a saved place) → seats and prices (VIP, normal and any other type) → review and publish. Verified organizers publish straight away; others go to admin review.
 4. **Sell:** buyers check out; tickets go out by email, SMS and wallet pass.
 5. **Event day:** staff scan tickets with the scanner app; the organizer watches check-ins live.
 6. **Get paid:** after the plan's payout delay, a settlement is created; finance approves it in the admin panel and the payout is sent.
@@ -202,7 +202,7 @@ Search or browse → event page with all-in prices → pick tickets or seats (he
 
 ### Money
 
-All amounts are stored as integer **paisa** (`BIGINT`). The fee engine (`app/Support/Billing/FeeCalculator.php`) works out each order's platform fee (plan rate by event size + fixed fee per ticket, with an optional cap), gateway fee and 15% VAT on platform fees. Organizers choose whether buyers pay the fees (*pass on*) or they absorb them. The breakdown is frozen onto each order, so later price changes never alter past orders. Every sale, fee, refund and payout is written to an append-only ledger.
+All amounts are stored as integer **paisa** (`BIGINT`). The fee engine (`app/Support/Billing/FeeCalculator.php`) works out each order's platform fee (plan rate by event size + fixed fee per ticket, with an optional cap), gateway fee and 15% VAT on platform fees. Buyers pay the fees on top of the ticket price (*pass on*) unless the event is set to *absorb*; organizers are not asked while creating an event. The breakdown is frozen onto each order, so later price changes never alter past orders. Every sale, fee, refund and payout is written to an append-only ledger.
 
 ---
 

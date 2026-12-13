@@ -40,8 +40,8 @@ class EventPublisher
             ['basics', 'basics', __('Add a title, category and description'), filled($event->title) && $event->category_id !== null && mb_strlen(RichText::toText($event->description)) >= 20],
             ['cover', 'basics', __('Upload a cover image'), $event->hasMedia('cover')],
             ['schedule', 'schedule', __('Set a start time in the future'), $event->starts_at?->isFuture() === true && ($event->ends_at === null || $event->ends_at->gt($event->starts_at))],
-            ['location', 'schedule', __('Choose a venue or mark the event as online'), $event->is_online || $event->venue_id !== null],
-            ['tickets', 'tickets', __('Add at least one ticket type'), $ticketTypes->where('quantity', '>', 0)->isNotEmpty()],
+            ['location', 'schedule', __('Write the address or mark the event as online'), $event->is_online || $event->venue_id !== null],
+            ['tickets', 'tickets', __('Add the number of seats'), $ticketTypes->where('quantity', '>', 0)->isNotEmpty()],
         ];
 
         if ($seated->isNotEmpty()) {
@@ -200,8 +200,7 @@ class EventPublisher
 
     private function goLive(Event $event, User $actor): Event
     {
-        $organization = $event->organization;
-        $plan = $event->plan?->per_event_price !== null ? $event->plan : ($organization->currentPlan() ?? $event->plan);
+        $plan = $event->sellingPlan();
         $plan->loadMissing('commissionTiers');
 
         $event->update([

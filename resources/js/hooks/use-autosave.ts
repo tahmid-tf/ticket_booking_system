@@ -1,4 +1,4 @@
-import type { InertiaFormProps } from '@inertiajs/react';
+import { router, type InertiaFormProps } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 
 export type AutosaveStatus = 'idle' | 'pending' | 'saving' | 'saved' | 'error';
@@ -12,7 +12,8 @@ interface AutosaveOptions {
 }
 
 /**
- * Saves an Inertia form with PUT a moment after the user stops typing.
+ * Saves an Inertia form with PUT a moment after the user stops typing, and before
+ * they leave for another page. If that save fails they stay, so nothing is lost unseen.
  * Only the wizard props are reloaded, so the form keeps its local state.
  */
 export function useAutosave<T extends Record<string, any>>(form: InertiaFormProps<T>, url: string | null, { delay = 1200, enabled = true, onSaved }: AutosaveOptions = {}) {
@@ -21,6 +22,8 @@ export function useAutosave<T extends Record<string, any>>(form: InertiaFormProp
     const [status, setStatus] = useState<AutosaveStatus>('idle');
     const onSavedRef = useRef(onSaved);
     onSavedRef.current = onSaved;
+    const saving = useRef(false);
+    const leavingTo = useRef<URL | null>(null);
 
     const save = (snapshot = serialized) => {
         if (!url) {
@@ -28,11 +31,14 @@ export function useAutosave<T extends Record<string, any>>(form: InertiaFormProp
         }
 
         setStatus('saving');
+        saving.current = true;
+        let saved = false;
         form.put(url, {
             preserveScroll: true,
             preserveState: true,
-            only: ['event', 'checklist', 'fees', 'flash', 'errors'],
+            only: ['event', 'checklist', 'flash', 'errors'],
             onSuccess: (page) => {
+                saved = true;
                 lastSaved.current = snapshot;
                 setStatus('saved');
                 onSavedRef.current?.(page.props as Record<string, unknown>);
@@ -41,8 +47,41 @@ export function useAutosave<T extends Record<string, any>>(form: InertiaFormProp
                 lastSaved.current = snapshot;
                 setStatus('error');
             },
+            onFinish: () => {
+                saving.current = false;
+                const next = leavingTo.current;
+                leavingTo.current = null;
+
+                if (saved && next) {
+                    router.visit(next);
+                }
+            },
         });
     };
+
+    const latest = useRef({ serialized, save, active: enabled && url !== null });
+    latest.current = { serialized, save, active: enabled && url !== null };
+
+    useEffect(
+        () =>
+            router.on('before', (event) => {
+                const { visit } = event.detail;
+                const isLeaving = visit.method === 'get' && !visit.prefetch && visit.only.length === 0 && visit.except.length === 0;
+                const { active, serialized: current, save: saveCurrent } = latest.current;
+
+                if (!active || !isLeaving || (current === lastSaved.current && !saving.current)) {
+                    return;
+                }
+
+                event.preventDefault();
+                leavingTo.current = visit.url;
+
+                if (!saving.current) {
+                    saveCurrent(current);
+                }
+            }),
+        [],
+    );
 
     useEffect(() => {
         if (!enabled || !url || serialized === lastSaved.current || form.processing) {

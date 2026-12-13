@@ -8,6 +8,7 @@ use App\Enums\OrganizationRole;
 use App\Enums\TransferPolicy;
 use App\Events\EventCancelled;
 use App\Models\Category;
+use App\Models\City;
 use App\Models\Event;
 use App\Models\Organization;
 use App\Models\PayoutAccount;
@@ -24,6 +25,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Event as EventFacade;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -83,7 +85,7 @@ class EventWizardTest extends TestCase
                 ->where('step', $step)
                 ->where('event.ulid', $event->ulid)
                 ->has('checklist')
-                ->where('fees', fn ($fees) => in_array($step, ['fees', 'publish'], true) ? $fees !== null : $fees === null));
+                ->missing('fees'));
     }
 
     public function test_events_list_shows_sales_against_capacity(): void
@@ -166,6 +168,65 @@ class EventWizardTest extends TestCase
             ->assertSessionHasErrors('venue_id');
     }
 
+    public function test_a_written_address_becomes_the_events_location(): void
+    {
+        $event = $this->draft();
+        $city = City::factory()->create();
+
+        $this->writeAddress($event, $city, 'Army Stadium', 'Airport Road, Banani')->assertSessionHasNoErrors();
+
+        $venue = $event->fresh()->venue;
+        $this->assertSame('Army Stadium', $venue->name);
+        $this->assertSame('Airport Road, Banani', $venue->address);
+        $this->assertTrue($venue->organization->is($this->organization));
+        $this->assertSame($city->id, $event->fresh()->city_id);
+    }
+
+    public function test_correcting_a_written_address_updates_it_instead_of_adding_another(): void
+    {
+        $event = $this->draft();
+        $city = City::factory()->create();
+
+        $this->writeAddress($event, $city, 'Army', 'Airport Road');
+        $this->writeAddress($event, $city, 'Army Stadium', 'Airport Road, Banani');
+
+        $this->assertSame('Army Stadium', $this->organization->venues()->sole()->name);
+    }
+
+    public function test_changing_an_address_leaves_other_events_at_that_place_alone(): void
+    {
+        $venue = Venue::factory()->create(['organization_id' => $this->organization->id, 'name' => 'Army Stadium']);
+        $other = $this->draft(['venue_id' => $venue->id]);
+        $event = $this->draft(['venue_id' => $venue->id]);
+
+        $this->writeAddress($event, $venue->city, 'New Hall', 'Gulshan 2');
+
+        $this->assertSame('New Hall', $event->fresh()->venue->name);
+        $this->assertSame('Army Stadium', $other->fresh()->venue->name);
+    }
+
+    public function test_an_address_never_overwrites_a_shared_venue(): void
+    {
+        $shared = Venue::factory()->create(['organization_id' => null, 'name' => 'Shared Hall']);
+        $event = $this->draft(['venue_id' => $shared->id]);
+
+        $this->writeAddress($event, $shared->city, 'My Hall', 'Gulshan 2');
+
+        $this->assertSame('My Hall', $event->fresh()->venue->name);
+        $this->assertSame('Shared Hall', $shared->fresh()->name);
+    }
+
+    public function test_a_half_written_address_keeps_the_saved_location(): void
+    {
+        $venue = Venue::factory()->create(['organization_id' => $this->organization->id]);
+        $event = $this->draft(['venue_id' => $venue->id]);
+
+        $this->writeAddress($event, $venue->city, 'New Hall', '')->assertSessionHasNoErrors();
+
+        $this->assertSame($venue->id, $event->fresh()->venue_id);
+        $this->assertSame($venue->name, $venue->fresh()->name);
+    }
+
     public function test_multi_day_sessions_set_the_event_window(): void
     {
         $event = $this->draft();
@@ -200,6 +261,21 @@ class EventWizardTest extends TestCase
         $this->assertSame($kept->id, $types[0]->id);
         $this->assertSame(150000, $types[0]->price);
         $this->assertSoftDeleted('ticket_types', ['name' => 'Old']);
+    }
+
+    public function test_seat_types_without_seats_are_not_shown_to_buyers(): void
+    {
+        $event = Event::factory()->published()->for($this->organization)->create();
+
+        $this->actingAs($this->owner)->put(route('organizer.events.tickets', $event), $this->ticketsPayload([
+            ['name' => 'VIP', 'price' => 0, 'quantity' => 0],
+            ['name' => 'Normal', 'price' => 50000, 'quantity' => 300],
+        ]))->assertSessionHasNoErrors();
+
+        $this->assertSame(2, $event->ticketTypes()->count());
+        $this->get(route('events.show', $event))->assertInertia(fn (Assert $page) => $page
+            ->has('event.ticket_types', 1)
+            ->where('event.ticket_types.0.name', 'Normal'));
     }
 
     public function test_the_price_of_a_sold_ticket_type_is_locked(): void
@@ -300,20 +376,6 @@ class EventWizardTest extends TestCase
 
         $this->assertSame($expectedAddons, $event->addons()->pluck('slug')->all());
         $this->assertSame(300, $event->fresh()->waiting_room_rate);
-    }
-
-    public function test_choosing_pay_per_event_switches_the_events_plan(): void
-    {
-        $event = $this->draft();
-
-        $this->actingAs($this->owner)
-            ->put(route('organizer.events.fees', $event), ['fee_mode' => 'absorb', 'uses_pay_per_event' => true, 'addons' => ['sms' => 500]])
-            ->assertSessionHasNoErrors();
-
-        $event->refresh();
-        $this->assertSame('pay-per-event', $event->plan->slug);
-        $this->assertSame('absorb', $event->fee_mode->value);
-        $this->assertSame(25000, $event->addons()->firstWhere('slug', 'sms')->pivot->total);
     }
 
     public function test_an_incomplete_event_cannot_be_published(): void
@@ -430,6 +492,17 @@ class EventWizardTest extends TestCase
 
         $this->assertSame(EventStatus::Ended, $finished->fresh()->status);
         $this->assertSame(EventStatus::Published, $running->fresh()->status);
+    }
+
+    private function writeAddress(Event $event, City $city, string $name, string $address): TestResponse
+    {
+        return $this->actingAs($this->owner)->put(route('organizer.events.schedule', $event), [
+            'is_online' => false,
+            'venue_id' => null,
+            'venue_name' => $name,
+            'address' => $address,
+            'city_id' => $city->id,
+        ]);
     }
 
     private function onboardedOrganization(User $owner, string $plan): Organization

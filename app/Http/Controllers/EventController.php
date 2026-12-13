@@ -61,7 +61,7 @@ class EventController extends Controller
             'venue', 'city', 'category', 'plan.commissionTiers', 'media',
             'organization' => fn ($query) => $query->withCount(['followers', 'events as public_events_count' => fn ($query) => $query->published()]),
             'sessions' => fn ($query) => $query->orderBy('starts_at'),
-            'ticketTypes' => fn ($query) => $query->where('is_hidden', false)->orderBy('sort_order'),
+            'ticketTypes' => fn ($query) => $query->offered()->orderBy('sort_order'),
         ]);
 
         $prices = $this->pricing->buyerPrices($event);

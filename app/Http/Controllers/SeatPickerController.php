@@ -20,7 +20,7 @@ class SeatPickerController extends Controller
 {
     public function show(Request $request, Event $event, Inventory $inventory, EventPricing $pricing): Response|RedirectResponse
     {
-        $event->load(['seatMap', 'plan.commissionTiers', 'ticketTypes' => fn ($query) => $query->where('is_hidden', false)->orderBy('sort_order')]);
+        $event->load(['seatMap', 'plan.commissionTiers', 'ticketTypes' => fn ($query) => $query->offered()->orderBy('sort_order')]);
         $seatedTypes = $event->ticketTypes->where('is_seated', true);
 
         if ($event->seatMap === null || $seatedTypes->isEmpty()) {
