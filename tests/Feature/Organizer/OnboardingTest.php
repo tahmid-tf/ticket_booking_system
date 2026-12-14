@@ -6,9 +6,11 @@ use App\Enums\KycStatus;
 use App\Enums\OrganizationRole;
 use App\Models\Organization;
 use App\Models\User;
+use Illuminate\Encryption\Encrypter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -156,6 +158,29 @@ class OnboardingTest extends TestCase
         ])->assertSessionHasNoErrors();
 
         $this->assertSame(KycStatus::Pending, $organization->fresh()->kyc_status);
+    }
+
+    public function test_details_saved_with_another_app_key_can_be_entered_again(): void
+    {
+        [$user, $organization] = $this->ownerWithOrganization();
+        $organization->addMedia(UploadedFile::fake()->image('licence.jpg'))->toMediaCollection('kyc_trade_licence');
+        $organization->addMedia(UploadedFile::fake()->image('nid.jpg'))->toMediaCollection('kyc_owner_nid');
+        $organization->update(['kyc_submitted_at' => now()->subDay()]);
+        $otherKey = new Encrypter(random_bytes(32), config('app.cipher'));
+        DB::table('organizations')->where('id', $organization->id)->update(['trade_licence' => $otherKey->encryptString('OLD'), 'tin' => $otherKey->encryptString('1')]);
+
+        $this->actingAs($user)->get(route('organizer.details'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('kyc.trade_licence', null)->where('kyc.tin', null));
+
+        $this->post(route('organizer.details.verification'), [
+            'legal_name' => 'Nightjar Live Entertainment Ltd.',
+            'trade_licence' => 'TRAD/DNCC/123456/2026',
+            'tin' => '123456789012',
+        ])->assertSessionHasNoErrors();
+
+        $this->assertSame('TRAD/DNCC/123456/2026', $organization->fresh()->trade_licence);
+        $this->assertNotSame('123456789012', DB::table('organizations')->where('id', $organization->id)->value('tin'), 'it is stored encrypted');
     }
 
     public function test_scanners_cannot_change_organization_details(): void

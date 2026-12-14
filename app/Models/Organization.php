@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Casts\EncryptedOrEmpty;
 use App\Enums\KycStatus;
 use App\Enums\OrganizationRole;
 use App\Enums\SubscriptionStatus;
@@ -36,9 +37,9 @@ class Organization extends Model implements HasMedia
     protected function casts(): array
     {
         return [
-            'trade_licence' => 'encrypted',
-            'tin' => 'encrypted',
-            'bin' => 'encrypted',
+            'trade_licence' => EncryptedOrEmpty::class,
+            'tin' => EncryptedOrEmpty::class,
+            'bin' => EncryptedOrEmpty::class,
             'kyc_status' => KycStatus::class,
             'kyc_submitted_at' => 'datetime',
             'verified_at' => 'datetime',

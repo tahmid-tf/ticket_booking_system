@@ -170,7 +170,7 @@ export default function OrganizerDetails({ profile, kyc }: Props) {
     return (
         <OrganizerLayout title={t('Organizer details')}>
             <Head title={t('Organizer details')} />
-            <div className="grid max-w-3xl grid-cols-1 gap-6">
+            <div className="grid max-w-3xl grid-cols-1 gap-6 xl:max-w-none xl:grid-cols-2">
                 <ProfileCard profile={profile} />
                 <VerificationCard kyc={kyc} />
             </div>

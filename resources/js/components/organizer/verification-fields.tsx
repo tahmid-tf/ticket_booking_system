@@ -100,10 +100,10 @@ export function VerificationFields({ data, errors, onChange, documents }: Props)
             <Field label={t('Legal business name')} htmlFor="legal_name" error={errors.legal_name} hint={t('As written on your trade licence.')}>
                 <Input id="legal_name" value={data.legal_name} onChange={(event) => onChange({ legal_name: event.target.value })} aria-invalid={Boolean(errors.legal_name)} required />
             </Field>
-            <div className="grid items-start gap-5 sm:grid-cols-3">
-                <Field label={t('Trade licence no.')} htmlFor="trade_licence" error={errors.trade_licence}>
-                    <Input id="trade_licence" value={data.trade_licence} onChange={(event) => onChange({ trade_licence: event.target.value })} aria-invalid={Boolean(errors.trade_licence)} required />
-                </Field>
+            <Field label={t('Trade licence no.')} htmlFor="trade_licence" error={errors.trade_licence}>
+                <Input id="trade_licence" value={data.trade_licence} onChange={(event) => onChange({ trade_licence: event.target.value })} aria-invalid={Boolean(errors.trade_licence)} required />
+            </Field>
+            <div className="grid items-start gap-5 sm:grid-cols-2">
                 <Field label="TIN" htmlFor="tin" error={errors.tin} hint={t('12 digits')}>
                     <Input id="tin" inputMode="numeric" value={data.tin} onChange={(event) => onChange({ tin: event.target.value.replace(/\D/g, '').slice(0, 12) })} aria-invalid={Boolean(errors.tin)} required />
                 </Field>
