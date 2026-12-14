@@ -12,8 +12,10 @@ use App\Models\PaymentWebhook;
 use App\Models\Refund;
 use App\Support\Checkout\Inventory;
 use App\Support\Payments\PaymentManager;
+use Illuminate\Encryption\Encrypter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Testing\TestResponse;
@@ -325,6 +327,32 @@ class PaymentGatewaysTest extends TestCase
         $this->assertSame(RefundStatus::Succeeded, Refund::sole()->status);
         $this->assertSame($payment->amount, Refund::sole()->amount);
         $this->assertSame(1, $event->ticketTypes->first()->fresh()->quantity_held);
+    }
+
+    public function test_the_waiting_page_settles_a_payment_that_was_not_confirmed_on_return(): void
+    {
+        config(['services.payments.drivers' => ['bkash' => 'sandbox', 'eps' => 'sandbox', 'stripe' => 'sandbox']]);
+        $payment = $this->startSandboxPayment($this->onSaleEvent());
+        $this->post(route('payments.sandbox.complete', $payment->gateway_payment_id), ['outcome' => 'pay']);
+
+        $this->get(route('orders.show', $payment->order))->assertOk();
+
+        $order = $payment->order->fresh();
+        $this->assertSame(OrderStatus::Paid, $order->status);
+        $this->assertSame(1, $order->tickets()->count());
+    }
+
+    public function test_no_payment_is_started_when_the_events_tickets_cannot_be_signed(): void
+    {
+        $event = $this->onSaleEvent();
+        $this->holdTickets($event, [$event->ticketTypes->first()->id => 1]);
+        $order = $this->latestOrder();
+        $this->fillDetails($order);
+        DB::table('events')->where('id', $event->id)->update(['ticket_secret' => (new Encrypter(random_bytes(32), 'AES-256-CBC'))->encryptString('secret')]);
+
+        $this->post(route('checkout.pay', $order), ['gateway' => 'bkash'])->assertRedirect(route('checkout.show', $order))->assertSessionHas('error');
+
+        $this->assertSame(0, Payment::count());
     }
 
     public function test_the_reconciler_settles_payments_whose_buyer_never_returned(): void

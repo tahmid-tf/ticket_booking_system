@@ -1,4 +1,4 @@
-import { Head, router, useForm } from '@inertiajs/react';
+import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { Mail, Trash2, UserPlus } from 'lucide-react';
 import type { FormEvent, ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
@@ -8,6 +8,7 @@ import { initials } from '@/components/user-menu';
 import { useTrans } from '@/hooks/use-trans';
 import OrganizerLayout from '@/layouts/organizer-layout';
 import { formatEventDate } from '@/lib/dates';
+import type { SharedProps } from '@/types';
 
 type Role = 'owner' | 'manager' | 'finance' | 'scanner';
 
@@ -31,14 +32,15 @@ const ROLES: Role[] = ['owner', 'manager', 'finance', 'scanner'];
 
 function useRoleText() {
     const { t } = useTrans();
+    const features = usePage<SharedProps>().props.organization?.features;
 
     return {
         label: (role: Role) => ({ owner: t('Owner'), manager: t('Manager'), finance: t('Finance'), scanner: t('Scanner') })[role],
         description: (role: Role) =>
             ({
-                owner: t('Everything, including team and payouts'),
+                owner: features?.payouts ? t('Everything, including team and payouts') : t('Everything, including the team'),
                 manager: t('Create and run events, see orders'),
-                finance: t('Payouts, statements and invoices'),
+                finance: features?.payouts || features?.billing ? t('Payouts, statements and invoices') : t('See sales, orders and attendees'),
                 scanner: t('Check tickets at the gate only'),
             })[role],
     };

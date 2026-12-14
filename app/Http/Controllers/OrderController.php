@@ -2,11 +2,15 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\PaymentStatus;
 use App\Models\Order;
+use App\Models\Payment;
 use App\Models\Ticket;
 use App\Support\Checkout\CheckoutAccess;
+use App\Support\Payments\PaymentProcessor;
 use App\Support\Tickets\TicketLinks;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -15,13 +19,16 @@ use Inertia\Response;
  */
 class OrderController extends Controller
 {
-    public function show(Request $request, Order $order): Response
+    private const RECHECK_SECONDS = 15;
+
+    public function show(Request $request, Order $order, PaymentProcessor $processor): Response
     {
         CheckoutAccess::authorize($request, $order);
 
         $order->load(['event.venue', 'event.city', 'tickets.ticketType', 'tickets.seat', 'payments' => fn ($query) => $query->latest('id')]);
         $event = $order->event;
         $latestPayment = $order->payments->first();
+        $this->recheck($order, $latestPayment, $processor);
 
         return Inertia::render('checkout/success', [
             'order' => [
@@ -55,5 +62,18 @@ class OrderController extends Controller
                 'city' => $event->city?->localizedName(app()->getLocale()),
             ],
         ]);
+    }
+
+    /**
+     * Ask the gateway again while the buyer waits, after this response is sent, so a
+     * payment that could not be confirmed on return settles without the queue.
+     */
+    private function recheck(Order $order, ?Payment $payment, PaymentProcessor $processor): void
+    {
+        if (! $order->isPending() || $payment?->status !== PaymentStatus::Initiated || ! Cache::add("payment-recheck:{$payment->id}", true, self::RECHECK_SECONDS)) {
+            return;
+        }
+
+        defer(fn () => rescue(fn () => $processor->confirm($payment)))->always();
     }
 }

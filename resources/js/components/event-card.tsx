@@ -2,7 +2,7 @@ import { Link } from '@inertiajs/react';
 import { Armchair, BadgeCheck, Flame, MapPin, Video } from 'lucide-react';
 import { Badge } from '@/components/ui/primitives';
 import { useTrans } from '@/hooks/use-trans';
-import { dateParts, formatEventDate, formatTime } from '@/lib/dates';
+import { dateParts, formatDateRange } from '@/lib/dates';
 import { DEFAULT_HUE, type CoverImages, type EventCardData } from '@/lib/discovery';
 import { formatMoney } from '@/lib/money';
 import { cn } from '@/lib/utils';
@@ -130,9 +130,7 @@ export function EventCard({ event, priority = false }: { event: EventCardData; p
                     <span className="truncate">{place}</span>
                 </p>
                 {event.starts_at && (
-                    <p className="text-sm text-muted-foreground">
-                        {formatEventDate(event.starts_at, locale)} · {formatTime(event.starts_at, locale)}
-                    </p>
+                    <p className="text-sm text-muted-foreground">{formatDateRange(event.starts_at, event.ends_at, locale)}</p>
                 )}
                 <div className="mt-auto flex items-center justify-between gap-2 pt-3">
                     {event.min_price !== null ? <PriceTag paisa={event.min_price} /> : <span className="text-sm text-muted-foreground">{t('Sold out')}</span>}

@@ -31,6 +31,7 @@ class EnsureOrganizerOnboarded
             'kyc_status' => $organization->kyc_status->value,
             'role' => $request->user()->roleIn($organization)?->value,
             'plan' => $organization->currentPlan()?->name,
+            'features' => ['payouts' => config('features.organizer_payouts'), 'billing' => config('features.organizer_billing')],
         ]);
 
         return $next($request);

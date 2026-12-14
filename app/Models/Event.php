@@ -368,4 +368,17 @@ class Event extends Model implements HasMedia
     {
         $query->whereFullText(['title', 'description'], $term);
     }
+
+    /**
+     * Start and end in Bangladesh time, for tickets and emails. The end repeats the date only when it is on another day.
+     */
+    public function dateRange(string $dateFormat): string
+    {
+        $timezone = config('brand.display_timezone');
+        $startsAt = $this->starts_at->timezone($timezone);
+        $endsAt = $this->ends_at?->timezone($timezone);
+        $range = $startsAt->format("{$dateFormat} · g:i A");
+
+        return $endsAt === null ? $range : $range.' – '.$endsAt->format($endsAt->isSameDay($startsAt) ? 'g:i A' : "{$dateFormat} · g:i A");
+    }
 }

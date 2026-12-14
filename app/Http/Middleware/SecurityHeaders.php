@@ -67,12 +67,12 @@ class SecurityHeaders
         $directives = [
             'default-src' => ["'self'"],
             'script-src' => [...$scripts, $assets, ...$hot],
-            // React and Leaflet set inline style attributes.
+            // React sets inline style attributes.
             'style-src' => ["'self'", "'unsafe-inline'", 'https://fonts.bunny.net', $assets, ...$hot],
             'font-src' => ["'self'", 'data:', 'https://fonts.bunny.net', $assets],
-            'img-src' => ["'self'", 'data:', 'blob:', 'https://*.tile.openstreetmap.org', $assets, $media],
+            'img-src' => ["'self'", 'data:', 'blob:', $assets, $media],
             'connect-src' => ["'self'", ...$this->realtimeOrigins(), $this->origin(config('services.sentry_browser.dsn')), ...$this->analyticsOrigins(), ...$hot, ...$this->websocketOf($hot)],
-            // The event wizard previews pasted Google Maps links.
+            // Venue maps on event pages and in the event wizard.
             'frame-src' => ['https://challenges.cloudflare.com', 'https://www.google.com'],
             'worker-src' => ["'self'", 'blob:'],
             'manifest-src' => ["'self'"],

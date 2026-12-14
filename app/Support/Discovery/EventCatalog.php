@@ -187,6 +187,7 @@ class EventCatalog
             'slug' => $event->slug,
             'title' => $event->title,
             'starts_at' => $event->starts_at?->toIso8601String(),
+            'ends_at' => $event->ends_at?->toIso8601String(),
             'venue' => $event->is_online ? null : $event->venue?->name,
             'city' => $event->city ? ['slug' => $event->city->slug, 'name' => $event->city->localizedName($locale)] : null,
             'is_online' => $event->is_online,

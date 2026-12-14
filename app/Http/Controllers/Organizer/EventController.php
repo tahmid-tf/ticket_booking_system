@@ -51,6 +51,7 @@ class EventController extends Controller
                 'title' => $event->title,
                 'status' => $event->status->value,
                 'starts_at' => $event->starts_at?->toIso8601String(),
+                'ends_at' => $event->ends_at?->toIso8601String(),
                 'venue' => $event->is_online ? __('Online') : $event->venue?->name,
                 'cover_url' => $event->coverUrl(),
                 'hue' => $event->category?->hue,

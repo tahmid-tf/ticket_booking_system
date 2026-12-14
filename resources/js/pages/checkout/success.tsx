@@ -1,12 +1,12 @@
-import { Head, Link, usePoll } from '@inertiajs/react';
+import { Head, Link, router, usePoll } from '@inertiajs/react';
 import { Armchair, CalendarPlus, Download, CheckCircle2, Clock, Loader2, RotateCcw, Ticket, XCircle } from 'lucide-react';
 import { motion } from 'motion/react';
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { buttonVariants } from '@/components/ui/button';
 import { Badge, Card } from '@/components/ui/primitives';
 import { useTrans } from '@/hooks/use-trans';
 import PublicLayout from '@/layouts/public-layout';
-import { formatEventDate, formatTime } from '@/lib/dates';
+import { formatDateRange } from '@/lib/dates';
 import { formatMoney } from '@/lib/money';
 import { cn } from '@/lib/utils';
 
@@ -50,11 +50,35 @@ function calendarUrl(event: OrderPageProps['event']): string | null {
     return `https://calendar.google.com/calendar/render?${params.toString()}`;
 }
 
-function PendingPoller() {
-    // A webhook or the reconciler may still settle the payment.
+/** Keeps checking the payment, and says what to do when it takes longer than usual. */
+function PendingPayment() {
+    const { t } = useTrans();
+    const [isSlow, setIsSlow] = useState(false);
+    // Each request also makes the server ask the gateway again.
     usePoll(4000, { only: ['order'] });
 
-    return null;
+    useEffect(() => {
+        const timer = window.setTimeout(() => setIsSlow(true), 30_000);
+
+        return () => window.clearTimeout(timer);
+    }, []);
+
+    // Inertia does not reload for background requests after a new release, so polling would get no answers.
+    useEffect(
+        () =>
+            router.on('location', (event) => {
+                if (event.detail.versionChange) {
+                    window.location.reload();
+                }
+            }),
+        [],
+    );
+
+    return isSlow ? (
+        <p className="mt-6 rounded-xl border bg-muted/40 p-4 text-sm" role="status">
+            {t('This is taking longer than usual. Do not pay again. You can close this page: we keep checking and send your tickets by email and SMS once the payment is confirmed.')}
+        </p>
+    ) : null;
 }
 
 export default function OrderShow({ order, event }: OrderPageProps) {
@@ -63,7 +87,7 @@ export default function OrderShow({ order, event }: OrderPageProps) {
     const awaitingPayment = order.status === 'pending' && order.payment_status === 'initiated';
     const calendar = calendarUrl(event);
 
-    const when = event.starts_at ? `${formatEventDate(event.starts_at, locale)}, ${formatTime(event.starts_at, locale)}` : null;
+    const when = event.starts_at ? formatDateRange(event.starts_at, event.ends_at, locale) : null;
 
     if (!isPaid) {
         const failed = order.status === 'failed';
@@ -87,7 +111,6 @@ export default function OrderShow({ order, event }: OrderPageProps) {
         return (
             <>
                 <Head title={title} />
-                {awaitingPayment && <PendingPoller />}
                 <div className="mx-auto max-w-lg px-4 py-14 text-center">
                     <Icon className={cn('mx-auto size-14 text-muted-foreground', awaitingPayment && 'animate-spin', failed && 'text-destructive')} aria-hidden />
                     <h1 className="mt-6 text-2xl font-bold tracking-tight">{title}</h1>
@@ -95,6 +118,7 @@ export default function OrderShow({ order, event }: OrderPageProps) {
                     <p className="mt-4 text-sm text-muted-foreground">
                         {event.title} · {t('Order :reference', { reference: order.reference })}
                     </p>
+                    {awaitingPayment && <PendingPayment />}
                     {!awaitingPayment && (
                         <Link href={route('events.show', event.slug)} className={cn(buttonVariants({ size: 'lg' }), 'mt-8')}>
                             {t('Back to event')}

@@ -122,7 +122,7 @@ function TwoFactorCard({ twoFactor }: { twoFactor: TwoFactor }) {
                 {twoFactor.confirmed ? <Badge variant="success">{t('On')}</Badge> : <Badge variant="secondary">{t('Off')}</Badge>}
             </div>
             <p className="mt-1 max-w-prose text-sm text-muted-foreground">
-                {t('Protect your account and payouts with a code from an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password) each time you sign in.')}
+                {t('Protect your account with a code from an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password) each time you sign in.')}
             </p>
 
             {!twoFactor.enabled && (

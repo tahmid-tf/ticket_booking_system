@@ -161,6 +161,17 @@ class BillingTest extends TestCase
         $this->assertSame('growth', $this->organization->fresh()->currentPlan()->slug);
     }
 
+    public function test_nothing_is_invoiced_while_billing_is_switched_off(): void
+    {
+        config(['features.organizer_billing' => false]);
+        $this->subscribe('growth', end: now()->subMinute());
+
+        $this->artisan('billing:renew-subscriptions')->assertSuccessful();
+
+        $this->assertSame(0, SubscriptionInvoice::count());
+        $this->assertSame('growth', $this->organization->fresh()->currentPlan()->slug);
+    }
+
     public function test_free_plans_renew_without_an_invoice(): void
     {
         $subscription = $this->subscribe('starter', end: now()->subMinute());

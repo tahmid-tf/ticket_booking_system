@@ -1,5 +1,4 @@
 @php
-    $tz = config('brand.display_timezone');
     $primary = config('brand.colors.primary');
 @endphp
 <!DOCTYPE html>
@@ -22,7 +21,7 @@
                         </h1>
                         <div style="font-size:15px;">{{ $event->title }}</div>
                         <div style="font-size:14px;opacity:.9;margin-top:4px;">
-                            {{ $event->starts_at->timezone($tz)->format('D, j M Y · g:i A') }}
+                            {{ $event->dateRange('D, j M Y') }}
                             @if (! $event->is_online && $event->venue) · {{ $event->venue->name }} @endif
                         </div>
                     </td>

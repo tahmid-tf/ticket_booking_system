@@ -1,6 +1,3 @@
-@php
-    $tz = config('brand.display_timezone');
-@endphp
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -40,7 +37,7 @@
             <div class="head">
                 <div class="type">{{ $ticket->ticketType->name }}</div>
                 <h1>{{ $event->title }}</h1>
-                <div>{{ $event->starts_at->timezone($tz)->format('l, j F Y · g:i A') }}</div>
+                <div>{{ $event->dateRange('l, j F Y') }}</div>
             </div>
 
             <table class="details">
@@ -88,7 +85,7 @@
         @endif
 
         <p class="note">
-            {{ __('Show this ticket on your phone or printed. Each code works once; do not share it or post it online.') }}<br>
+            {{ $event->rotating_qr ? __('This page is not your entry code, so a printout will not be accepted. Do not share your ticket link.') : __('Show this ticket on your phone or printed. Each code works once; do not share it or post it online.') }}<br>
             {{ config('brand.name') }} · {{ config('brand.support.email') }}
         </p>
     </div>

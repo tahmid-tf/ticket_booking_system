@@ -9,7 +9,7 @@ import { Dialog, DialogContent } from '@/components/ui/overlay';
 import { Badge, Card, EmptyState } from '@/components/ui/primitives';
 import { useTrans } from '@/hooks/use-trans';
 import OrganizerLayout from '@/layouts/organizer-layout';
-import { formatEventDate, formatTime } from '@/lib/dates';
+import { formatDateRange } from '@/lib/dates';
 import { STATUS_BADGE, STATUS_LABEL, type EventStatus } from '@/lib/events';
 
 interface EventRow {
@@ -18,6 +18,7 @@ interface EventRow {
     title: string;
     status: EventStatus;
     starts_at: string | null;
+    ends_at: string | null;
     venue: string | null;
     cover_url: string | null;
     hue: number | null;
@@ -101,7 +102,7 @@ export default function EventsIndex({ events, canManage }: { events: EventRow[];
                                         <Badge variant={STATUS_BADGE[event.status]}>{t(STATUS_LABEL[event.status])}</Badge>
                                     </div>
                                     <p className="mt-1 text-sm text-muted-foreground">
-                                        {event.starts_at ? `${formatEventDate(event.starts_at, locale)}, ${formatTime(event.starts_at, locale)}` : t('Date not set')}
+                                        {event.starts_at ? formatDateRange(event.starts_at, event.ends_at, locale) : t('Date not set')}
                                         {event.venue && ` · ${event.venue}`}
                                     </p>
                                     {event.review_notes && event.status === 'draft' && <p className="mt-1 text-sm text-destructive">{t('Changes requested: :notes', { notes: event.review_notes })}</p>}

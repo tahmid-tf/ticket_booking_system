@@ -4,6 +4,7 @@ namespace App\Support\Tickets;
 
 use App\Models\Ticket;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Traits\Localizable;
 
@@ -20,7 +21,7 @@ final class TicketPdf
      */
     public static function render(Collection $tickets): string
     {
-        $tickets->loadMissing(['event.venue', 'event.city', 'event.gates', 'ticketType', 'seat', 'order']);
+        EloquentCollection::make($tickets)->loadMissing(['event.venue', 'event.city', 'event.gates', 'ticketType', 'seat', 'order']);
 
         return (new self)->withLocale('en', fn () => Pdf::loadView('tickets.pdf', [
             'tickets' => $tickets->map(fn (Ticket $ticket) => [

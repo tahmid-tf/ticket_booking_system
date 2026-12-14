@@ -1,6 +1,7 @@
 import { useHttp } from '@inertiajs/react';
 import { Loader2, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { GoogleMap } from '@/components/google-map';
 import { Button } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/input';
 import { useTrans } from '@/hooks/use-trans';
@@ -24,7 +25,7 @@ interface MapLinkProps {
  * Optional map location: paste a link shared from Google Maps and the place shows in a live map.
  */
 export function MapLink({ value, onChange, error, readOnly = false }: MapLinkProps) {
-    const { t, locale } = useTrans();
+    const { t } = useTrans();
     const http = useHttp<{ url: string }, MapLocation>({ url: value?.map_url ?? '' });
     const { url } = http.data;
     const savedUrl = value?.map_url ?? '';
@@ -82,12 +83,7 @@ export function MapLink({ value, onChange, error, readOnly = false }: MapLinkPro
             </Field>
             {value && (
                 <div className="overflow-hidden rounded-lg border">
-                    <iframe
-                        title={t('Map preview')}
-                        src={`https://www.google.com/maps?${new URLSearchParams({ q: `${value.latitude},${value.longitude}`, z: '16', hl: locale, output: 'embed' })}`}
-                        loading="lazy"
-                        className="block h-56 w-full bg-muted"
-                    />
+                    <GoogleMap latitude={value.latitude} longitude={value.longitude} title={t('Map preview')} className="block h-56 w-full bg-muted" />
                     <div className="flex items-center justify-between gap-3 border-t p-3">
                         <p className="min-w-0 text-sm font-medium break-words">{value.map_place ?? `${value.latitude}, ${value.longitude}`}</p>
                         {!readOnly && (

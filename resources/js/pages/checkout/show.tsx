@@ -8,7 +8,8 @@ import { Card, Separator } from '@/components/ui/primitives';
 import { TurnstileWidget } from '@/components/turnstile-widget';
 import { useTrans } from '@/hooks/use-trans';
 import PublicLayout from '@/layouts/public-layout';
-import { formatEventDate, formatTime } from '@/lib/dates';
+import { formatDateRange } from '@/lib/dates';
+import { formatBps } from '@/lib/fees';
 import { formatMoney } from '@/lib/money';
 import { cn } from '@/lib/utils';
 
@@ -33,13 +34,14 @@ type CheckoutOrder = {
     fees: number;
     total: number;
     promo_code: string | null;
+    promo_discount: { type: 'percent' | 'fixed'; value: number } | null;
 };
 
 type Question = { id: number; label: string; type: 'text' | 'select' | 'checkbox' | 'phone' | 'email'; options: string[]; is_required: boolean; per_attendee: boolean };
 
 type CheckoutProps = {
     order: CheckoutOrder;
-    event: { slug: string; title: string; starts_at: string | null; venue: string | null; city: string | null; is_online: boolean; requires_phone_otp: boolean; requires_attendee_names: boolean; requires_id_check: boolean; max_per_buyer: number | null };
+    event: { slug: string; title: string; starts_at: string | null; ends_at: string | null; venue: string | null; city: string | null; is_online: boolean; requires_phone_otp: boolean; requires_attendee_names: boolean; requires_id_check: boolean; max_per_buyer: number | null };
     questions: Question[];
     phoneVerified: boolean;
     gateways: Gateway[];
@@ -101,6 +103,38 @@ function QuestionInput({ question, id, value, error, onChange }: { question: Que
                 />
             )}
         </Field>
+    );
+}
+
+/** How the promo discount adds up. It comes off each ticket's price, and fees are charged on what is left. */
+function DiscountDetails({ order }: { order: CheckoutOrder }) {
+    const { t, locale } = useTrans();
+    const money = (paisa: number) => formatMoney(paisa, { locale });
+
+    // Seated tickets have one line per seat, so the same seat type is added up.
+    const discounted = new Map<string, { name: string; quantity: number; each: number }>();
+
+    for (const line of order.lines.filter((item) => item.unit_discount > 0)) {
+        const key = `${line.name}-${line.unit_discount}`;
+        const quantity = (discounted.get(key)?.quantity ?? 0) + line.quantity;
+        discounted.set(key, { name: line.name, quantity, each: line.unit_discount });
+    }
+
+    return (
+        <div className="mt-1 space-y-0.5 text-xs text-muted-foreground tabular-nums">
+            {order.promo_discount && (
+                <p>
+                    {order.promo_discount.type === 'percent'
+                        ? t(':percent off each ticket price, before fees:', { percent: formatBps(order.promo_discount.value) })
+                        : t(':amount off each ticket price, before fees:', { amount: money(order.promo_discount.value) })}
+                </p>
+            )}
+            {[...discounted].map(([key, { name, quantity, each }]) => (
+                <p key={key}>
+                    {name}: {quantity} × {money(each)} = {money(each * quantity)}
+                </p>
+            ))}
+        </div>
     );
 }
 
@@ -400,7 +434,7 @@ export default function CheckoutShow({ order, event, questions, phoneVerified, g
                         <h2 className="font-semibold">{event.title}</h2>
                         {event.starts_at && (
                             <p className="mt-1 text-sm text-muted-foreground">
-                                {formatEventDate(event.starts_at, locale)} · {formatTime(event.starts_at, locale)}
+                                {formatDateRange(event.starts_at, event.ends_at, locale)}
                                 {event.is_online ? ` · ${t('Online event')}` : event.venue ? ` · ${event.venue}` : ''}
                             </p>
                         )}
@@ -416,11 +450,14 @@ export default function CheckoutShow({ order, event, questions, phoneVerified, g
                                 </li>
                             ))}
                             {order.discount > 0 && (
-                                <li className="flex justify-between gap-4 text-success">
-                                    <span>
-                                        {t('Promo')} {order.promo_code}
-                                    </span>
-                                    <span className="tabular-nums">−{formatMoney(order.discount, { locale })}</span>
+                                <li>
+                                    <div className="flex justify-between gap-4 text-success">
+                                        <span>
+                                            {t('Promo')} {order.promo_code}
+                                        </span>
+                                        <span className="tabular-nums">−{formatMoney(order.discount, { locale })}</span>
+                                    </div>
+                                    <DiscountDetails order={order} />
                                 </li>
                             )}
                             {order.fees > 0 && (

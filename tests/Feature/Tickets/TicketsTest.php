@@ -3,6 +3,7 @@
 namespace Tests\Feature\Tickets;
 
 use App\Enums\TicketStatus;
+use App\Mail\TicketsMail;
 use App\Models\Event;
 use App\Models\Payment;
 use App\Models\SmsLog;
@@ -50,6 +51,23 @@ class TicketsTest extends TestCase
         $response = $this->get(TicketLinks::orderPdf($order))->assertOk()->assertHeader('Content-Type', 'application/pdf');
 
         $this->assertStringStartsWith('%PDF', $response->getContent());
+    }
+
+    public function test_ticket_link_downloads_that_ticket_as_pdf(): void
+    {
+        $ticket = $this->paidOrder(2)->tickets()->first();
+
+        $response = $this->get(TicketLinks::ticketPdf($ticket))->assertOk()->assertHeader('Content-Type', 'application/pdf');
+
+        $this->assertStringStartsWith('%PDF', $response->getContent());
+    }
+
+    public function test_a_single_ticket_email_attaches_its_pdf(): void
+    {
+        $ticket = $this->paidOrder()->tickets()->sole();
+        $mail = new TicketsMail($ticket->event, collect([$ticket]), $ticket->order->reference, TicketLinks::ticket($ticket));
+
+        $this->assertStringStartsWith('%PDF', $mail->attachments()[0]->attachWith(fn ($path) => '', fn ($data) => $data()));
     }
 
     public function test_my_tickets_lists_tickets_after_proving_the_phone(): void

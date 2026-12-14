@@ -14,6 +14,19 @@ export function formatTime(iso: string, locale: Locale): string {
     return new Intl.DateTimeFormat(intl(locale), { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: TIMEZONE }).format(new Date(iso));
 }
 
+/** Start and end in one line. The end repeats the date only when it is on another day. */
+export function formatDateRange(startsAt: string, endsAt: string | null | undefined, locale: Locale): string {
+    const moment = (iso: string) => `${formatEventDate(iso, locale)} · ${formatTime(iso, locale)}`;
+
+    if (!endsAt) {
+        return moment(startsAt);
+    }
+
+    const endsSameDay = formatLongDate(startsAt, locale) === formatLongDate(endsAt, locale);
+
+    return `${moment(startsAt)} – ${endsSameDay ? formatTime(endsAt, locale) : moment(endsAt)}`;
+}
+
 export function dateParts(iso: string, locale: Locale): { day: string; month: string } {
     const date = new Date(iso);
 

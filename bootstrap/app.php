@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureFeatureIsEnabled;
 use App\Http\Middleware\EnsureOrganizerOnboarded;
 use App\Http\Middleware\EnsurePhoneIsVerified;
 use App\Http\Middleware\EnsureScannerDevice;
@@ -40,6 +41,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'phone.verified' => EnsurePhoneIsVerified::class,
             'password.confirm-if-set' => RequirePasswordIfSet::class,
             'two-factor' => EnsureTwoFactorEnabled::class,
+            'feature' => EnsureFeatureIsEnabled::class,
             'organizer' => EnsureOrganizerOnboarded::class,
             'scanner.device' => EnsureScannerDevice::class,
         ]);

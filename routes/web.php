@@ -164,16 +164,19 @@ Route::middleware(['auth', 'phone.verified'])->group(function () {
 
             Route::get('/attendees', [AttendeeController::class, 'index'])->name('attendees.index');
             Route::get('/events/{event:ulid}/attendees.csv', [AttendeeController::class, 'export'])->name('attendees.export');
+            Route::get('/events/{event:ulid}/attendees.xlsx', [AttendeeController::class, 'exportExcel'])->name('attendees.export-excel');
             Route::post('/events/{event:ulid}/messages/quote', [AttendeeController::class, 'quote'])->name('attendees.quote');
             Route::post('/events/{event:ulid}/messages', [AttendeeController::class, 'message'])->middleware('throttle:5,10')->name('attendees.message');
 
             Route::get('/promo-codes', [PromoCodeController::class, 'index'])->name('promo-codes.index');
             Route::post('/promo-codes/{promoCode}/toggle', [PromoCodeController::class, 'toggle'])->name('promo-codes.toggle');
 
-            Route::get('/payouts', [PayoutController::class, 'index'])->name('payouts.index');
-            Route::post('/payouts', [PayoutController::class, 'store'])->middleware('throttle:5,10')->name('payouts.store');
-            Route::post('/payouts/account', [PayoutController::class, 'storeAccount'])->middleware('throttle:5,10')->name('payouts.account.store');
-            Route::get('/settlements/{settlement:ulid}/statement', [PayoutController::class, 'statement'])->name('settlements.statement');
+            Route::middleware('feature:organizer_payouts')->group(function () {
+                Route::get('/payouts', [PayoutController::class, 'index'])->name('payouts.index');
+                Route::post('/payouts', [PayoutController::class, 'store'])->middleware('throttle:5,10')->name('payouts.store');
+                Route::post('/payouts/account', [PayoutController::class, 'storeAccount'])->middleware('throttle:5,10')->name('payouts.account.store');
+                Route::get('/settlements/{settlement:ulid}/statement', [PayoutController::class, 'statement'])->name('settlements.statement');
+            });
             Route::get('/team', [TeamController::class, 'index'])->name('team');
             Route::post('/team/invitations', [TeamController::class, 'invite'])->name('team.invite');
             Route::delete('/team/invitations/{invitation}', [TeamController::class, 'destroyInvitation'])->name('team.invitations.destroy');
@@ -212,13 +215,15 @@ Route::middleware(['auth', 'phone.verified'])->group(function () {
             Route::get('/venues/{venue}/seat-maps/{seatMap}', [SeatMapController::class, 'edit'])->name('seat-maps.edit');
             Route::put('/venues/{venue}/seat-maps/{seatMap}', [SeatMapController::class, 'update'])->name('seat-maps.update');
 
-            Route::get('/billing', [BillingController::class, 'index'])->name('billing');
-            Route::post('/billing/plan', [BillingController::class, 'changePlan'])->name('billing.plan');
-            Route::delete('/billing/scheduled-change', [BillingController::class, 'cancelScheduledChange'])->name('billing.scheduled.destroy');
-            Route::get('/billing/invoices/{invoice}', [BillingController::class, 'showInvoice'])->name('billing.invoices.show');
-            Route::post('/billing/invoices/{invoice}/checkout', [BillingController::class, 'checkout'])->middleware('throttle:10,1')->name('billing.invoices.checkout');
-            Route::get('/billing/invoices/{invoice}/return/{gateway}', [BillingController::class, 'handleReturn'])->name('billing.invoices.return');
-            Route::get('/billing/invoices/{invoice}/download', [BillingController::class, 'download'])->name('billing.invoices.download');
+            Route::middleware('feature:organizer_billing')->group(function () {
+                Route::get('/billing', [BillingController::class, 'index'])->name('billing');
+                Route::post('/billing/plan', [BillingController::class, 'changePlan'])->name('billing.plan');
+                Route::delete('/billing/scheduled-change', [BillingController::class, 'cancelScheduledChange'])->name('billing.scheduled.destroy');
+                Route::get('/billing/invoices/{invoice}', [BillingController::class, 'showInvoice'])->name('billing.invoices.show');
+                Route::post('/billing/invoices/{invoice}/checkout', [BillingController::class, 'checkout'])->middleware('throttle:10,1')->name('billing.invoices.checkout');
+                Route::get('/billing/invoices/{invoice}/return/{gateway}', [BillingController::class, 'handleReturn'])->name('billing.invoices.return');
+                Route::get('/billing/invoices/{invoice}/download', [BillingController::class, 'download'])->name('billing.invoices.download');
+            });
         });
     });
 

@@ -29,9 +29,9 @@ function SidebarNav() {
               ]
             : []),
         { route: 'organizer.check-in.index', match: 'organizer.check-in.*', label: t('Check-in'), icon: ScanLine },
-        ...(canBill ? [{ route: 'organizer.payouts.index', match: 'organizer.payouts.*', label: t('Payouts'), icon: Wallet }] : []),
+        ...(canBill && organization?.features.payouts ? [{ route: 'organizer.payouts.index', match: 'organizer.payouts.*', label: t('Payouts'), icon: Wallet }] : []),
         { route: 'organizer.team', label: t('Team'), icon: Users },
-        ...(canBill ? [{ route: 'organizer.billing', label: t('Billing'), icon: CreditCard }] : []),
+        ...(canBill && organization?.features.billing ? [{ route: 'organizer.billing', label: t('Billing'), icon: CreditCard }] : []),
         ...(organization?.role === 'owner' || organization?.role === 'manager'
             ? [{ route: 'organizer.details', label: t('Organizer details'), icon: Store }]
             : []),
@@ -74,14 +74,17 @@ function VerificationBanner() {
     }
 
     const rejected = organization.kyc_status === 'rejected';
+    const payouts = organization.features.payouts;
+    const rejectedText = payouts ? t('We could not verify your documents. Fix them to unlock payouts.') : t('We could not verify your documents. Please fix them.');
+    const reviewText = payouts
+        ? t('We are reviewing your documents. You can create events now; payouts start once you are verified.')
+        : t('We are reviewing your documents. You can create events now.');
 
     return (
         <div className={cn('flex flex-wrap items-center gap-3 border-b px-4 py-3 text-sm sm:px-6', rejected ? 'bg-destructive/10' : 'bg-warning/15')} role="status">
             {rejected ? <ShieldAlert className="size-4 shrink-0 text-destructive" aria-hidden /> : <Clock className="size-4 shrink-0" aria-hidden />}
             <p className="flex-1">
-                {rejected
-                    ? t('We could not verify your documents. Fix them to unlock payouts.')
-                    : t('We are reviewing your documents. You can create events now; payouts start once you are verified.')}
+                {rejected ? rejectedText : reviewText}
             </p>
             {rejected && (
                 <Link href={`${route('organizer.details')}#verification`} className="font-semibold text-destructive hover:underline">
@@ -122,16 +125,18 @@ export default function OrganizerLayout({ children, title }: { children: ReactNo
                         </div>
                     )}
                     <SidebarNav />
-                    <div className="mt-auto rounded-xl border bg-card p-4 text-sm">
-                        <p className="font-semibold">{t(':plan plan', { plan: organization?.plan ?? 'Starter' })}</p>
-                        <p className="mt-1 text-muted-foreground">{t('Upgrade for seat maps and faster payouts.')}</p>
-                        <Link
-                            href={organization?.role === 'owner' || organization?.role === 'finance' ? route('organizer.billing') : route('pricing')}
-                            className="mt-3 inline-block font-semibold text-primary hover:underline"
-                        >
-                            {t('Compare plans')}
-                        </Link>
-                    </div>
+                    {organization?.features.billing && (
+                        <div className="mt-auto rounded-xl border bg-card p-4 text-sm">
+                            <p className="font-semibold">{t(':plan plan', { plan: organization.plan ?? 'Starter' })}</p>
+                            <p className="mt-1 text-muted-foreground">{t('Upgrade for seat maps and faster payouts.')}</p>
+                            <Link
+                                href={organization.role === 'owner' || organization.role === 'finance' ? route('organizer.billing') : route('pricing')}
+                                className="mt-3 inline-block font-semibold text-primary hover:underline"
+                            >
+                                {t('Compare plans')}
+                            </Link>
+                        </div>
+                    )}
                 </aside>
 
                 <div className="flex min-w-0 flex-col">

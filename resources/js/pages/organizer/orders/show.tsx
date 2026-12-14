@@ -80,7 +80,7 @@ function RefundDialog({ order, open, onOpenChange }: { order: Order; open: boole
                             <input type="checkbox" className="mt-0.5 size-4 accent-primary" checked={form.data.include_fees} onChange={(e) => form.setData('include_fees', e.target.checked)} />
                             <span>
                                 {t('Also refund the booking fees (:amount)', { amount: formatMoney(fees, { locale }) })}
-                                <span className="block text-muted-foreground">{t('Fees come out of your payout, not the buyer\'s refund.')}</span>
+                                <span className="block text-muted-foreground">{t('Fees come out of your earnings, not the buyer\'s refund.')}</span>
                             </span>
                         </label>
                     )}
@@ -233,7 +233,7 @@ export default function OrderShow({ order, canRefund }: { order: Order; canRefun
                                     {money(order.amounts.total)}
                                 </Row>
                                 {order.amounts.refunded > 0 && <Row label={t('Refunded')}>−{money(order.amounts.refunded)}</Row>}
-                                <Row label={t('Your payout from this order')} strong>
+                                <Row label={t('Your earnings from this order')} strong>
                                     {money(order.amounts.organizer_net)}
                                 </Row>
                             </dl>

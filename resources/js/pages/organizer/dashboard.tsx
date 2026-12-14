@@ -1,4 +1,4 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import { Banknote, CalendarDays, Plus, ScanLine, Ticket, TrendingUp } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { BarChart } from '@/components/organizer/bar-chart';
@@ -9,6 +9,7 @@ import { useTrans } from '@/hooks/use-trans';
 import OrganizerLayout from '@/layouts/organizer-layout';
 import { formatEventDate, formatTime } from '@/lib/dates';
 import { formatMoney } from '@/lib/money';
+import type { SharedProps } from '@/types';
 
 interface Props {
     kpis: {
@@ -33,6 +34,7 @@ function shortDate(date: string, locale: 'en' | 'bn'): string {
 
 export default function OrganizerDashboard({ kpis, daily, ticketTypes, upcoming, recentOrders }: Props) {
     const { t, locale } = useTrans();
+    const showPayouts = usePage<SharedProps>().props.organization?.features.payouts;
     const change = kpis.sales_yesterday > 0 ? Math.round(((kpis.sales_today - kpis.sales_yesterday) / kpis.sales_yesterday) * 100) : null;
     const thirtyDayTickets = daily.reduce((sum, day) => sum + day.tickets, 0);
 
@@ -54,7 +56,11 @@ export default function OrganizerDashboard({ kpis, daily, ticketTypes, upcoming,
                         delta={{ value: t(':percent% of capacity', { percent: kpis.upcoming_capacity ? Math.round((kpis.upcoming_sold / kpis.upcoming_capacity) * 100) : 0 }), positive: true }}
                         icon={<Ticket />}
                     />
-                    <StatCard label={t('Available to pay out')} value={formatMoney(kpis.available_payout, { locale })} delta={{ value: t('Your earnings, 30 days: :amount', { amount: formatMoney(kpis.revenue_30_days, { locale }) }), positive: true }} icon={<Banknote />} />
+                    {showPayouts ? (
+                        <StatCard label={t('Available to pay out')} value={formatMoney(kpis.available_payout, { locale })} delta={{ value: t('Your earnings, 30 days: :amount', { amount: formatMoney(kpis.revenue_30_days, { locale }) }), positive: true }} icon={<Banknote />} />
+                    ) : (
+                        <StatCard label={t('Your earnings, 30 days')} value={formatMoney(kpis.revenue_30_days, { locale })} icon={<Banknote />} />
+                    )}
                     <StatCard label={t('Checked in today')} value={kpis.checked_in_today.toLocaleString()} icon={<ScanLine />} />
                 </div>
 

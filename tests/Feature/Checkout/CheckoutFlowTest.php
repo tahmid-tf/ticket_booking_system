@@ -227,6 +227,9 @@ class CheckoutFlowTest extends TestCase
         $order->refresh();
         $this->assertSame(20_000, $order->discount);
         $this->assertLessThan($totalBefore, $order->total);
+        $this->get(route('checkout.show', $order))->assertInertia(fn (Assert $page) => $page
+            ->where('order.promo_discount', ['type' => 'percent', 'value' => 2000])
+            ->where('order.lines.0.unit_discount', 10_000));
     }
 
     public function test_unknown_promo_code_is_rejected(): void

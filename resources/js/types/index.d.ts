@@ -17,6 +17,7 @@ export interface CurrentOrganization {
     kyc_status: 'pending' | 'verified' | 'rejected';
     role: 'owner' | 'manager' | 'finance' | 'scanner' | null;
     plan: string | null;
+    features: { payouts: boolean; billing: boolean };
 }
 
 export interface Brand {

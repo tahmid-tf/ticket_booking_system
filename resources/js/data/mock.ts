@@ -261,6 +261,7 @@ export function toCard(event: MockEvent): EventCardData {
         slug: event.slug,
         title: event.title,
         starts_at: event.startsAt,
+        ends_at: null,
         venue: event.venue,
         city: { slug: event.city.toLowerCase(), name: event.city },
         is_online: false,

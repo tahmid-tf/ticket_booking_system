@@ -2,7 +2,7 @@ import JsBarcode from 'jsbarcode';
 import { QRCodeSVG } from 'qrcode.react';
 import { useEffect, useRef, useState } from 'react';
 import { useTrans } from '@/hooks/use-trans';
-import { formatEventDate, formatTime } from '@/lib/dates';
+import { formatDateRange } from '@/lib/dates';
 import { currentStep, ROTATING_STEP_SECONDS, rotatingPayload } from '@/lib/rotating-code';
 
 /** A ticket as the server sends it (TicketPassResource). */
@@ -99,9 +99,7 @@ export function TicketPass({ ticket }: { ticket: TicketPassData }) {
             <div className="bg-primary px-6 py-5 text-primary-foreground">
                 <p className="text-xs font-semibold tracking-wider uppercase opacity-80">{ticket.ticket_type}</p>
                 <h3 className="mt-1 text-lg leading-snug font-bold">{ticket.event_title}</h3>
-                <p className="mt-1 text-sm opacity-90">
-                    {formatEventDate(ticket.starts_at, locale)} · {formatTime(ticket.starts_at, locale)}
-                </p>
+                <p className="mt-1 text-sm opacity-90">{formatDateRange(ticket.starts_at, ticket.ends_at, locale)}</p>
             </div>
 
             <dl className="grid grid-cols-2 gap-x-4 gap-y-3 px-6 py-5 text-sm">

@@ -25,6 +25,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Inertia\Testing\AssertableInertia as Assert;
+use OpenSpout\Reader\XLSX\Reader;
 use Tests\TestCase;
 
 class AttendeesTest extends TestCase
@@ -61,6 +62,24 @@ class AttendeesTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page->has('tickets.data', 1)->where('tickets.data.0.holder', 'Nusrat Jahan'));
     }
 
+    public function test_the_list_shows_who_is_checked_in_and_who_is_not(): void
+    {
+        $this->ticket(['holder_name' => 'Inside', 'status' => TicketStatus::Used, 'checked_in_at' => now()]);
+        $this->ticket(['holder_name' => 'Waiting']);
+        $this->ticket(['holder_name' => 'Waiting too']);
+        $this->ticket(['holder_name' => 'Refunded', 'status' => TicketStatus::Void]);
+
+        $this->actingAs($this->manager)
+            ->get(route('organizer.attendees.index', ['status' => 'valid']))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('checkIns', ['checked_in' => 1, 'not_checked_in' => 2])
+                ->has('tickets.data', 2)
+                ->where('tickets.data.0.holder', 'Waiting'));
+
+        $this->get(route('organizer.attendees.index', ['status' => 'used']))
+            ->assertInertia(fn (Assert $page) => $page->has('tickets.data', 1)->where('tickets.data.0.holder', 'Inside'));
+    }
+
     public function test_the_csv_export_includes_answers_and_neutralises_formulas(): void
     {
         $ticket = $this->ticket(['holder_name' => '=HYPERLINK("http://evil")']);
@@ -74,12 +93,46 @@ class AttendeesTest extends TestCase
         $this->assertStringContainsString("'=HYPERLINK", $csv);
     }
 
+    public function test_the_excel_export_follows_the_filter_and_keeps_every_cell_as_text(): void
+    {
+        $this->ticket(['holder_name' => '=HYPERLINK("http://evil")', 'holder_phone' => '+8801711111111']);
+        $this->ticket(['holder_name' => 'Inside', 'status' => TicketStatus::Used, 'checked_in_at' => now()]);
+
+        $content = $this->actingAs($this->manager)
+            ->get(route('organizer.attendees.export-excel', ['event' => $this->event->ulid, 'status' => 'valid']))
+            ->assertOk()
+            ->assertDownload()
+            ->streamedContent();
+
+        $path = tempnam(sys_get_temp_dir(), 'attendees');
+        file_put_contents($path, $content);
+        $reader = new Reader;
+        $reader->open($path);
+        $rows = [];
+        foreach ($reader->getSheetIterator() as $sheet) {
+            foreach ($sheet->getRowIterator() as $row) {
+                $rows[] = $row;
+            }
+        }
+        $reader->close();
+        $sheetXml = file_get_contents('zip://'.$path.'#xl/worksheets/sheet1.xml');
+        unlink($path);
+
+        $this->assertCount(2, $rows);
+        $this->assertStringContainsString('HYPERLINK', $sheetXml);
+        $this->assertStringNotContainsString('<f>', $sheetXml);
+        $this->assertSame('=HYPERLINK("http://evil")', $rows[1]->toArray()[0]);
+        $this->assertSame('+8801711111111', $rows[1]->toArray()[1]);
+        $this->assertSame('Not checked in', $rows[1]->toArray()[6]);
+    }
+
     public function test_gate_staff_cannot_export_attendees(): void
     {
         $scanner = User::factory()->create();
         $this->organization->members()->attach($scanner, ['role' => OrganizationRole::Scanner]);
 
         $this->actingAs($scanner)->get(route('organizer.attendees.export', $this->event->ulid))->assertForbidden();
+        $this->get(route('organizer.attendees.export-excel', $this->event->ulid))->assertForbidden();
     }
 
     public function test_an_sms_quote_counts_unique_phones_parts_allowance_and_vat(): void
