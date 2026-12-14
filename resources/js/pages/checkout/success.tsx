@@ -12,7 +12,7 @@ import { cn } from '@/lib/utils';
 
 type OrderStatus = 'pending' | 'paid' | 'failed' | 'cancelled' | 'refunded' | 'partially_refunded';
 
-type OrderTicket = { ulid: string; type: string; seat: string | null; holder: string | null; short_code: string; status: string };
+type OrderTicket = { ulid: string; type: string; seat: string | null; holder: string | null; number: string; status: string };
 
 type OrderPageProps = {
     order: {
@@ -161,7 +161,7 @@ export default function OrderShow({ order, event }: OrderPageProps) {
                                     {ticket.seat && <span className="text-muted-foreground"> · {ticket.seat}</span>}
                                 </p>
                                 <p className="truncate text-sm text-muted-foreground">
-                                    {ticket.holder} · <span className="font-mono tabular-nums">{ticket.short_code}</span>
+                                    <span className="font-mono font-semibold text-foreground">{ticket.number}</span> · {ticket.holder}
                                 </p>
                             </div>
                             {ticket.status !== 'valid' && <Badge variant="secondary">{ticket.status === 'void' ? t('Refunded') : ticket.status}</Badge>}

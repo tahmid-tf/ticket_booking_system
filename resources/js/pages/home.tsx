@@ -1,4 +1,4 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { ArrowRight, BadgeCheck, CalendarX, Calculator, LocateFixed, QrCode, ScanLine, Megaphone, ShieldCheck, Wallet, X, Zap } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
@@ -11,6 +11,7 @@ import { useTrans } from '@/hooks/use-trans';
 import PublicLayout from '@/layouts/public-layout';
 import type { CategoryCount, CategoryOption, CityOption, EventCardData } from '@/lib/discovery';
 import { cn } from '@/lib/utils';
+import type { SharedProps } from '@/types';
 
 type Feed = {
     featured: EventCardData[];
@@ -115,6 +116,7 @@ function nearestCity(cities: CityOption[], latitude: number, longitude: number):
 
 export default function Home({ feed, city, cities, banner }: HomeProps) {
     const { t } = useTrans();
+    const showPricing = usePage<SharedProps>().props.show_pricing;
     const [locating, setLocating] = useState(false);
 
     const chooseCity = (slug: string | null) => {
@@ -204,7 +206,7 @@ export default function Home({ feed, city, cities, banner }: HomeProps) {
                         title={t('No upcoming events yet')}
                         body={t('New events are added every day. Check back soon, or list your own.')}
                         action={
-                            <Link href={route('pricing')} className={cn(buttonVariants({ variant: 'outline' }))}>
+                            <Link href={route(showPricing ? 'pricing' : 'organizer.register')} className={cn(buttonVariants({ variant: 'outline' }))}>
                                 {t('Sell tickets')}
                             </Link>
                         }
@@ -279,12 +281,22 @@ export default function Home({ feed, city, cities, banner }: HomeProps) {
                     <div className="grid gap-10 p-8 sm:p-12 lg:grid-cols-2 lg:items-center">
                         <div>
                             <p className="text-sm font-semibold tracking-wider text-primary uppercase">{t('For organizers')}</p>
-                            <h2 className="mt-3 text-3xl font-bold tracking-tight text-balance sm:text-4xl">{t('Know your payout before you sell a single ticket.')}</h2>
-                            <p className="mt-4 text-background/70">{t('Publish in minutes, see every fee upfront, scan entries offline and get paid fast.')}</p>
+                            <h2 className="mt-3 text-3xl font-bold tracking-tight text-balance sm:text-4xl">{showPricing ? t('Know your payout before you sell a single ticket.') : t('Sell tickets to your next event.')}</h2>
+                            <p className="mt-4 text-background/70">
+                                {showPricing
+                                    ? t('Publish in minutes, see every fee upfront, scan entries offline and get paid fast.')
+                                    : t('Publish in minutes, see every fee upfront and check people in with your phone.')}
+                            </p>
                             <div className="mt-8 flex flex-wrap gap-3">
-                                <Link href={route('pricing')} className={cn(buttonVariants({ size: 'lg' }))}>
-                                    <Calculator /> {t('Calculate my payout')}
-                                </Link>
+                                {showPricing ? (
+                                    <Link href={route('pricing')} className={cn(buttonVariants({ size: 'lg' }))}>
+                                        <Calculator /> {t('Calculate my payout')}
+                                    </Link>
+                                ) : (
+                                    <Link href={route('organizer.register')} className={cn(buttonVariants({ size: 'lg' }))}>
+                                        {t('Start selling')}
+                                    </Link>
+                                )}
                                 <Link href={route('organizer.dashboard')} className={cn(buttonVariants({ size: 'lg', variant: 'ghost' }), 'text-background hover:bg-background/10 hover:text-background')}>
                                     {t('See the dashboard')}
                                 </Link>
@@ -293,9 +305,9 @@ export default function Home({ feed, city, cities, banner }: HomeProps) {
                         <ul className="grid gap-3 sm:grid-cols-2">
                             {[
                                 { icon: Zap, label: t('Live in 10 minutes') },
-                                { icon: BadgeCheck, label: t('Public, fair pricing') },
-                                { icon: ScanLine, label: t('Offline gate scanning') },
-                                { icon: Wallet, label: t('Payouts in days, not weeks') },
+                                showPricing ? { icon: BadgeCheck, label: t('Public, fair pricing') } : { icon: QrCode, label: t('Live QR tickets') },
+                                { icon: ScanLine, label: t('Check-in with any phone') },
+                                showPricing ? { icon: Wallet, label: t('Payouts in days, not weeks') } : { icon: BadgeCheck, label: t('Promo codes') },
                             ].map(({ icon: Icon, label }) => (
                                 <li key={label} className="flex items-center gap-3 rounded-2xl bg-background/5 p-4 ring-1 ring-background/10">
                                     <Icon className="size-5 text-primary" aria-hidden />

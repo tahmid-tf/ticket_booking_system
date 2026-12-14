@@ -33,10 +33,11 @@ export interface SharedProps {
     footer_pages: { slug: string; title: string }[];
     impersonating: { name: string } | null;
     realtime: boolean;
+    show_pricing: boolean;
     locale: Locale;
     locales: Record<Locale, string>;
     translations: Record<string, string>;
-    flash: { success: string | null; error: string | null; status: string | null };
+    flash: { success: string | null; error: string | null; info: string | null; status: string | null };
     organization?: CurrentOrganization;
     [key: string]: unknown;
 }

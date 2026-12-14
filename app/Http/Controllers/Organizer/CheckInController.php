@@ -13,7 +13,9 @@ use App\Models\ScanLog;
 use App\Models\ScannerDevice;
 use App\Models\Ticket;
 use App\Models\TicketType;
+use App\Support\Scanning\CheckInDesk;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -52,7 +54,7 @@ class CheckInController extends Controller
                 'tickets_total' => (int) $event->tickets_total,
                 'checked_in' => (int) $event->checked_in,
             ]),
-            'devices' => $organization->scannerDevices()->with('user:id,name')->latest()->get()->map(fn (ScannerDevice $device) => [
+            'devices' => ! config('features.device_scanner') ? null : $organization->scannerDevices()->with('user:id,name')->latest()->get()->map(fn (ScannerDevice $device) => [
                 'ulid' => $device->ulid,
                 'name' => $device->name,
                 'registered_by' => $device->user?->name,
@@ -60,7 +62,7 @@ class CheckInController extends Controller
                 'revoked' => $device->isRevoked(),
             ]),
             'canManage' => $request->user()->can('manageEvents', $organization),
-            'scanUrl' => route('scan'),
+            'scanUrl' => config('features.device_scanner') ? route('scan') : null,
         ]);
     }
 
@@ -70,12 +72,65 @@ class CheckInController extends Controller
 
         return Inertia::render('organizer/check-in/show', [
             'event' => ['ulid' => $event->ulid, 'title' => $event->title, 'starts_at' => $event->starts_at?->toIso8601String()],
-            'gates' => $event->gates()->orderBy('name')->get()->map(fn (EntryGate $gate) => ['id' => $gate->id, 'name' => $gate->name, 'ticket_type_ids' => $gate->ticket_type_ids]),
+            'gates' => config('features.gates') ? $event->gates()->orderBy('name')->get()->map(fn (EntryGate $gate) => ['id' => $gate->id, 'name' => $gate->name, 'ticket_type_ids' => $gate->ticket_type_ids]) : null,
             'ticketTypes' => $event->ticketTypes()->get(['id', 'name'])->map(fn (TicketType $type) => ['id' => $type->id, 'name' => $type->name]),
             'stats' => fn () => $this->stats($event),
             'canManage' => $request->user()->can('manageEvents', $organization),
-            'scanUrl' => route('scan'),
+            'canScan' => $this->acceptsScans($event),
+            'scanUrl' => config('features.device_scanner') ? route('scan') : null,
         ]);
+    }
+
+    /**
+     * Check one person in, from a scanned code or a typed ticket number.
+     * A typed number first returns the ticket, for staff to confirm the person.
+     */
+    public function scan(Request $request, Event $event, CheckInDesk $desk): JsonResponse
+    {
+        $this->authorizeEvent($request, $event, 'scanTickets');
+        abort_unless($this->acceptsScans($event), 409);
+
+        $validated = $request->validate([
+            'code' => ['required', 'string', 'max:255'],
+            'confirmed' => ['boolean'],
+        ]);
+
+        $ticket = $desk->findByNumber($event, $validated['code']);
+
+        if ($ticket !== null && ! ($validated['confirmed'] ?? false)) {
+            return response()->json(['result' => 'confirm', 'ticket' => $this->scannedTicket($ticket), 'check_id' => $event->requires_id_check]);
+        }
+
+        $log = $ticket !== null
+            ? $desk->confirm($event, $request->user(), $ticket)
+            : $desk->scan($event, $request->user(), $validated['code']);
+
+        return response()->json([
+            'result' => $log->result->value,
+            'ticket' => $log->ticket !== null && $log->result !== ScanResult::WrongEvent ? $this->scannedTicket($log->ticket) : null,
+            'check_id' => $event->requires_id_check,
+        ]);
+    }
+
+    private function acceptsScans(Event $event): bool
+    {
+        return in_array($event->status, [EventStatus::Published, EventStatus::Ended], true);
+    }
+
+    /**
+     * @return array{number: string|null, holder: string|null, type: string|null, seat: string|null, checked_in_at: string|null}
+     */
+    private function scannedTicket(Ticket $ticket): array
+    {
+        $ticket->loadMissing(['ticketType:id,name', 'seat:id,label']);
+
+        return [
+            'number' => $ticket->number,
+            'holder' => $ticket->holder_name,
+            'type' => $ticket->ticketType?->name,
+            'seat' => $ticket->seat?->label,
+            'checked_in_at' => $ticket->checked_in_at?->toIso8601String(),
+        ];
     }
 
     public function storeGate(Request $request, Event $event): RedirectResponse
@@ -152,14 +207,15 @@ class CheckInController extends Controller
             'by_gate' => $byGate->map(fn ($total, $gateId) => ['name' => $gateNames[$gateId] ?? __('Any gate'), 'count' => (int) $total])->sortByDesc('count')->values()->all(),
             'rate' => $this->entryRate($event),
             'recent' => ScanLog::where('event_id', $event->id)
-                ->with(['ticket:id,holder_name', 'gate:id,name', 'device:id,name'])
+                ->with(['ticket:id,number,holder_name', 'gate:id,name', 'device:id,name', 'user:id,name'])
                 ->latest('scanned_at')->latest('id')->limit(12)->get()
                 ->map(fn (ScanLog $log) => [
                     'ulid' => $log->ulid,
                     'result' => $log->result->value,
+                    'number' => $log->ticket?->number,
                     'holder' => $log->ticket?->holder_name,
                     'gate' => $log->gate?->name,
-                    'device' => $log->device?->name,
+                    'device' => $log->device?->name ?? $log->user?->name,
                     'was_offline' => $log->was_offline,
                     'scanned_at' => $log->scanned_at->toIso8601String(),
                 ])->all(),

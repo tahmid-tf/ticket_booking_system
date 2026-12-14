@@ -56,14 +56,23 @@
                 </tr>
                 <tr>
                     <td>
-                        <div class="label">{{ $ticket->seat ? __('Seat') : __('Gate') }}</div>
-                        <div class="value">{{ $ticket->seat?->label ?? (implode(', ', $item['gates']) ?: __('Any')) }}</div>
+                        <div class="label">{{ __('Ticket number') }}</div>
+                        <div class="value">{{ $ticket->number }}</div>
                     </td>
                     <td>
                         <div class="label">{{ __('Order') }}</div>
                         <div class="value">{{ $ticket->order->reference }}</div>
                     </td>
                 </tr>
+                @if ($ticket->seat || config('features.gates'))
+                    <tr>
+                        <td>
+                            <div class="label">{{ $ticket->seat ? __('Seat') : __('Gate') }}</div>
+                            <div class="value">{{ $ticket->seat?->label ?? (implode(', ', $item['gates']) ?: __('Any')) }}</div>
+                        </td>
+                        <td></td>
+                    </tr>
+                @endif
             </table>
 
             <div class="codes">

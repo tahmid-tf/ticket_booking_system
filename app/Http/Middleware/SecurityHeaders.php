@@ -27,7 +27,7 @@ class SecurityHeaders
             'X-Content-Type-Options' => 'nosniff',
             'X-Frame-Options' => 'DENY',
             'Referrer-Policy' => 'strict-origin-when-cross-origin',
-            'Permissions-Policy' => $this->permissionsPolicy($request),
+            'Permissions-Policy' => $this->permissionsPolicy(),
             'Cross-Origin-Opener-Policy' => 'same-origin',
             'Content-Security-Policy' => $this->contentSecurityPolicy($request, $nonce),
         ];
@@ -45,12 +45,11 @@ class SecurityHeaders
         return $response;
     }
 
-    private function permissionsPolicy(Request $request): string
+    private function permissionsPolicy(): string
     {
-        // The gate scanner needs the camera; the home page asks for location to find nearby events.
-        $camera = $request->is('scan', 'scan/*') ? 'camera=(self)' : 'camera=()';
-
-        return implode(', ', [$camera, 'geolocation=(self)', 'microphone=()', 'payment=()', 'usb=()', 'interest-cohort=()']);
+        // Check-in pages need the camera. Inertia keeps the policy of the first page opened, so it is
+        // allowed on all our own pages; the browser still asks first. Home asks for location to find nearby events.
+        return implode(', ', ['camera=(self)', 'geolocation=(self)', 'microphone=()', 'payment=()', 'usb=()', 'interest-cohort=()']);
     }
 
     private function contentSecurityPolicy(Request $request, string $nonce): string

@@ -1,5 +1,5 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
-import { Download, Phone, Send, Smartphone, Ticket, Wallet, WifiOff } from 'lucide-react';
+import { Download, Phone, Send, Smartphone, Ticket, Wallet } from 'lucide-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { TicketPass, type TicketPassData } from '@/components/ticket-pass';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -215,9 +215,6 @@ export default function TicketsIndex({ tickets, phones, lookupPhone }: TicketsPr
 
             <div className="mx-auto max-w-5xl px-4 py-8">
                 <h1 className="text-2xl font-bold tracking-tight">{t('My tickets')}</h1>
-                <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
-                    <WifiOff className="size-4" aria-hidden /> {t('Open this page once online and your tickets keep working without internet.')}
-                </p>
 
                 {tickets.length === 0 && phones.length === 0 ? (
                     <div className="mt-8">

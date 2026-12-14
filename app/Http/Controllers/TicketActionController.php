@@ -44,7 +44,11 @@ class TicketActionController extends Controller
         TicketWallet::rememberPhone($request, $phone);
         $request->session()->forget('tickets.lookup_phone');
 
-        return redirect()->route('tickets.index');
+        $response = redirect()->route('tickets.index');
+
+        return TicketWallet::hasTickets($phone)
+            ? $response
+            : $response->with('info', __('No tickets available for :phone.', ['phone' => PhoneNumber::mask($phone)]));
     }
 
     public function cancelLookup(Request $request): RedirectResponse

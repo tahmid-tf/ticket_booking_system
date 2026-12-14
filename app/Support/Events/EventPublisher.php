@@ -134,7 +134,7 @@ class EventPublisher
         return DB::transaction(function () use ($event, $actor) {
             $event->loadMissing(['ticketTypes', 'questions', 'promoCodes', 'sessions', 'addons']);
 
-            $copy = $event->replicate(['ulid', 'slug', 'ticket_secret', 'status', 'published_at', 'submitted_at', 'cancelled_at', 'cancellation_reason', 'review_notes', 'fee_snapshot', 'is_featured', 'sales_start_at', 'sales_end_at']);
+            $copy = $event->replicate(['ulid', 'slug', 'ticket_secret', 'ticket_prefix', 'last_ticket_number', 'status', 'published_at', 'submitted_at', 'cancelled_at', 'cancellation_reason', 'review_notes', 'fee_snapshot', 'is_featured', 'sales_start_at', 'sales_end_at']);
             $copy->fill([
                 'title' => __(':title (copy)', ['title' => $event->title]),
                 'slug' => self::uniqueSlug($event->title),

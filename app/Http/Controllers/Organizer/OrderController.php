@@ -104,7 +104,7 @@ class OrderController extends Controller
                 'items' => $order->items->map(fn ($item) => ['name' => $item->ticketType?->name, 'quantity' => $item->quantity, 'unit_price' => $item->unit_price, 'total' => $item->unit_price * $item->quantity]),
                 'tickets' => $order->tickets->map(fn (Ticket $ticket) => [
                     'ulid' => $ticket->ulid,
-                    'short_code' => $ticket->short_code,
+                    'number' => $ticket->number,
                     'type' => $ticket->ticketType?->name,
                     'seat' => $ticket->seat?->label,
                     'holder' => $ticket->holder_name,
@@ -179,7 +179,7 @@ class OrderController extends Controller
             $query->where('reference', strtoupper($search))
                 ->orWhere('buyer_name', 'like', '%'.addcslashes($search, '%_\\').'%')
                 ->orWhere('buyer_email', 'like', '%'.addcslashes($search, '%_\\').'%')
-                ->orWhereHas('tickets', fn (Builder $tickets) => $tickets->where('short_code', $search)->orWhere('holder_name', 'like', '%'.addcslashes($search, '%_\\').'%'));
+                ->orWhereHas('tickets', fn (Builder $tickets) => $tickets->where('short_code', $search)->orWhere('number', $search)->orWhere('holder_name', 'like', '%'.addcslashes($search, '%_\\').'%'));
 
             if (strlen($digits) >= 6) {
                 $query->orWhere('buyer_phone', 'like', '%'.substr($digits, -10));

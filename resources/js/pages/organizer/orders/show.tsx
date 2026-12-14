@@ -23,7 +23,7 @@ interface Order {
     fee_mode: 'pass_on' | 'absorb' | null;
     amounts: { subtotal: number; discount: number; platform_fee: number; gateway_fee: number; vat: number; total: number; organizer_net: number; refunded: number; refundable: number };
     items: { name: string | null; quantity: number; unit_price: number; total: number }[];
-    tickets: { ulid: string; short_code: string; type: string | null; seat: string | null; holder: string | null; phone: string | null; status: string; checked_in_at: string | null }[];
+    tickets: { ulid: string; number: string; type: string | null; seat: string | null; holder: string | null; phone: string | null; status: string; checked_in_at: string | null }[];
     payments: { gateway: string; method: string | null; reference: string | null; amount: number; status: string; at: string }[];
     refunds: { amount: number; includes_fees: boolean; reason: string; status: string; by: string | null; at: string }[];
 }
@@ -147,7 +147,7 @@ export default function OrderShow({ order, canRefund }: { order: Order; canRefun
                                         <tr>
                                             <th scope="col" className="px-5 py-2 font-medium">{t('Holder')}</th>
                                             <th scope="col" className="px-5 py-2 font-medium">{t('Ticket')}</th>
-                                            <th scope="col" className="px-5 py-2 font-medium">{t('Code')}</th>
+                                            <th scope="col" className="px-5 py-2 font-medium">{t('Ticket number')}</th>
                                             <th scope="col" className="px-5 py-2 font-medium">{t('Status')}</th>
                                         </tr>
                                     </thead>
@@ -162,7 +162,7 @@ export default function OrderShow({ order, canRefund }: { order: Order; canRefun
                                                     {ticket.type}
                                                     {ticket.seat && <span className="block text-xs text-muted-foreground">{t('Seat :seat', { seat: ticket.seat })}</span>}
                                                 </td>
-                                                <td className="px-5 py-3 font-mono text-xs">{ticket.short_code}</td>
+                                                <td className="px-5 py-3 font-mono text-xs">{ticket.number}</td>
                                                 <td className="px-5 py-3">
                                                     <TicketStatusBadge status={ticket.status} />
                                                     {ticket.checked_in_at && <span className="block text-xs text-muted-foreground">{when(ticket.checked_in_at)}</span>}

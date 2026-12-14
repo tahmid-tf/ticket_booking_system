@@ -64,7 +64,7 @@ class AttendeeController extends Controller
                     'email' => $ticket->holder_email,
                     'type' => $ticket->ticketType?->name,
                     'seat' => $ticket->seat?->label,
-                    'short_code' => $ticket->short_code,
+                    'number' => $ticket->number,
                     'status' => $ticket->status->value,
                     'checked_in_at' => $ticket->checked_in_at?->toIso8601String(),
                     'order' => $ticket->order ? ['ulid' => $ticket->order->ulid, 'reference' => $ticket->order->reference] : null,
@@ -183,7 +183,7 @@ class AttendeeController extends Controller
      */
     private function exportHeadings(Collection $questions): array
     {
-        return [__('Name'), __('Phone'), __('Email'), __('Ticket type'), __('Seat'), __('Ticket code'), __('Check-in'), __('Checked in at'), __('Order'), ...$questions->pluck('label')->all()];
+        return [__('Name'), __('Phone'), __('Email'), __('Ticket type'), __('Seat'), __('Ticket number'), __('Ticket code'), __('Check-in'), __('Checked in at'), __('Order'), ...$questions->pluck('label')->all()];
     }
 
     /**
@@ -208,6 +208,7 @@ class AttendeeController extends Controller
                     $ticket->holder_email,
                     $ticket->ticketType?->name,
                     $ticket->seat?->label,
+                    $ticket->number,
                     $ticket->short_code,
                     $ticket->status === TicketStatus::Valid ? __('Not checked in') : $ticket->status->getLabel(),
                     $ticket->checked_in_at?->timezone(config('brand.display_timezone'))->format('Y-m-d H:i'),
@@ -279,6 +280,7 @@ class AttendeeController extends Controller
             ->when($filters['search'] !== '', fn (Builder $query) => $query->where(fn (Builder $query) => $query
                 ->where('holder_name', 'like', $like)
                 ->orWhere('holder_email', 'like', $like)
+                ->orWhere('number', $filters['search'])
                 ->orWhere('short_code', $filters['search'])
                 ->when(strlen((string) preg_replace('/\D/', '', $filters['search'])) >= 6, fn (Builder $query) => $query->orWhere('holder_phone', 'like', '%'.substr((string) preg_replace('/\D/', '', $filters['search']), -10)))));
     }

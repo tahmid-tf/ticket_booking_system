@@ -16,4 +16,11 @@ return [
 
     'organizer_billing' => (bool) env('FEATURE_ORGANIZER_BILLING', false),
 
+    'public_pricing' => (bool) env('FEATURE_PUBLIC_PRICING', false),
+
+    'gates' => (bool) env('FEATURE_GATES', false),
+
+    // The older offline scanner for registered gate phones, at /scan. Events check in on their own page instead.
+    'device_scanner' => (bool) env('FEATURE_DEVICE_SCANNER', false),
+
 ];

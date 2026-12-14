@@ -31,11 +31,11 @@ function isCurrent(name: string): boolean {
 
 export default function PublicLayout({ children, hideBottomNav = false }: { children: ReactNode; hideBottomNav?: boolean }) {
     const { t } = useTrans();
-    const { brand, footer_pages } = usePage<SharedProps>().props;
+    const { brand, footer_pages, show_pricing } = usePage<SharedProps>().props;
 
     const nav = [
         { name: 'events.index', label: t('Events') },
-        { name: 'pricing', label: t('Pricing') },
+        ...(show_pricing ? [{ name: 'pricing', label: t('Pricing') }] : []),
         { name: 'organizer.dashboard', label: t('For organizers') },
     ];
 
@@ -43,7 +43,7 @@ export default function PublicLayout({ children, hideBottomNav = false }: { chil
         { name: 'home', label: t('Home'), icon: Home },
         { name: 'events.index', label: t('Explore'), icon: Compass },
         { name: 'tickets.index', label: t('Tickets'), icon: Ticket },
-        { name: 'pricing', label: t('Sell'), icon: User },
+        { name: show_pricing ? 'pricing' : 'organizer.register', label: t('Sell'), icon: User },
     ];
 
     return (
@@ -107,7 +107,9 @@ export default function PublicLayout({ children, hideBottomNav = false }: { chil
                     <div>
                         <h2 className="text-sm font-semibold">{t('Organizers')}</h2>
                         <ul className="mt-3 space-y-2 text-sm text-muted-foreground">
-                            <li><Link href={route('pricing')} className="hover:text-foreground">{t('Pricing & fee calculator')}</Link></li>
+                            {show_pricing && (
+                                <li><Link href={route('pricing')} className="hover:text-foreground">{t('Pricing & fee calculator')}</Link></li>
+                            )}
                             <li><Link href={route('organizer.dashboard')} className="hover:text-foreground">{t('Organizer dashboard')}</Link></li>
                         </ul>
                     </div>

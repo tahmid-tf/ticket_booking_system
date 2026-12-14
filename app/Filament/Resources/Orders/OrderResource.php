@@ -97,7 +97,7 @@ class OrderResource extends Resource
             ]),
             Section::make(__('Tickets'))->schema([
                 RepeatableEntry::make('tickets')->state(fn (Order $record) => $record->tickets()->with('ticketType')->get())->hiddenLabel()->columns(4)->schema([
-                    TextEntry::make('short_code')->label(__('Code'))->fontFamily('mono'),
+                    TextEntry::make('number')->label(__('Ticket number'))->fontFamily('mono'),
                     TextEntry::make('ticketType.name')->label(__('Ticket type')),
                     TextEntry::make('holder_name')->label(__('Holder'))->placeholder('—'),
                     TextEntry::make('status')->badge(),

@@ -9,6 +9,7 @@ use App\Models\Payment;
 use App\Models\SmsLog;
 use App\Models\Ticket;
 use App\Models\TicketTransfer;
+use App\Support\PhoneNumber;
 use App\Support\Tickets\TicketLinks;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
@@ -81,6 +82,19 @@ class TicketsTest extends TestCase
         $this->get(route('tickets.index'))->assertInertia(fn (Assert $page) => $page
             ->has('tickets', 2)
             ->where('tickets.0.order_reference', $order->reference));
+    }
+
+    public function test_a_proven_phone_without_tickets_is_told_so(): void
+    {
+        $this->paidOrder();
+
+        $this->provePhone('01812345678');
+        $this->get(route('tickets.index'))->assertInertia(fn (Assert $page) => $page
+            ->has('tickets', 0)
+            ->where('flash.info', __('No tickets available for :phone.', ['phone' => PhoneNumber::mask('+8801812345678')])));
+
+        $this->provePhone();
+        $this->get(route('tickets.index'))->assertInertia(fn (Assert $page) => $page->has('tickets', 1)->where('flash.info', null));
     }
 
     public function test_a_wrong_lookup_code_reveals_nothing(): void

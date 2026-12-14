@@ -20,7 +20,7 @@ interface TicketRow {
     email: string | null;
     type: string | null;
     seat: string | null;
-    short_code: string;
+    number: string;
     status: string;
     checked_in_at: string | null;
     order: { ulid: string; reference: string } | null;
@@ -292,7 +292,7 @@ export default function AttendeesIndex({ events, event, filters, tickets, checkI
                                 apply({});
                             }}
                         >
-                            <Input aria-label={t('Search attendees')} placeholder={t('Name, phone, email or ticket code')} value={search} onChange={(e) => setSearch(e.target.value)} />
+                            <Input aria-label={t('Search attendees')} placeholder={t('Name, phone, email or ticket number')} value={search} onChange={(e) => setSearch(e.target.value)} />
                             <Button type="submit" variant="outline" aria-label={t('Search')}>
                                 <Search />
                             </Button>
@@ -316,7 +316,7 @@ export default function AttendeesIndex({ events, event, filters, tickets, checkI
                                             <th scope="col" className="px-4 py-2.5 font-medium">{t('Name')}</th>
                                             <th scope="col" className="px-4 py-2.5 font-medium">{t('Contact')}</th>
                                             <th scope="col" className="px-4 py-2.5 font-medium">{t('Ticket')}</th>
-                                            <th scope="col" className="px-4 py-2.5 font-medium">{t('Code')}</th>
+                                            <th scope="col" className="px-4 py-2.5 font-medium">{t('Ticket number')}</th>
                                             <th scope="col" className="px-4 py-2.5 font-medium">{t('Check-in')}</th>
                                             <th scope="col" className="px-4 py-2.5 font-medium">{t('Order')}</th>
                                         </tr>
@@ -333,7 +333,7 @@ export default function AttendeesIndex({ events, event, filters, tickets, checkI
                                                     {ticket.type}
                                                     {ticket.seat && <span className="block text-xs text-muted-foreground">{t('Seat :seat', { seat: ticket.seat })}</span>}
                                                 </td>
-                                                <td className="px-4 py-3 font-mono text-xs">{ticket.short_code}</td>
+                                                <td className="px-4 py-3 font-mono text-xs font-semibold">{ticket.number}</td>
                                                 <td className="px-4 py-3">
                                                     <CheckInStatus ticket={ticket} />
                                                 </td>

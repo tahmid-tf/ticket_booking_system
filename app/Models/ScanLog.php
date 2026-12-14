@@ -51,6 +51,16 @@ class ScanLog extends Model
     }
 
     /**
+     * The team member who scanned the ticket.
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    /**
      * @return BelongsTo<Gate, $this>
      */
     public function gate(): BelongsTo

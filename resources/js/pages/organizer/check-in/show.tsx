@@ -1,6 +1,7 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
-import { ArrowLeft, CheckCircle2, Copy, DoorOpen, ScanLine, Trash2, Users, WifiOff, XCircle } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Clock, Copy, DoorOpen, ScanLine, Trash2, Users, WifiOff, XCircle } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
+import { CheckInScanner, type ScanResult } from '@/components/organizer/check-in-scanner';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/input';
 import { Card, StatCard } from '@/components/ui/primitives';
@@ -16,8 +17,6 @@ interface GateRow {
     ticket_type_ids: number[] | null;
 }
 
-type ScanResult = 'valid' | 'already_used' | 'invalid' | 'wrong_event' | 'void' | 'expired';
-
 interface Stats {
     tickets_total: number;
     checked_in: number;
@@ -26,16 +25,19 @@ interface Stats {
     by_type: { name: string; total: number; checked_in: number }[];
     by_gate: { name: string; count: number }[];
     rate: { at: string; count: number }[];
-    recent: { ulid: string; result: ScanResult; holder: string | null; gate: string | null; device: string | null; was_offline: boolean; scanned_at: string }[];
+    recent: { ulid: string; result: ScanResult; number: string | null; holder: string | null; gate: string | null; device: string | null; was_offline: boolean; scanned_at: string }[];
 }
 
 interface Props {
     event: { ulid: string; title: string; starts_at: string | null };
-    gates: GateRow[];
+    /** Null while entry gates are switched off. */
+    gates: GateRow[] | null;
     ticketTypes: { id: number; name: string }[];
     stats: Stats;
     canManage: boolean;
-    scanUrl: string;
+    /** Published and ended events only. */
+    canScan: boolean;
+    scanUrl: string | null;
 }
 
 const REFRESH_MS = 10_000;
@@ -140,7 +142,7 @@ function GateForm({ eventUlid, ticketTypes, gate, onDone }: { eventUlid: string;
     );
 }
 
-function GatesCard({ event, gates, ticketTypes, canManage }: Pick<Props, 'event' | 'gates' | 'ticketTypes' | 'canManage'>) {
+function GatesCard({ event, gates, ticketTypes, canManage }: Pick<Props, 'event' | 'ticketTypes' | 'canManage'> & { gates: GateRow[] }) {
     const { t } = useTrans();
     const [editing, setEditing] = useState<number | null>(null);
     const typeName = (id: number) => ticketTypes.find((type) => type.id === id)?.name ?? '';
@@ -193,14 +195,13 @@ function GatesCard({ event, gates, ticketTypes, canManage }: Pick<Props, 'event'
     );
 }
 
-export default function CheckInShow({ event, gates, ticketTypes, stats, canManage, scanUrl }: Props) {
+export default function CheckInShow({ event, gates, ticketTypes, stats, canManage, canScan, scanUrl }: Props) {
     const { t, locale } = useTrans();
     useLiveReload({ only: ['stats'], channel: `organizer.event.${event.ulid}`, event: 'check-in.recorded', private: true, interval: REFRESH_MS });
 
-    const percent = stats.tickets_total > 0 ? Math.round((stats.checked_in / stats.tickets_total) * 100) : 0;
     const resultText: Record<ScanResult, string> = {
-        valid: t('Admitted'),
-        already_used: t('Already used'),
+        valid: t('Checked in'),
+        already_used: t('Already checked in'),
         invalid: t('Not a valid ticket'),
         wrong_event: t('Wrong event'),
         expired: t('Code expired'),
@@ -211,7 +212,7 @@ export default function CheckInShow({ event, gates, ticketTypes, stats, canManag
         <OrganizerLayout title={t('Check-in')}>
             <Head title={t('Check-in: :event', { event: event.title })} />
 
-            <div className="grid gap-6">
+            <div className="grid grid-cols-1 gap-6">
                 <div className="flex flex-wrap items-start justify-between gap-4">
                     <div>
                         <Link href={route('organizer.check-in.index')} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
@@ -224,24 +225,28 @@ export default function CheckInShow({ event, gates, ticketTypes, stats, canManag
                             </p>
                         )}
                     </div>
-                    <div className="flex gap-2">
-                        <Button variant="outline" onClick={() => navigator.clipboard?.writeText(scanUrl)}>
-                            <Copy /> {t('Copy scanner link')}
-                        </Button>
-                        <a href={scanUrl} className={buttonVariants()}>
-                            <ScanLine /> {t('Open scanner')}
-                        </a>
-                    </div>
+                    {scanUrl && (
+                        <div className="flex gap-2">
+                            <Button variant="outline" onClick={() => navigator.clipboard?.writeText(scanUrl)}>
+                                <Copy /> {t('Copy scanner link')}
+                            </Button>
+                            <a href={scanUrl} className={buttonVariants()}>
+                                <ScanLine /> {t('Open scanner')}
+                            </a>
+                        </div>
+                    )}
                 </div>
+
+                {canScan ? <CheckInScanner eventUlid={event.ulid} /> : <Card className="p-6 text-sm text-muted-foreground">{t('Check-in opens once this event is published.')}</Card>}
 
                 <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
                     <StatCard label={t('Checked in')} value={`${stats.checked_in.toLocaleString()} / ${stats.tickets_total.toLocaleString()}`} icon={<Users />} />
-                    <StatCard label={t('Arrived')} value={`${percent}%`} icon={<CheckCircle2 />} />
+                    <StatCard label={t('Not checked in')} value={(stats.tickets_total - stats.checked_in).toLocaleString()} icon={<Clock />} />
                     <StatCard label={t('Repeat scans')} value={stats.duplicates.toLocaleString()} icon={<Copy />} />
                     <StatCard label={t('Rejected')} value={stats.invalid.toLocaleString()} icon={<XCircle />} />
                 </div>
 
-                <div className="grid gap-6 lg:grid-cols-3">
+                <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
                     <Card className="p-6 lg:col-span-2">
                         <h2 className="mb-4 text-lg font-semibold">{t('Entry rate')}</h2>
                         <EntryRateChart rate={stats.rate} />
@@ -266,25 +271,27 @@ export default function CheckInShow({ event, gates, ticketTypes, stats, canManag
                                 ))}
                             </ul>
                         </div>
-                        <div>
-                            <h2 className="mb-3 text-lg font-semibold">{t('By gate')}</h2>
-                            {stats.by_gate.length === 0 ? (
-                                <p className="text-sm text-muted-foreground">{t('No entries yet.')}</p>
-                            ) : (
-                                <ul className="grid gap-1 text-sm">
-                                    {stats.by_gate.map((gate) => (
-                                        <li key={gate.name} className="flex justify-between">
-                                            <span>{gate.name}</span>
-                                            <span className="font-semibold tabular-nums">{gate.count}</span>
-                                        </li>
-                                    ))}
-                                </ul>
-                            )}
-                        </div>
+                        {gates && (
+                            <div>
+                                <h2 className="mb-3 text-lg font-semibold">{t('By gate')}</h2>
+                                {stats.by_gate.length === 0 ? (
+                                    <p className="text-sm text-muted-foreground">{t('No entries yet.')}</p>
+                                ) : (
+                                    <ul className="grid gap-1 text-sm">
+                                        {stats.by_gate.map((gate) => (
+                                            <li key={gate.name} className="flex justify-between">
+                                                <span>{gate.name}</span>
+                                                <span className="font-semibold tabular-nums">{gate.count}</span>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                )}
+                            </div>
+                        )}
                     </Card>
                 </div>
 
-                <div className="grid gap-6 lg:grid-cols-2">
+                <div className={cn('grid grid-cols-1 gap-6', gates && 'lg:grid-cols-2')}>
                     <Card className="p-6">
                         <h2 className="mb-3 text-lg font-semibold">{t('Latest scans')}</h2>
                         {stats.recent.length === 0 ? (
@@ -297,7 +304,7 @@ export default function CheckInShow({ event, gates, ticketTypes, stats, canManag
                                         <div className="min-w-0 flex-1">
                                             <p className="truncate">
                                                 <span className={cn('font-medium', scan.result !== 'valid' && 'text-destructive')}>{resultText[scan.result]}</span>
-                                                {scan.holder && ` · ${scan.holder}`}
+                                                {[scan.number, scan.holder].filter(Boolean).map((part) => ` · ${part}`)}
                                             </p>
                                             <p className="truncate text-muted-foreground">{[scan.gate, scan.device].filter(Boolean).join(' · ')}</p>
                                         </div>
@@ -309,7 +316,7 @@ export default function CheckInShow({ event, gates, ticketTypes, stats, canManag
                         )}
                     </Card>
 
-                    <GatesCard event={event} gates={gates} ticketTypes={ticketTypes} canManage={canManage} />
+                    {gates && <GatesCard event={event} gates={gates} ticketTypes={ticketTypes} canManage={canManage} />}
                 </div>
             </div>
         </OrganizerLayout>

@@ -8,6 +8,8 @@ import { currentStep, ROTATING_STEP_SECONDS, rotatingPayload } from '@/lib/rotat
 /** A ticket as the server sends it (TicketPassResource). */
 export interface TicketPassData {
     ulid: string;
+    /** Readable ticket number, e.g. DN-01. */
+    number: string;
     code: string | null;
     short_code: string | null;
     status: 'valid' | 'used' | 'void' | 'transferred';
@@ -20,7 +22,8 @@ export interface TicketPassData {
     ticket_type: string;
     holder: string | null;
     seat: string | null;
-    gates: string[];
+    /** Null while entry gates are switched off. */
+    gates: string[] | null;
     order_reference: string;
     checked_in_at: string | null;
     rotation_key: string | null;
@@ -108,13 +111,19 @@ export function TicketPass({ ticket }: { ticket: TicketPassData }) {
                     <dd className="font-medium">{ticket.venue ?? t('Online event')}</dd>
                 </div>
                 <div>
+                    <dt className="text-muted-foreground">{t('Ticket number')}</dt>
+                    <dd className="font-mono font-semibold">{ticket.number}</dd>
+                </div>
+                <div>
                     <dt className="text-muted-foreground">{t('Name')}</dt>
                     <dd className="font-medium">{ticket.holder ?? '—'}</dd>
                 </div>
-                <div>
-                    <dt className="text-muted-foreground">{ticket.seat ? t('Seat') : t('Gate')}</dt>
-                    <dd className="font-medium">{ticket.seat ?? (ticket.gates.length > 0 ? ticket.gates.join(', ') : t('Any'))}</dd>
-                </div>
+                {(ticket.seat || ticket.gates) && (
+                    <div>
+                        <dt className="text-muted-foreground">{ticket.seat ? t('Seat') : t('Gate')}</dt>
+                        <dd className="font-medium">{ticket.seat ?? (ticket.gates?.join(', ') || t('Any'))}</dd>
+                    </div>
+                )}
             </dl>
 
             <div className="relative border-t border-dashed px-6 py-6">

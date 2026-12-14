@@ -57,6 +57,11 @@ final class TicketWallet
             });
     }
 
+    public static function hasTickets(string $phone): bool
+    {
+        return Ticket::where('holder_phone', $phone)->whereIn('status', [TicketStatus::Valid, TicketStatus::Used])->exists();
+    }
+
     public static function owns(Request $request, Ticket $ticket): bool
     {
         return self::query($request)->whereKey($ticket->id)->exists();

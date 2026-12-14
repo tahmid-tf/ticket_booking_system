@@ -60,6 +60,7 @@ class HandleInertiaRequests extends Middleware
             ],
             // Live updates over Reverb; pages poll instead when this is off.
             'realtime' => config('broadcasting.default') === 'reverb',
+            'show_pricing' => config('features.public_pricing'),
             'impersonating' => fn () => $user && session()->has(Impersonation::SESSION_KEY) ? ['name' => $user->name] : null,
             'footer_pages' => fn () => array_map(fn (array $page) => [
                 'slug' => $page['slug'],
@@ -71,6 +72,7 @@ class HandleInertiaRequests extends Middleware
             'flash' => [
                 'success' => fn () => $request->session()->get('success'),
                 'error' => fn () => $request->session()->get('error'),
+                'info' => fn () => $request->session()->get('info'),
                 'status' => fn () => $request->session()->get('status'),
             ],
         ];

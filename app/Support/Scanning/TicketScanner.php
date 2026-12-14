@@ -97,7 +97,7 @@ class TicketScanner
      * Events with rotating codes accept only a rotating code from around the
      * time of the scan; static QR codes and barcodes are refused.
      */
-    private function isLiveCode(Ticket $ticket, string $code, CarbonImmutable $scannedAt): bool
+    public function isLiveCode(Ticket $ticket, string $code, CarbonImmutable $scannedAt): bool
     {
         if (! $ticket->event->rotating_qr) {
             return true;

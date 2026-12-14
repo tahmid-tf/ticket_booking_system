@@ -180,6 +180,7 @@ export default function Styleguide() {
                         ticket={{
                             ulid: '01jf8z3k9q4m2x7n5b6v8c0d1e',
                             code: 'T1.01jf8z3k9q4m2x7n5b6v8c0d1e.a9f3c2e1b7d40c55',
+                            number: 'DN-01',
                             short_code: '482910375516',
                             status: 'valid',
                             event_slug: 'sample',

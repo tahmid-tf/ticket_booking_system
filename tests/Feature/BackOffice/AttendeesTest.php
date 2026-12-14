@@ -123,7 +123,7 @@ class AttendeesTest extends TestCase
         $this->assertStringNotContainsString('<f>', $sheetXml);
         $this->assertSame('=HYPERLINK("http://evil")', $rows[1]->toArray()[0]);
         $this->assertSame('+8801711111111', $rows[1]->toArray()[1]);
-        $this->assertSame('Not checked in', $rows[1]->toArray()[6]);
+        $this->assertSame('Not checked in', $rows[1]->toArray()[7]);
     }
 
     public function test_gate_staff_cannot_export_attendees(): void

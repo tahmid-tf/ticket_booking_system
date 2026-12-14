@@ -96,14 +96,16 @@ Route::controller(TicketController::class)->middleware('throttle:60,1')->group(f
     Route::get('/o/{order}/{token}', 'order')->name('orders.tickets');
     Route::get('/o/{order}/{token}/pdf', 'orderPdf')->name('orders.tickets.pdf');
 });
-Route::get('/scan', [ScanController::class, 'show'])->name('scan');
-Route::get('/scan/sign-in', fn () => redirect()->route('scan'))->middleware('auth')->name('scan.setup');
-Route::post('/scan/devices', [ScanController::class, 'register'])->middleware(['auth', 'phone.verified', 'organizer', 'throttle:10,1'])->name('scan.devices.store');
+Route::middleware('feature:device_scanner')->group(function () {
+    Route::get('/scan', [ScanController::class, 'show'])->name('scan');
+    Route::get('/scan/sign-in', fn () => redirect()->route('scan'))->middleware('auth')->name('scan.setup');
+    Route::post('/scan/devices', [ScanController::class, 'register'])->middleware(['auth', 'phone.verified', 'organizer', 'throttle:10,1'])->name('scan.devices.store');
+});
 
-Route::get('/pricing', [PricingController::class, 'show'])->name('pricing');
+Route::get('/pricing', [PricingController::class, 'show'])->middleware('feature:public_pricing')->name('pricing');
 Route::get('/pages/{page}', [PageController::class, 'show'])->name('pages.show');
 Route::post('/impersonate/stop', [ImpersonationController::class, 'stop'])->middleware('auth')->name('impersonate.stop');
-Route::post('/pricing/calculate', [PricingController::class, 'calculate'])->middleware('throttle:120,1')->name('pricing.calculate');
+Route::post('/pricing/calculate', [PricingController::class, 'calculate'])->middleware(['feature:public_pricing', 'throttle:120,1'])->name('pricing.calculate');
 
 if (! app()->isProduction()) {
     Route::inertia('/styleguide', 'styleguide')->name('styleguide');
@@ -205,9 +207,12 @@ Route::middleware(['auth', 'phone.verified'])->group(function () {
             Route::delete('/scanner-devices/{device:ulid}', [CheckInController::class, 'revokeDevice'])->name('scanner-devices.revoke');
             Route::prefix('/events/{event:ulid}/check-in')->name('check-in.')->group(function () {
                 Route::get('/', [CheckInController::class, 'show'])->name('show');
-                Route::post('/gates', [CheckInController::class, 'storeGate'])->name('gates.store');
-                Route::put('/gates/{gate}', [CheckInController::class, 'updateGate'])->name('gates.update');
-                Route::delete('/gates/{gate}', [CheckInController::class, 'destroyGate'])->name('gates.destroy');
+                Route::post('/scan', [CheckInController::class, 'scan'])->middleware('throttle:120,1')->name('scan');
+                Route::middleware('feature:gates')->group(function () {
+                    Route::post('/gates', [CheckInController::class, 'storeGate'])->name('gates.store');
+                    Route::put('/gates/{gate}', [CheckInController::class, 'updateGate'])->name('gates.update');
+                    Route::delete('/gates/{gate}', [CheckInController::class, 'destroyGate'])->name('gates.destroy');
+                });
             });
 
             Route::get('/venues/{venue}/seat-maps/create', [SeatMapController::class, 'create'])->name('seat-maps.create');

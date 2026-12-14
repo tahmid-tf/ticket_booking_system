@@ -52,7 +52,7 @@ export default function OrdersIndex({ orders, filters, events }: Props) {
                             apply({});
                         }}
                     >
-                        <Input aria-label={t('Search orders')} placeholder={t('Order reference, name, phone, email or ticket code')} value={search} onChange={(e) => setSearch(e.target.value)} />
+                        <Input aria-label={t('Search orders')} placeholder={t('Order reference, name, phone, email or ticket number')} value={search} onChange={(e) => setSearch(e.target.value)} />
                         <Button type="submit" variant="outline" aria-label={t('Search')}>
                             <Search />
                         </Button>
@@ -68,8 +68,6 @@ export default function OrdersIndex({ orders, filters, events }: Props) {
                     <NativeSelect aria-label={t('Status')} value={filters.status} onChange={(e) => apply({ status: e.target.value })} className="w-auto">
                         <option value="">{t('All statuses')}</option>
                         <option value="paid">{t('Paid')}</option>
-                        <option value="partially_refunded">{t('Partly refunded')}</option>
-                        <option value="refunded">{t('Refunded')}</option>
                     </NativeSelect>
                     <Link href={route('organizer.promo-codes.index')} className="inline-flex items-center gap-1.5 px-2 text-sm font-medium text-primary hover:underline">
                         <Tag className="size-4" aria-hidden /> {t('Promo codes')}

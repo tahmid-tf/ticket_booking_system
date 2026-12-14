@@ -62,6 +62,20 @@ class CheckInDashboardTest extends TestCase
                 ->where('canManage', false));
     }
 
+    public function test_gates_and_scanner_links_are_hidden_when_switched_off(): void
+    {
+        config(['features.gates' => false, 'features.device_scanner' => false]);
+        $this->event->gates()->create(['name' => 'North']);
+        $this->actingAs($this->member(OrganizationRole::Manager));
+
+        $this->get(route('organizer.check-in.index'))->assertInertia(fn (Assert $page) => $page->where('scanUrl', null)->where('devices', null));
+        $this->get(route('organizer.check-in.show', $this->event->ulid))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('gates', null)->where('scanUrl', null));
+        $this->post(route('organizer.check-in.gates.store', $this->event->ulid), ['name' => 'VIP'])->assertNotFound();
+        $this->get(route('scan'))->assertNotFound();
+    }
+
     public function test_another_organizations_event_is_not_found(): void
     {
         $other = Event::factory()->published()->create();

@@ -48,7 +48,7 @@ class OrderController extends Controller
                     'type' => $ticket->ticketType->name,
                     'seat' => $ticket->seat?->label,
                     'holder' => $ticket->holder_name,
-                    'short_code' => $ticket->short_code,
+                    'number' => $ticket->number,
                     'status' => $ticket->status->value,
                 ]),
             ],

@@ -39,7 +39,7 @@ class ScannerController extends Controller
                 'ulid' => $event->ulid,
                 'title' => $event->title,
                 'starts_at' => $event->starts_at->toIso8601String(),
-                'gates' => $event->gates->map(fn (Gate $gate) => ['id' => $gate->id, 'name' => $gate->name])->values(),
+                'gates' => config('features.gates') ? $event->gates->map(fn (Gate $gate) => ['id' => $gate->id, 'name' => $gate->name])->values() : [],
             ]),
         ]);
     }
@@ -74,7 +74,7 @@ class ScannerController extends Controller
                 'rotating_qr' => $event->rotating_qr,
                 'requires_id_check' => $event->requires_id_check,
             ],
-            'gates' => $event->gates()->get()->map(fn (Gate $gate) => ['id' => $gate->id, 'name' => $gate->name, 'ticket_type_ids' => $gate->ticket_type_ids]),
+            'gates' => config('features.gates') ? $event->gates()->get()->map(fn (Gate $gate) => ['id' => $gate->id, 'name' => $gate->name, 'ticket_type_ids' => $gate->ticket_type_ids]) : [],
             'ticket_types' => $event->ticketTypes()->get(['id', 'name'])->map(fn (TicketType $type) => ['id' => $type->id, 'name' => $type->name]),
             'tickets' => $tickets->map(fn (Ticket $ticket) => [
                 'u' => $ticket->ulid,
