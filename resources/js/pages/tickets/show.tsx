@@ -54,12 +54,14 @@ export default function TicketLink({ tickets, reference, pdfUrl }: TicketLinkPro
                 <a href={pdfUrl} target="_blank" rel="noopener" className={cn(buttonVariants({ size: 'lg' }), 'mt-8 w-full')}>
                     <Download /> {tickets.length === 1 ? t('Download PDF') : t('Download all as PDF')}
                 </a>
-                <p className="mt-4 text-center text-sm text-muted-foreground">
-                    {t('Want to transfer a ticket?')}{' '}
-                    <Link href={route('tickets.index')} className="font-medium text-primary hover:underline">
-                        {t('Open My tickets')}
-                    </Link>
-                </p>
+                {tickets.some((ticket) => ticket.can_transfer) && (
+                    <p className="mt-4 text-center text-sm text-muted-foreground">
+                        {t('Want to transfer a ticket?')}{' '}
+                        <Link href={route('tickets.index')} className="font-medium text-primary hover:underline">
+                            {t('Open My tickets')}
+                        </Link>
+                    </p>
+                )}
             </div>
         </>
     );

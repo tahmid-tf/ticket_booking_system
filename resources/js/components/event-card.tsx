@@ -1,5 +1,6 @@
 import { Link } from '@inertiajs/react';
 import { Armchair, BadgeCheck, Flame, MapPin, Video } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { Badge } from '@/components/ui/primitives';
 import { useTrans } from '@/hooks/use-trans';
 import { dateParts, formatDateRange } from '@/lib/dates';
@@ -92,10 +93,41 @@ export function PriceTag({ paisa, className, prefix = true }: { paisa: number; c
     );
 }
 
+/** The top of an event card: poster with the date on it. Children sit in the top right corner. */
+export function EventCardCover({ event, priority = false, children }: { event: EventCardData; priority?: boolean; children?: ReactNode }) {
+    const { locale } = useTrans();
+    const date = event.starts_at ? dateParts(event.starts_at, locale) : null;
+
+    return (
+        <div className="relative">
+            <EventPoster title={event.title} hue={event.category?.hue} cover={event.cover} priority={priority} className="aspect-[16/10]" />
+            {date && (
+                <div className="absolute top-3 left-3 flex flex-col items-center rounded-xl bg-background/95 px-2.5 py-1.5 leading-none shadow-sm">
+                    <span className="text-lg font-bold">{date.day}</span>
+                    <span className="text-[11px] font-semibold text-primary uppercase">{date.month}</span>
+                </div>
+            )}
+            {children && <div className="absolute top-3 right-3 flex">{children}</div>}
+        </div>
+    );
+}
+
+export function EventPlace({ event }: { event: EventCardData }) {
+    const { t } = useTrans();
+    const place = event.is_online ? t('Online event') : [event.venue, event.city?.name].filter(Boolean).join(', ');
+
+    return (
+        place && (
+            <p className="flex items-center gap-1 text-sm text-muted-foreground">
+                {event.is_online ? <Video className="size-3.5 shrink-0" aria-hidden /> : <MapPin className="size-3.5 shrink-0" aria-hidden />}
+                <span className="truncate">{place}</span>
+            </p>
+        )
+    );
+}
+
 export function EventCard({ event, priority = false }: { event: EventCardData; priority?: boolean }) {
     const { t, locale } = useTrans();
-    const date = event.starts_at ? dateParts(event.starts_at, locale) : null;
-    const place = event.is_online ? t('Online event') : [event.venue, event.city?.name].filter(Boolean).join(', ');
 
     return (
         <Link
@@ -103,32 +135,20 @@ export function EventCard({ event, priority = false }: { event: EventCardData; p
             prefetch="hover"
             className="group flex h-full flex-col overflow-hidden rounded-2xl border bg-card transition-shadow hover:shadow-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
         >
-            <div className="relative">
-                <EventPoster title={event.title} hue={event.category?.hue} cover={event.cover} priority={priority} className="aspect-[16/10]" />
-                {date && (
-                    <div className="absolute top-3 left-3 flex flex-col items-center rounded-xl bg-background/95 px-2.5 py-1.5 leading-none shadow-sm">
-                        <span className="text-lg font-bold">{date.day}</span>
-                        <span className="text-[11px] font-semibold text-primary uppercase">{date.month}</span>
-                    </div>
-                )}
+            <EventCardCover event={event} priority={priority}>
                 {event.sold_out ? (
-                    <Badge className="absolute top-3 right-3" variant="secondary">
-                        {t('Sold out')}
-                    </Badge>
+                    <Badge variant="secondary">{t('Sold out')}</Badge>
                 ) : (
                     event.selling_fast && (
-                        <Badge className="absolute top-3 right-3" variant="default">
+                        <Badge variant="default">
                             <Flame /> {t('Selling fast')}
                         </Badge>
                     )
                 )}
-            </div>
+            </EventCardCover>
             <div className="flex flex-1 flex-col gap-1.5 p-4">
                 <h3 className="line-clamp-2 font-semibold leading-snug group-hover:text-primary">{event.title}</h3>
-                <p className="flex items-center gap-1 text-sm text-muted-foreground">
-                    {event.is_online ? <Video className="size-3.5 shrink-0" aria-hidden /> : <MapPin className="size-3.5 shrink-0" aria-hidden />}
-                    <span className="truncate">{place}</span>
-                </p>
+                <EventPlace event={event} />
                 {event.starts_at && (
                     <p className="text-sm text-muted-foreground">{formatDateRange(event.starts_at, event.ends_at, locale)}</p>
                 )}

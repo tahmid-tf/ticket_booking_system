@@ -5,7 +5,7 @@ import { TicketPass, type TicketPassData } from '@/components/ticket-pass';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/input';
 import { Dialog, DialogContent, Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/overlay';
-import { Card, EmptyState } from '@/components/ui/primitives';
+import { Badge, Card, EmptyState } from '@/components/ui/primitives';
 import { useTrans } from '@/hooks/use-trans';
 import PublicLayout from '@/layouts/public-layout';
 import { formatEventDate } from '@/lib/dates';
@@ -140,7 +140,7 @@ function TicketActions({ ticket }: { ticket: TicketPassData }) {
     const actionClass = cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'h-auto flex-col gap-1 py-3 text-xs');
 
     return (
-        <div className="mx-auto mt-4 grid max-w-sm grid-cols-3 gap-2">
+        <div className={cn('mx-auto mt-4 grid max-w-sm gap-2', ticket.links.apple || ticket.links.google || ticket.can_transfer ? 'grid-cols-3' : 'grid-cols-2')}>
             {ticket.links.apple && (
                 <a href={ticket.links.apple} className={actionClass}>
                     <Wallet /> {t('Apple Wallet')}
@@ -191,6 +191,9 @@ function TicketList({ tickets }: { tickets: TicketPassData[] }) {
                                 {formatEventDate(ticket.starts_at, locale)} · {ticket.ticket_type}
                                 {ticket.seat ? ` · ${t('Seat')} ${ticket.seat}` : ''}
                             </p>
+                            <Badge variant={ticket.status === 'used' ? 'success' : 'outline'} className="mt-2">
+                                {ticket.status === 'used' ? t('Checked in') : t('Not checked in')}
+                            </Badge>
                         </button>
                     </li>
                 ))}

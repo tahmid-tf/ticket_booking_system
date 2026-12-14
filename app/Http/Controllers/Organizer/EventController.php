@@ -13,6 +13,7 @@ use App\Models\Event;
 use App\Models\Organization;
 use App\Models\TicketType;
 use App\Models\Venue;
+use App\Support\Discovery\EventCatalog;
 use App\Support\Events\EventEditorProps;
 use App\Support\Events\EventPublisher;
 use App\Support\Events\LocalTime;
@@ -31,7 +32,7 @@ class EventController extends Controller
 {
     public function __construct(private EventPublisher $publisher, private EventEditorProps $props) {}
 
-    public function index(Request $request): Response
+    public function index(Request $request, EventCatalog $catalog): Response
     {
         $organization = $this->organization($request);
         Gate::authorize('view', $organization);
@@ -39,22 +40,15 @@ class EventController extends Controller
         $events = $organization->events()
             ->withSum('ticketTypes as capacity_total', 'quantity')
             ->withSum('ticketTypes as sold_total', 'quantity_sold')
-            ->with(['venue:id,name', 'category:id,hue', 'media'])
+            ->with(['venue', 'city', 'category', 'organization', 'media', 'plan.commissionTiers', 'ticketTypes' => fn ($query) => $query->offered()])
             ->orderByRaw('starts_at is null desc')
             ->orderByDesc('starts_at')
             ->get();
 
         return Inertia::render('organizer/events/index', [
             'events' => $events->map(fn (Event $event) => [
-                'ulid' => $event->ulid,
-                'slug' => $event->slug,
-                'title' => $event->title,
+                ...$catalog->card($event),
                 'status' => $event->status->value,
-                'starts_at' => $event->starts_at?->toIso8601String(),
-                'ends_at' => $event->ends_at?->toIso8601String(),
-                'venue' => $event->is_online ? __('Online') : $event->venue?->name,
-                'cover_url' => $event->coverUrl(),
-                'hue' => $event->category?->hue,
                 'capacity' => (int) $event->capacity_total,
                 'sold' => (int) $event->sold_total,
                 'review_notes' => $event->review_notes,

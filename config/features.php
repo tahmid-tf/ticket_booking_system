@@ -23,4 +23,7 @@ return [
     // The older offline scanner for registered gate phones, at /scan. Events check in on their own page instead.
     'device_scanner' => (bool) env('FEATURE_DEVICE_SCANNER', false),
 
+    // Holders passing their ticket on to someone else from My tickets.
+    'ticket_transfers' => (bool) env('FEATURE_TICKET_TRANSFERS', false),
+
 ];

@@ -50,8 +50,8 @@ class TicketPassResource extends JsonResource
             'gates' => config('features.gates') ? $this->gateNames() : null,
             'order_reference' => $this->order->reference,
             'checked_in_at' => $this->checked_in_at?->toIso8601String(),
-            'can_transfer' => $this->status === TicketStatus::Valid && $this->checked_in_at === null && $event->starts_at->isFuture() && TicketTransferrer::blockedReason($this->resource) === null,
-            'transfer_blocked' => $this->status === TicketStatus::Valid ? TicketTransferrer::blockedReason($this->resource) : null,
+            'can_transfer' => config('features.ticket_transfers') && $this->status === TicketStatus::Valid && $this->checked_in_at === null && $event->starts_at->isFuture() && TicketTransferrer::blockedReason($this->resource) === null,
+            'transfer_blocked' => config('features.ticket_transfers') && $this->status === TicketStatus::Valid ? TicketTransferrer::blockedReason($this->resource) : null,
             'links' => [
                 'view' => route('tickets.show', [$this->ulid, $token]),
                 'pdf' => route('tickets.pdf', [$this->ulid, $token]),

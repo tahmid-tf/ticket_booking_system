@@ -107,6 +107,8 @@ class EventWizardTest extends TestCase
                 ->component('organizer/events/index')
                 ->where('events.0.sold', 25)
                 ->where('events.0.capacity', 200)
+                ->where('events.0.status', 'published')
+                ->whereType('events.0.min_price', 'integer')
                 ->where('events.0.can_delete', false));
     }
 

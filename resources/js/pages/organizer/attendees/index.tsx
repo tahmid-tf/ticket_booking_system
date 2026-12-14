@@ -303,7 +303,6 @@ export default function AttendeesIndex({ events, event, filters, tickets, checkI
                             <option value="valid">{t('Not checked in')}</option>
                             <option value="used">{t('Checked in')}</option>
                             <option value="void">{t('Void')}</option>
-                            <option value="transferred">{t('Transferred')}</option>
                         </NativeSelect>
                     </div>
 

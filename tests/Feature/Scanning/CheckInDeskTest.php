@@ -87,9 +87,9 @@ class CheckInDeskTest extends TestCase
 
     public function test_a_typed_number_shows_the_person_before_letting_them_in(): void
     {
-        $ticket = $this->ticket(['holder_name' => 'Nusrat Jahan']);
+        $ticket = $this->ticket(['holder_name' => 'Nusrat Jahan', 'holder_phone' => '+8801712345678', 'holder_email' => 'nusrat@example.com']);
 
-        $this->scan('dn 1')->assertJson(['result' => 'confirm', 'ticket' => ['number' => 'DN-01', 'holder' => 'Nusrat Jahan']]);
+        $this->scan('dn 1')->assertJson(['result' => 'confirm', 'ticket' => ['number' => 'DN-01', 'holder' => 'Nusrat Jahan', 'phone' => '+8801712345678', 'email' => 'nusrat@example.com']]);
         $this->assertSame(TicketStatus::Valid, $ticket->fresh()->status);
         $this->assertSame(0, ScanLog::count());
 

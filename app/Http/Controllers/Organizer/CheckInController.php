@@ -98,7 +98,11 @@ class CheckInController extends Controller
         $ticket = $desk->findByNumber($event, $validated['code']);
 
         if ($ticket !== null && ! ($validated['confirmed'] ?? false)) {
-            return response()->json(['result' => 'confirm', 'ticket' => $this->scannedTicket($ticket), 'check_id' => $event->requires_id_check]);
+            return response()->json([
+                'result' => 'confirm',
+                'ticket' => $this->scannedTicket($ticket) + ['phone' => $ticket->holder_phone, 'email' => $ticket->holder_email],
+                'check_id' => $event->requires_id_check,
+            ]);
         }
 
         $log = $ticket !== null

@@ -17,6 +17,9 @@ interface ScannedTicket {
     type: string | null;
     seat: string | null;
     checked_in_at: string | null;
+    /** Only sent with "confirm". */
+    phone?: string | null;
+    email?: string | null;
 }
 
 interface Answer {
@@ -61,6 +64,8 @@ function TicketLines({ answer }: { answer: Answer }) {
                 <>
                     <p className="text-lg font-semibold">{ticket.holder ?? '—'}</p>
                     <p className="text-sm">{[ticket.number, ticket.type, ticket.seat && t('Seat :seat', { seat: ticket.seat })].filter(Boolean).join(' · ')}</p>
+                    {ticket.phone && <p className="mt-1 text-sm">{ticket.phone}</p>}
+                    {ticket.email && <p className="text-sm break-all">{ticket.email}</p>}
                 </>
             )}
             {result === 'already_used' && ticket?.checked_in_at && <p className="text-sm">{t('Entered at :time', { time: when(ticket.checked_in_at) })}</p>}
