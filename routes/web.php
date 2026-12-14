@@ -22,6 +22,7 @@ use App\Http\Controllers\Organizer\OrderController as OrganizerOrderController;
 use App\Http\Controllers\Organizer\OrganizationController;
 use App\Http\Controllers\Organizer\PayoutController;
 use App\Http\Controllers\Organizer\PromoCodeController;
+use App\Http\Controllers\Organizer\ScanLogController;
 use App\Http\Controllers\Organizer\SeatMapController;
 use App\Http\Controllers\Organizer\TeamController;
 use App\Http\Controllers\OrganizerProfileController;
@@ -204,6 +205,7 @@ Route::middleware(['auth', 'phone.verified'])->group(function () {
             });
 
             Route::get('/check-in', [CheckInController::class, 'index'])->name('check-in.index');
+            Route::get('/check-in-history', [ScanLogController::class, 'index'])->name('scans.index');
             Route::delete('/scanner-devices/{device:ulid}', [CheckInController::class, 'revokeDevice'])->name('scanner-devices.revoke');
             Route::prefix('/events/{event:ulid}/check-in')->name('check-in.')->group(function () {
                 Route::get('/', [CheckInController::class, 'show'])->name('show');

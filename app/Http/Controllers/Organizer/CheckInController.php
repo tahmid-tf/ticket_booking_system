@@ -100,7 +100,7 @@ class CheckInController extends Controller
         if ($ticket !== null && ! ($validated['confirmed'] ?? false)) {
             return response()->json([
                 'result' => 'confirm',
-                'ticket' => $this->scannedTicket($ticket) + ['phone' => $ticket->holder_phone, 'email' => $ticket->holder_email],
+                'ticket' => $this->scannedTicket($ticket, withContact: true),
                 'check_id' => $event->requires_id_check,
             ]);
         }
@@ -111,7 +111,7 @@ class CheckInController extends Controller
 
         return response()->json([
             'result' => $log->result->value,
-            'ticket' => $log->ticket !== null && $log->result !== ScanResult::WrongEvent ? $this->scannedTicket($log->ticket) : null,
+            'ticket' => $log->ticket !== null && $log->result !== ScanResult::WrongEvent ? $this->scannedTicket($log->ticket, withContact: $log->result === ScanResult::AlreadyUsed) : null,
             'check_id' => $event->requires_id_check,
         ]);
     }
@@ -122,9 +122,11 @@ class CheckInController extends Controller
     }
 
     /**
-     * @return array{number: string|null, holder: string|null, type: string|null, seat: string|null, checked_in_at: string|null}
+     * The holder's phone and email are only sent when staff have to work out who they are talking to.
+     *
+     * @return array{number: string|null, holder: string|null, type: string|null, seat: string|null, checked_in_at: string|null, phone: string|null, email: string|null}
      */
-    private function scannedTicket(Ticket $ticket): array
+    private function scannedTicket(Ticket $ticket, bool $withContact): array
     {
         $ticket->loadMissing(['ticketType:id,name', 'seat:id,label']);
 
@@ -134,6 +136,8 @@ class CheckInController extends Controller
             'type' => $ticket->ticketType?->name,
             'seat' => $ticket->seat?->label,
             'checked_in_at' => $ticket->checked_in_at?->toIso8601String(),
+            'phone' => $withContact ? $ticket->holder_phone : null,
+            'email' => $withContact ? $ticket->holder_email : null,
         ];
     }
 
@@ -216,8 +220,8 @@ class CheckInController extends Controller
                 ->map(fn (ScanLog $log) => [
                     'ulid' => $log->ulid,
                     'result' => $log->result->value,
-                    'number' => $log->ticket?->number,
-                    'holder' => $log->ticket?->holder_name,
+                    'number' => $log->result === ScanResult::WrongEvent ? null : $log->ticket?->number,
+                    'holder' => $log->result === ScanResult::WrongEvent ? null : $log->ticket?->holder_name,
                     'gate' => $log->gate?->name,
                     'device' => $log->device?->name ?? $log->user?->name,
                     'was_offline' => $log->was_offline,

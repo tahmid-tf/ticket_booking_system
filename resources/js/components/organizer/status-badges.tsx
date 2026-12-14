@@ -1,3 +1,4 @@
+import type { ScanResult } from '@/components/organizer/check-in-scanner';
 import { Badge } from '@/components/ui/primitives';
 import { useTrans } from '@/hooks/use-trans';
 
@@ -27,6 +28,21 @@ export function TicketStatusBadge({ status, checkedIn }: { status: string; check
         transferred: [t('Transferred'), 'secondary'],
     };
     const [label, variant] = map[checkedIn ? 'used' : status] ?? [status, 'outline'];
+
+    return <Badge variant={variant}>{label}</Badge>;
+}
+
+export function ScanResultBadge({ result }: { result: ScanResult }) {
+    const { t } = useTrans();
+    const map: Record<ScanResult, [string, Variant]> = {
+        valid: [t('Checked in'), 'success'],
+        already_used: [t('Already checked in'), 'warning'],
+        invalid: [t('Not a valid ticket'), 'destructive'],
+        wrong_event: [t('Wrong event'), 'destructive'],
+        expired: [t('Code expired'), 'destructive'],
+        void: [t('Ticket cancelled'), 'destructive'],
+    };
+    const [label, variant] = map[result];
 
     return <Badge variant={variant}>{label}</Badge>;
 }

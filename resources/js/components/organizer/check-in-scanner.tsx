@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { CameraScanner, scanFeedback } from '@/components/camera-scanner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Card } from '@/components/ui/primitives';
+import { Badge, Card } from '@/components/ui/primitives';
 import { useTrans } from '@/hooks/use-trans';
 import { formatEventDate, formatTime } from '@/lib/dates';
 import { cn } from '@/lib/utils';
@@ -17,9 +17,9 @@ interface ScannedTicket {
     type: string | null;
     seat: string | null;
     checked_in_at: string | null;
-    /** Only sent with "confirm". */
-    phone?: string | null;
-    email?: string | null;
+    /** Only sent with "confirm" and "already_used". */
+    phone: string | null;
+    email: string | null;
 }
 
 interface Answer {
@@ -68,7 +68,7 @@ function TicketLines({ answer }: { answer: Answer }) {
                     {ticket.email && <p className="text-sm break-all">{ticket.email}</p>}
                 </>
             )}
-            {result === 'already_used' && ticket?.checked_in_at && <p className="text-sm">{t('Entered at :time', { time: when(ticket.checked_in_at) })}</p>}
+            {(result === 'already_used' || result === 'confirm') && ticket?.checked_in_at && <p className="text-sm">{t('Entered at :time', { time: when(ticket.checked_in_at) })}</p>}
             {result === 'expired' && <p className="text-sm">{t('Ask them to open their ticket on their phone and show the live code. Screenshots and printouts do not work for this event.')}</p>}
         </>
     );
@@ -206,17 +206,24 @@ export function CheckInScanner({ eventUlid }: { eventUlid: string }) {
 
                     {answer?.result === 'confirm' && (
                         <div className="grid gap-3 rounded-xl border p-4">
-                            <p className="font-semibold">{resultText(answer)}</p>
+                            {answer.ticket?.checked_in_at ? (
+                                <Badge variant="destructive" className="justify-self-start">
+                                    <XCircle aria-hidden /> {t('Already checked in')}
+                                </Badge>
+                            ) : (
+                                <p className="font-semibold">{resultText(answer)}</p>
+                            )}
                             <div>
                                 <TicketLines answer={answer} />
                             </div>
-                            <p className="text-sm text-muted-foreground">{t('Their code was not scanned. Check their name or ID first.')}</p>
                             <div className="flex flex-wrap gap-2">
-                                <Button onClick={() => void send(answer.ticket?.number ?? '', true)} disabled={busy}>
-                                    {t('Check in')}
-                                </Button>
-                                <Button variant="ghost" onClick={() => setAnswer(null)}>
-                                    {t('Cancel')}
+                                {!answer.ticket?.checked_in_at && (
+                                    <Button onClick={() => void send(answer.ticket?.number ?? '', true)} disabled={busy}>
+                                        {t('Check in')}
+                                    </Button>
+                                )}
+                                <Button variant={answer.ticket?.checked_in_at ? 'outline' : 'ghost'} onClick={() => setAnswer(null)}>
+                                    {answer.ticket?.checked_in_at ? t('Close') : t('Cancel')}
                                 </Button>
                             </div>
                         </div>

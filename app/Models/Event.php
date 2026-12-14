@@ -227,6 +227,14 @@ class Event extends Model implements HasMedia
     }
 
     /**
+     * @return HasMany<ScanLog, $this>
+     */
+    public function scanLogs(): HasMany
+    {
+        return $this->hasMany(ScanLog::class);
+    }
+
+    /**
      * @return HasMany<Gate, $this>
      */
     public function gates(): HasMany

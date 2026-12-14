@@ -93,9 +93,11 @@ class CheckInDeskTest extends TestCase
         $this->assertSame(TicketStatus::Valid, $ticket->fresh()->status);
         $this->assertSame(0, ScanLog::count());
 
-        $this->scan('DN-01', confirmed: true)->assertJson(['result' => 'valid']);
+        $this->scan('DN-01', confirmed: true)->assertJson(['result' => 'valid', 'ticket' => ['phone' => null, 'email' => null]]);
         $this->assertSame(TicketStatus::Used, $ticket->fresh()->status);
         $this->assertSame('DN-01', ScanLog::sole()->scanned_code);
+
+        $this->scan('DN-01', confirmed: true)->assertJson(['result' => 'already_used', 'ticket' => ['phone' => '+8801712345678', 'email' => 'nusrat@example.com']]);
     }
 
     public function test_another_organizations_event_cannot_be_scanned(): void
