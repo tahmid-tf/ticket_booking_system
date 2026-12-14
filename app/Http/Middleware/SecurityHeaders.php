@@ -72,7 +72,8 @@ class SecurityHeaders
             'font-src' => ["'self'", 'data:', 'https://fonts.bunny.net', $assets],
             'img-src' => ["'self'", 'data:', 'blob:', 'https://*.tile.openstreetmap.org', $assets, $media],
             'connect-src' => ["'self'", ...$this->realtimeOrigins(), $this->origin(config('services.sentry_browser.dsn')), ...$this->analyticsOrigins(), ...$hot, ...$this->websocketOf($hot)],
-            'frame-src' => ['https://challenges.cloudflare.com'],
+            // The event wizard previews pasted Google Maps links.
+            'frame-src' => ['https://challenges.cloudflare.com', 'https://www.google.com'],
             'worker-src' => ["'self'", 'blob:'],
             'manifest-src' => ["'self'"],
             'object-src' => ["'none'"],

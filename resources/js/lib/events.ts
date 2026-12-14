@@ -30,6 +30,8 @@ export interface VenueOption {
     city_id: number;
     latitude: number | null;
     longitude: number | null;
+    map_place: string | null;
+    map_url: string | null;
     capacity: number | null;
     is_own: boolean;
     seat_maps: SeatMapSummary[];

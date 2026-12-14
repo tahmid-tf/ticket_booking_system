@@ -18,7 +18,7 @@ export function OptionalPasswordFields({ data, errors, onChange }: Props) {
 
     return (
         <>
-            <Field label={t('Password (optional)')} htmlFor="password" error={errors.password} hint={t('At least 8 characters. Leave empty to sign in with an SMS code.')}>
+            <Field label={t('Password')} htmlFor="password" error={errors.password} hint={t('At least 8 characters. Leave empty to sign in with an SMS code.')}>
                 <Input id="password" type="password" autoComplete="new-password" minLength={8} value={data.password} onChange={(event) => onChange({ password: event.target.value })} aria-invalid={Boolean(errors.password)} />
             </Field>
             <Field label={t('Confirm password')} htmlFor="password_confirmation" error={errors.password_confirmation}>

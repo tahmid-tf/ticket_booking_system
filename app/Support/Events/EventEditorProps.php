@@ -63,6 +63,8 @@ class EventEditorProps
                     'city_id' => $venue->city_id,
                     'latitude' => $venue->latitude,
                     'longitude' => $venue->longitude,
+                    'map_place' => $venue->map_place,
+                    'map_url' => $venue->map_url,
                     'capacity' => $venue->capacity,
                     'is_own' => $venue->organization_id === $organization->id,
                     'seat_maps' => $venue->seatMaps->map(fn (SeatMap $seatMap) => $this->seatMapSummary($seatMap))->values(),

@@ -287,12 +287,15 @@ class EventController extends Controller
         }
 
         $organization = $this->organization($request);
+        $isOnMap = $request->filled(['latitude', 'longitude']);
         $place = [
             'name' => $request->string('venue_name')->trim()->value(),
             'address' => $request->string('address')->trim()->value(),
             'city_id' => $request->integer('city_id'),
             'latitude' => $request->input('latitude'),
             'longitude' => $request->input('longitude'),
+            'map_place' => $isOnMap ? $request->input('map_place') : null,
+            'map_url' => $isOnMap ? $request->input('map_url') : null,
         ];
 
         // Correct the address in place, but never under another event or a drawn seat map.

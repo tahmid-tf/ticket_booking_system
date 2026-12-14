@@ -37,6 +37,13 @@ class EventWizardTest extends TestCase
 {
     use RefreshDatabase;
 
+    private const MAP_LOCATION = [
+        'latitude' => 23.788153,
+        'longitude' => 90.359537,
+        'map_place' => 'Paikpara, Dhaka',
+        'map_url' => 'https://maps.app.goo.gl/DQVAo1ebxJPsXdMi6',
+    ];
+
     private User $owner;
 
     private Organization $organization;
@@ -225,6 +232,85 @@ class EventWizardTest extends TestCase
 
         $this->assertSame($venue->id, $event->fresh()->venue_id);
         $this->assertSame($venue->name, $venue->fresh()->name);
+    }
+
+    public function test_a_map_location_is_saved_and_shown_again(): void
+    {
+        $event = $this->draft();
+
+        $this->writeAddress($event, City::factory()->create(), 'Army Stadium', 'Airport Road', self::MAP_LOCATION)->assertSessionHasNoErrors();
+
+        $this->get(route('organizer.events.edit', [$event, 'schedule']))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('event.venue_id', $event->fresh()->venue_id)
+                ->where('venues.0.latitude', 23.788153)
+                ->where('venues.0.longitude', 90.359537)
+                ->where('venues.0.map_place', 'Paikpara, Dhaka')
+                ->where('venues.0.map_url', 'https://maps.app.goo.gl/DQVAo1ebxJPsXdMi6'));
+    }
+
+    public function test_removing_the_map_location_clears_its_details_but_keeps_the_address(): void
+    {
+        $event = $this->draft();
+        $city = City::factory()->create();
+        $this->writeAddress($event, $city, 'Army Stadium', 'Airport Road', self::MAP_LOCATION);
+
+        $this->writeAddress($event, $city, 'Army Stadium', 'Airport Road', ['latitude' => null, 'longitude' => null] + self::MAP_LOCATION)->assertSessionHasNoErrors();
+
+        $venue = $event->fresh()->venue;
+        $this->assertSame('Army Stadium', $venue->name);
+        $this->assertNull($venue->latitude);
+        $this->assertNull($venue->longitude);
+        $this->assertNull($venue->map_place);
+        $this->assertNull($venue->map_url);
+    }
+
+    public function test_an_event_is_published_without_a_map_location(): void
+    {
+        $event = $this->readyEvent();
+
+        $this->writeAddress($event, City::factory()->create(), 'Army Stadium', 'Airport Road', [
+            'latitude' => null,
+            'longitude' => null,
+            'map_place' => null,
+            'map_url' => null,
+            'starts_at' => now()->addWeek()->format('Y-m-d\TH:i'),
+            'ends_at' => now()->addWeek()->addHours(3)->format('Y-m-d\TH:i'),
+        ])->assertSessionHasNoErrors();
+        $this->post(route('organizer.events.publish', $event))->assertSessionHasNoErrors();
+
+        $this->assertNull($event->fresh()->venue->latitude);
+        $this->assertNotSame(EventStatus::Draft, $event->fresh()->status);
+    }
+
+    /**
+     * @return array<string, array{array<string, mixed>, string}>
+     */
+    public static function invalidMapLocations(): array
+    {
+        return [
+            'latitude outside Bangladesh' => [['latitude' => 51.5], 'latitude'],
+            'longitude outside Bangladesh' => [['longitude' => -0.12], 'longitude'],
+            'latitude is not a number' => [['latitude' => 'north'], 'latitude'],
+            'latitude without longitude' => [['longitude' => null], 'longitude'],
+            'longitude without latitude' => [['latitude' => null], 'latitude'],
+            'place name too long' => [['map_place' => str_repeat('a', 256)], 'map_place'],
+            'link to another site' => [['map_url' => 'https://example.com/maps'], 'map_url'],
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $invalid
+     */
+    #[DataProvider('invalidMapLocations')]
+    public function test_an_invalid_map_location_is_refused(array $invalid, string $field): void
+    {
+        $event = $this->draft();
+
+        $this->writeAddress($event, City::factory()->create(), 'Army Stadium', 'Airport Road', $invalid + self::MAP_LOCATION)->assertSessionHasErrors($field);
+
+        $this->assertNull($event->fresh()->venue_id);
+        $this->assertSame(0, $this->organization->venues()->count());
     }
 
     public function test_multi_day_sessions_set_the_event_window(): void
@@ -494,7 +580,10 @@ class EventWizardTest extends TestCase
         $this->assertSame(EventStatus::Published, $running->fresh()->status);
     }
 
-    private function writeAddress(Event $event, City $city, string $name, string $address): TestResponse
+    /**
+     * @param  array<string, mixed>  $extra
+     */
+    private function writeAddress(Event $event, City $city, string $name, string $address, array $extra = []): TestResponse
     {
         return $this->actingAs($this->owner)->put(route('organizer.events.schedule', $event), [
             'is_online' => false,
@@ -502,7 +591,7 @@ class EventWizardTest extends TestCase
             'venue_name' => $name,
             'address' => $address,
             'city_id' => $city->id,
-        ]);
+        ] + $extra);
     }
 
     private function onboardedOrganization(User $owner, string $plan): Organization

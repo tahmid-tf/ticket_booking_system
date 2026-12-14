@@ -1,15 +1,14 @@
 import { useForm } from '@inertiajs/react';
 import { Globe, MapPin, Plus, Trash2 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import { Field, Input, NativeSelect } from '@/components/ui/input';
 import { useAutosave } from '@/hooks/use-autosave';
 import { useTrans } from '@/hooks/use-trans';
 import { fieldError, type EditorEvent, type EditorProps, type SessionForm, type VenueOption } from '@/lib/events';
 import { cn } from '@/lib/utils';
-import { CheckboxRow, ClientMap, InlineError, SectionCard, StepFooter } from './shared';
-
-const DHAKA = { lat: 23.8103, lng: 90.4125 };
+import { MapLink, type MapLocation } from './map-link';
+import { CheckboxRow, InlineError, SectionCard, StepFooter } from './shared';
 
 type ScheduleForm = {
     is_online: boolean;
@@ -19,6 +18,8 @@ type ScheduleForm = {
     city_id: number | null;
     latitude: number | null;
     longitude: number | null;
+    map_place: string | null;
+    map_url: string | null;
     starts_at: string;
     ends_at: string;
     doors_at: string;
@@ -36,6 +37,8 @@ export function ScheduleStep({ event, venues, cities, canManage = true }: Editor
         city_id: saved?.city_id ?? event.city_id,
         latitude: saved?.latitude ?? null,
         longitude: saved?.longitude ?? null,
+        map_place: saved?.map_place ?? null,
+        map_url: saved?.map_url ?? null,
         starts_at: event.starts_at ?? '',
         ends_at: event.ends_at ?? '',
         doors_at: event.doors_at ?? '',
@@ -45,13 +48,12 @@ export function ScheduleStep({ event, venues, cities, canManage = true }: Editor
     const { data, setData, errors } = form;
     const multiDay = data.sessions.length > 0;
 
-    const pin = data.latitude !== null && data.longitude !== null ? { lat: data.latitude, lng: data.longitude } : null;
-    const [mapOpen, setMapOpen] = useState(pin !== null);
-    const city = cities.find((item) => item.id === data.city_id);
-    const center = city?.latitude && city.longitude ? { lat: city.latitude, lng: city.longitude } : DHAKA;
+    const { latitude, longitude, map_place, map_url } = data;
+    const mapLocation = latitude !== null && longitude !== null ? { latitude, longitude, map_place, map_url } : null;
+    const hasSeatMap = venues.some((item) => item.id === data.venue_id && item.seat_maps.length > 0);
     const cityName = (id: number) => cities.find((item) => item.id === id)?.name ?? '';
     const written = [data.venue_name.trim() !== '', data.address.trim() !== '', data.city_id !== null];
-    const incomplete = written.slice(0, 2).some(Boolean) && !written.every(Boolean);
+    const incomplete = (written.slice(0, 2).some(Boolean) || mapLocation !== null) && !written.every(Boolean);
 
     // The organizer's own places first; shared venues once they start typing a name.
     const suggestions = useMemo(() => {
@@ -68,9 +70,30 @@ export function ScheduleStep({ event, venues, cities, canManage = true }: Editor
     const writePlace = (patch: Partial<ScheduleForm>) => setData((current) => ({ ...current, venue_id: null, ...patch }));
 
     const choosePlace = (place: VenueOption) => {
-        setData((current) => ({ ...current, venue_id: place.id, venue_name: place.name, address: place.address, city_id: place.city_id, latitude: place.latitude, longitude: place.longitude }));
-        setMapOpen(place.latitude !== null);
+        setData((current) => ({
+            ...current,
+            venue_id: place.id,
+            venue_name: place.name,
+            address: place.address,
+            city_id: place.city_id,
+            latitude: place.latitude,
+            longitude: place.longitude,
+            map_place: place.map_place,
+            map_url: place.map_url,
+        }));
     };
+
+    /** The place on the map also names the venue while that is still empty. */
+    const changeMapLocation = (location: MapLocation | null) =>
+        setData((current) => ({
+            ...current,
+            venue_id: null,
+            venue_name: current.venue_name.trim() || location?.map_place?.split(',')[0].slice(0, 120) || '',
+            latitude: location?.latitude ?? null,
+            longitude: location?.longitude ?? null,
+            map_place: location?.map_place ?? null,
+            map_url: location?.map_url ?? null,
+        }));
 
     const toggleMultiDay = (enabled: boolean) => {
         setData('sessions', enabled ? [{ name: t('Day 1'), starts_at: data.starts_at, ends_at: data.ends_at || null }, { name: t('Day 2'), starts_at: '', ends_at: null }] : []);
@@ -182,18 +205,8 @@ export function ScheduleStep({ event, venues, cities, canManage = true }: Editor
                             </Field>
                         </div>
                         {incomplete && <p className="text-sm text-muted-foreground">{t('Fill in the venue name, address and city to save the location.')}</p>}
-                        {mapOpen ? (
-                            <div className="grid gap-2">
-                                <p className="text-sm font-medium">{t('Pin on the map (optional)')}</p>
-                                <p className="text-sm text-muted-foreground">{t('Click the map where the entrance is.')}</p>
-                                <ClientMap center={pin ?? center} pin={pin} onPick={canManage ? ({ lat, lng }) => writePlace({ latitude: lat, longitude: lng }) : undefined} className="h-64 rounded-lg border" />
-                                <InlineError message={errors.latitude ?? errors.longitude} />
-                            </div>
-                        ) : (
-                            <Button type="button" variant="outline" className="justify-self-start" onClick={() => setMapOpen(true)}>
-                                <MapPin /> {t('Add a map pin (optional)')}
-                            </Button>
-                        )}
+                        <MapLink value={mapLocation} onChange={changeMapLocation} error={errors.latitude ?? errors.longitude ?? errors.map_place ?? errors.map_url} readOnly={!canManage} />
+                        {hasSeatMap && <p className="text-sm text-muted-foreground">{t('Changing the map link saves your own copy of this place, without its seat map.')}</p>}
                         <InlineError message={errors.venue_id} />
                     </div>
                 )}

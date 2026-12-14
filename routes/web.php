@@ -16,6 +16,7 @@ use App\Http\Controllers\Organizer\BillingController;
 use App\Http\Controllers\Organizer\CheckInController;
 use App\Http\Controllers\Organizer\DashboardController;
 use App\Http\Controllers\Organizer\EventController;
+use App\Http\Controllers\Organizer\MapLinkController;
 use App\Http\Controllers\Organizer\OnboardingController;
 use App\Http\Controllers\Organizer\OrderController as OrganizerOrderController;
 use App\Http\Controllers\Organizer\OrganizationController;
@@ -182,6 +183,7 @@ Route::middleware(['auth', 'phone.verified'])->group(function () {
             Route::get('/events', [EventController::class, 'index'])->name('events.index');
             Route::get('/events/create', [EventController::class, 'create'])->name('events.create');
             Route::post('/events', [EventController::class, 'store'])->name('events.store');
+            Route::post('/map-link', MapLinkController::class)->middleware('throttle:30,1')->name('map-link');
             Route::prefix('/events/{event:ulid}')->name('events.')->group(function () {
                 Route::get('/edit/{step?}', [EventController::class, 'edit'])->whereIn('step', ['basics', 'schedule', 'tickets', 'publish'])->name('edit');
                 Route::put('/basics', [EventController::class, 'updateBasics'])->name('basics');
