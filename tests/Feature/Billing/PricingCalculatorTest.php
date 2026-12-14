@@ -40,10 +40,10 @@ class PricingCalculatorTest extends TestCase
         ]);
 
         $response->assertOk()
-            ->assertJsonPath('breakdown.commission', 7000)
-            ->assertJsonPath('breakdown.gateway_fee', 1500)
-            ->assertJsonPath('breakdown.vat', 1050)
-            ->assertJsonPath('breakdown.payout', 90450)
+            ->assertJsonPath('breakdown.commission', 5000)
+            ->assertJsonPath('breakdown.gateway_fee', 2500)
+            ->assertJsonPath('breakdown.vat', 750)
+            ->assertJsonPath('breakdown.payout', 91750)
             ->assertJsonPath('comparison.0.plan', 'starter');
     }
 

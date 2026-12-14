@@ -172,7 +172,7 @@ export default function EventShow({ event, isPreview, related }: { event: Public
                                     <p className="font-medium">{formatEventDate(event.starts_at, locale)}</p>
                                     <p className="text-sm text-muted-foreground">
                                         {formatTime(event.starts_at, locale)}
-                                        {event.ends_at && ` – ${formatTime(event.ends_at, locale)}`}
+                                        {event.ends_at && ` – ${formatEventDate(event.ends_at, locale) === formatEventDate(event.starts_at, locale) ? '' : `${formatEventDate(event.ends_at, locale)}, `}${formatTime(event.ends_at, locale)}`}
                                         {event.doors_at && ` · ${t('Doors :time', { time: formatTime(event.doors_at, locale) })}`}
                                     </p>
                                 </div>

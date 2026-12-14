@@ -7,11 +7,17 @@ namespace App\Support\Billing;
  */
 final readonly class TicketFees
 {
+    /**
+     * @param  int  $commissionPerTicket  includes the rounding
+     * @param  int|null  $gatewayBps  the gateway rate when it is a plain share of the ticket price
+     */
     public function __construct(
         public TicketLine $ticket,
         public int $commissionPerTicket,
         public int $gatewayPerTicket,
         public int $buyerPrice,
+        public int $roundingPerTicket = 0,
+        public ?int $gatewayBps = null,
     ) {}
 
     /**

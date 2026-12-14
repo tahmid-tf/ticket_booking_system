@@ -90,6 +90,15 @@ export function formatBps(value: number): string {
     return `${(value / 100).toFixed(value % 100 === 0 ? 0 : 1)}%`;
 }
 
+type Translate = (key: string, replacements?: Record<string, string | number>) => string;
+
+/** "৳50 per paid ticket", with the percentage in front when the plan has one. */
+export function planRate(t: Translate, plan: { commission_bps: number; per_ticket_fixed: number }, money: (paisa: number) => string): string {
+    const fixed = money(plan.per_ticket_fixed);
+
+    return plan.commission_bps === 0 ? t(':fixed per paid ticket', { fixed }) : t(':rate + :fixed per paid ticket', { rate: formatBps(plan.commission_bps), fixed });
+}
+
 /**
  * Short, translatable highlights for a plan card, built from its feature flags.
  * Returns [key, replacements] pairs for t().

@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Organizer;
 
 use App\Enums\EventStatus;
 use App\Enums\EventVisibility;
-use App\Enums\TransferPolicy;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Organizer\Events\UpdateBasicsRequest;
 use App\Http\Requests\Organizer\Events\UpdateScheduleRequest;
@@ -40,7 +39,7 @@ class EventController extends Controller
         $events = $organization->events()
             ->withSum('ticketTypes as capacity_total', 'quantity')
             ->withSum('ticketTypes as sold_total', 'quantity_sold')
-            ->with(['venue:id,name', 'media'])
+            ->with(['venue:id,name', 'category:id,hue', 'media'])
             ->orderByRaw('starts_at is null desc')
             ->orderByDesc('starts_at')
             ->get();
@@ -54,6 +53,7 @@ class EventController extends Controller
                 'starts_at' => $event->starts_at?->toIso8601String(),
                 'venue' => $event->is_online ? __('Online') : $event->venue?->name,
                 'cover_url' => $event->coverUrl(),
+                'hue' => $event->category?->hue,
                 'capacity' => (int) $event->capacity_total,
                 'sold' => (int) $event->sold_total,
                 'review_notes' => $event->review_notes,
@@ -129,19 +129,7 @@ class EventController extends Controller
     {
         $this->authorizeEvent($request, $event);
 
-        $sessions = collect($request->array('sessions'))
-            ->map(fn (array $session) => [
-                'name' => $session['name'] ?? null,
-                'starts_at' => LocalTime::fromInput($session['starts_at']),
-                'ends_at' => LocalTime::fromInput($session['ends_at'] ?? null),
-            ])
-            ->sortBy('starts_at')
-            ->values();
-
-        $startsAt = $sessions->isNotEmpty() ? $sessions->first()['starts_at'] : LocalTime::fromInput($request->input('starts_at'));
-        $endsAt = $sessions->isNotEmpty() ? ($sessions->max('ends_at') ?? $sessions->last()['starts_at']) : LocalTime::fromInput($request->input('ends_at'));
-
-        DB::transaction(function () use ($event, $request, $sessions, $startsAt, $endsAt) {
+        DB::transaction(function () use ($event, $request) {
             $venue = $request->boolean('is_online') ? null : $this->venueFor($request, $event);
 
             if ($event->seat_map_id !== null && $venue?->id !== $event->venue_id && $event->isLive()) {
@@ -153,14 +141,22 @@ class EventController extends Controller
                 'venue_id' => $venue?->id,
                 'city_id' => $venue?->city_id ?? $event->city_id,
                 'seat_map_id' => $venue?->id === $event->venue_id ? $event->seat_map_id : null,
-                'starts_at' => $startsAt,
-                'ends_at' => $endsAt,
+                'starts_at' => LocalTime::fromInput($request->input('starts_at')),
+                'ends_at' => LocalTime::fromInput($request->input('ends_at')),
                 'doors_at' => LocalTime::fromInput($request->input('doors_at')),
                 'capacity' => $venue?->capacity,
             ]);
 
-            $event->sessions()->delete();
-            $event->sessions()->createMany($sessions->count() > 1 ? $sessions->all() : []);
+            // Another venue has no seats on the old map, so its ticket types become general admission.
+            if ($event->wasChanged('seat_map_id')) {
+                $event->ticketTypes()->update(['is_seated' => false, 'price_zone' => null]);
+                $this->syncRequiredAddons($event);
+            }
+
+            // Events set up with several sessions: their days no longer match once the dates change.
+            if ($event->wasChanged(['starts_at', 'ends_at'])) {
+                $event->sessions()->delete();
+            }
         });
 
         return back();
@@ -170,34 +166,15 @@ class EventController extends Controller
     {
         $this->authorizeEvent($request, $event);
 
-        $seatMap = $request->filled('seat_map_id')
-            ? $event->venue?->seatMaps()->whereKey($request->integer('seat_map_id'))->first() ?? throw ValidationException::withMessages(['seat_map_id' => __('Choose a seat map from this venue.')])
-            : null;
+        $zoneSeats = $event->seatMap ? SeatMapLayout::fromArray($event->seatMap->layout)->sellableSeatsByZone() : [];
 
-        if ($event->isLive() && $event->seat_map_id !== $seatMap?->id && $event->hasSales()) {
-            throw ValidationException::withMessages(['seat_map_id' => __('The seat map cannot change after tickets are sold.')]);
-        }
-
-        $zoneSeats = $seatMap ? SeatMapLayout::fromArray($seatMap->layout)->sellableSeatsByZone() : [];
-
-        DB::transaction(function () use ($request, $event, $seatMap, $zoneSeats) {
-            $event->update([
-                'seat_map_id' => $seatMap?->id,
-                'sales_start_at' => LocalTime::fromInput($request->input('sales_start_at')),
-                'sales_end_at' => LocalTime::fromInput($request->input('sales_end_at')),
-                'requires_attendee_names' => $request->boolean('requires_attendee_names') || $request->boolean('requires_id_check'),
-                'requires_phone_otp' => $request->boolean('requires_phone_otp'),
-                'max_per_buyer' => $request->filled('max_per_buyer') ? $request->integer('max_per_buyer') : null,
-                'waiting_room' => $request->boolean('waiting_room'),
-                'waiting_room_rate' => $request->integer('waiting_room_rate', 200) ?: 200,
-                'requires_id_check' => $request->boolean('requires_id_check'),
-                'transfer_policy' => $request->enum('transfer_policy', TransferPolicy::class) ?? $event->transfer_policy,
-                'rotating_qr' => $request->boolean('rotating_qr'),
-            ]);
-
+        DB::transaction(function () use ($request, $event, $zoneSeats) {
             $this->syncTicketTypes($event, $request->array('ticket_types'), $zoneSeats);
-            $this->syncPromoCodes($event, $request->array('promo_codes'));
-            $this->syncQuestions($event, $request->array('questions'));
+
+            if ($request->has('promo_codes')) {
+                $this->syncPromoCodes($event, $request->array('promo_codes'));
+            }
+
             $this->syncRequiredAddons($event->refresh());
         });
 
@@ -330,11 +307,8 @@ class EventController extends Controller
                 'quantity' => $isSeated ? ($zoneSeats[$zone] ?? 0) : (int) $row['quantity'],
                 'min_per_order' => (int) $row['min_per_order'],
                 'max_per_order' => (int) $row['max_per_order'],
-                'sales_start_at' => LocalTime::fromInput($row['sales_start_at'] ?? null),
-                'sales_end_at' => LocalTime::fromInput($row['sales_end_at'] ?? null),
                 'is_seated' => $isSeated,
                 'price_zone' => $zone,
-                'is_hidden' => (bool) ($row['is_hidden'] ?? false),
                 'sort_order' => $order,
             ];
 
@@ -362,12 +336,18 @@ class EventController extends Controller
     }
 
     /**
+     * Rows without a code are still being filled in. Pausing a code happens on the
+     * promo codes page, so saving here never turns one back on.
+     *
      * @param  array<int, array<string, mixed>>  $rows
      */
     private function syncPromoCodes(Event $event, array $rows): void
     {
+        $rows = collect($rows)->filter(fn (array $row) => filled($row['code'] ?? null));
+
+        // Removed codes go first, so a new row can take the same code.
+        $event->promoCodes()->whereKeyNot($rows->pluck('id')->filter()->all())->delete();
         $existing = $event->promoCodes()->get()->keyBy('id');
-        $kept = [];
 
         foreach ($rows as $row) {
             $attributes = [
@@ -375,42 +355,11 @@ class EventController extends Controller
                 'discount_type' => $row['discount_type'],
                 'discount_value' => (int) $row['discount_value'],
                 'max_uses' => $row['max_uses'] ?? null,
-                'ends_at' => LocalTime::fromInput($row['ends_at'] ?? null),
-                'is_active' => (bool) ($row['is_active'] ?? true),
             ];
 
             $code = isset($row['id']) ? $existing->get($row['id']) : null;
-            $code ? $code->update($attributes) : $code = $event->promoCodes()->create($attributes);
-            $kept[] = $code->id;
+            $code ? $code->update($attributes) : $event->promoCodes()->create($attributes);
         }
-
-        $event->promoCodes()->whereKey($existing->except($kept)->modelKeys())->delete();
-    }
-
-    /**
-     * @param  array<int, array<string, mixed>>  $rows
-     */
-    private function syncQuestions(Event $event, array $rows): void
-    {
-        $existing = $event->questions()->get()->keyBy('id');
-        $kept = [];
-
-        foreach (array_values($rows) as $order => $row) {
-            $attributes = [
-                'label' => $row['label'],
-                'type' => $row['type'],
-                'options' => $row['type'] === 'select' ? array_values(array_filter($row['options'] ?? [])) : null,
-                'is_required' => (bool) ($row['is_required'] ?? false),
-                'per_attendee' => (bool) ($row['per_attendee'] ?? false),
-                'sort_order' => $order,
-            ];
-
-            $question = isset($row['id']) ? $existing->get($row['id']) : null;
-            $question ? $question->update($attributes) : $question = $event->questions()->create($attributes);
-            $kept[] = $question->id;
-        }
-
-        $event->questions()->whereKey($existing->except($kept)->modelKeys())->delete();
     }
 
     /**

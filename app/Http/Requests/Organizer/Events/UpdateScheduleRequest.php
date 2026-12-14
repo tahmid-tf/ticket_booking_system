@@ -43,10 +43,6 @@ class UpdateScheduleRequest extends FormRequest
             'starts_at' => ['nullable', 'date'],
             'ends_at' => ['nullable', 'date', 'after:starts_at'],
             'doors_at' => ['nullable', 'date', 'before_or_equal:starts_at'],
-            'sessions' => ['nullable', 'array', 'max:31'],
-            'sessions.*.name' => ['nullable', 'string', 'max:60'],
-            'sessions.*.starts_at' => ['required', 'date'],
-            'sessions.*.ends_at' => ['nullable', 'date', 'after:sessions.*.starts_at'],
         ];
     }
 

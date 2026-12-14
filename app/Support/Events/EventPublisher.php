@@ -25,6 +25,8 @@ use Illuminate\Validation\ValidationException;
  */
 class EventPublisher
 {
+    private const MIN_DESCRIPTION_LENGTH = 20;
+
     /**
      * What still blocks publishing, by wizard step.
      *
@@ -36,10 +38,14 @@ class EventPublisher
         $ticketTypes = $event->ticketTypes;
         $seated = $ticketTypes->where('is_seated', true);
 
+        $startLabel = $event->starts_at?->isPast()
+            ? __('Choose a later start: :time has already passed', ['time' => $event->starts_at->timezone(config('brand.display_timezone'))->translatedFormat('j M Y, g:i a')])
+            : __('Set a start time in the future');
+
         $items = [
-            ['basics', 'basics', __('Add a title, category and description'), filled($event->title) && $event->category_id !== null && mb_strlen(RichText::toText($event->description)) >= 20],
-            ['cover', 'basics', __('Upload a cover image'), $event->hasMedia('cover')],
-            ['schedule', 'schedule', __('Set a start time in the future'), $event->starts_at?->isFuture() === true && ($event->ends_at === null || $event->ends_at->gt($event->starts_at))],
+            ['basics', 'basics', __('Add a title and category'), filled($event->title) && $event->category_id !== null],
+            ['description', 'basics', __('Write a full description of at least :count characters', ['count' => self::MIN_DESCRIPTION_LENGTH]), mb_strlen(RichText::toText($event->description)) >= self::MIN_DESCRIPTION_LENGTH],
+            ['schedule', 'schedule', $startLabel, $event->starts_at?->isFuture() === true && ($event->ends_at === null || $event->ends_at->gt($event->starts_at))],
             ['location', 'schedule', __('Write the address or mark the event as online'), $event->is_online || $event->venue_id !== null],
             ['tickets', 'tickets', __('Add the number of seats'), $ticketTypes->where('quantity', '>', 0)->isNotEmpty()],
         ];
@@ -121,21 +127,23 @@ class EventPublisher
 
     /**
      * Copy an event, its ticket types, questions and promo codes into a new draft.
+     * Sale dates stay behind: they belong to the old dates and the wizard does not show them.
      */
     public function duplicate(Event $event, User $actor): Event
     {
         return DB::transaction(function () use ($event, $actor) {
             $event->loadMissing(['ticketTypes', 'questions', 'promoCodes', 'sessions', 'addons']);
 
-            $copy = $event->replicate(['ulid', 'slug', 'ticket_secret', 'status', 'published_at', 'submitted_at', 'cancelled_at', 'cancellation_reason', 'review_notes', 'fee_snapshot', 'is_featured']);
+            $copy = $event->replicate(['ulid', 'slug', 'ticket_secret', 'status', 'published_at', 'submitted_at', 'cancelled_at', 'cancellation_reason', 'review_notes', 'fee_snapshot', 'is_featured', 'sales_start_at', 'sales_end_at']);
             $copy->fill([
                 'title' => __(':title (copy)', ['title' => $event->title]),
                 'slug' => self::uniqueSlug($event->title),
                 'status' => EventStatus::Draft,
+                'rotating_qr' => true,
             ])->save();
 
             foreach ($event->ticketTypes as $ticketType) {
-                $copy->ticketTypes()->create(self::copyable($ticketType->replicate(['event_id', 'event_session_id', 'quantity_sold', 'quantity_held'])));
+                $copy->ticketTypes()->create(self::copyable($ticketType->replicate(['event_id', 'event_session_id', 'quantity_sold', 'quantity_held', 'sales_start_at', 'sales_end_at', 'is_hidden'])));
             }
 
             foreach ($event->questions as $question) {
@@ -236,6 +244,7 @@ class EventPublisher
             'gateway_rules' => GatewayFeeRule::where('is_active', true)->get(['gateway', 'method', 'percent_bps', 'fixed'])->map(fn ($rule) => [
                 'gateway' => $rule->gateway->value, 'method' => $rule->method, 'percent_bps' => $rule->percent_bps, 'fixed' => $rule->fixed,
             ])->all(),
+            'gateway_on_ticket_price' => true,
             'captured_at' => now()->toIso8601String(),
         ];
     }

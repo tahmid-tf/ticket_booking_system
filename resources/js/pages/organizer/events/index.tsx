@@ -1,6 +1,7 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import { CalendarDays, Copy, MoreHorizontal, Pencil, Plus, Trash2, XCircle } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
+import { EventPoster } from '@/components/event-card';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Field } from '@/components/ui/input';
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '@/components/ui/menu';
@@ -19,6 +20,7 @@ interface EventRow {
     starts_at: string | null;
     venue: string | null;
     cover_url: string | null;
+    hue: number | null;
     capacity: number;
     sold: number;
     review_notes: string | null;
@@ -90,7 +92,7 @@ export default function EventsIndex({ events, canManage }: { events: EventRow[];
 
                         return (
                             <Card key={event.ulid} className="flex flex-wrap items-center gap-4 p-4">
-                                <div className="aspect-video w-28 shrink-0 overflow-hidden rounded-lg bg-muted">{event.cover_url && <img src={event.cover_url} alt="" className="size-full object-cover" />}</div>
+                                <div className="aspect-video w-28 shrink-0 overflow-hidden rounded-lg bg-muted">{event.cover_url ? <img src={event.cover_url} alt="" className="size-full object-cover" /> : <EventPoster title={event.title} hue={event.hue} size="sm" className="size-full" />}</div>
                                 <div className="min-w-0 flex-1">
                                     <div className="flex flex-wrap items-center gap-2">
                                         <Link href={route('organizer.events.edit', [event.ulid, 'basics'])} className="truncate font-semibold hover:underline">

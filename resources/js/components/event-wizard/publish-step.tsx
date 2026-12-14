@@ -1,6 +1,7 @@
 import { Link, router } from '@inertiajs/react';
 import { AlertTriangle, CalendarDays, Check, Circle, Globe, MapPin, Rocket } from 'lucide-react';
 import { useState } from 'react';
+import { EventPoster } from '@/components/event-card';
 import { Button } from '@/components/ui/button';
 import { Badge, Card } from '@/components/ui/primitives';
 import { useTrans } from '@/hooks/use-trans';
@@ -17,7 +18,7 @@ function BuyerPreview({ event, venues, categories }: EditorProps & { event: Edit
 
     return (
         <Card className="overflow-hidden">
-            <div className="aspect-video bg-muted">{event.cover_url && <img src={event.cover_url} alt="" className="size-full object-cover" />}</div>
+            <div className="aspect-video bg-muted">{event.cover_url ? <img src={event.cover_url} alt="" className="size-full object-cover" /> : <EventPoster title={event.title} hue={category?.hue} size="lg" className="size-full" />}</div>
             <div className="grid gap-4 p-5 sm:p-6">
                 {category && <Badge variant="secondary" className="justify-self-start">{category.name}</Badge>}
                 <h2 className="text-2xl font-bold">{event.title}</h2>
@@ -26,7 +27,6 @@ function BuyerPreview({ event, venues, categories }: EditorProps & { event: Edit
                         <p className="flex items-center gap-2">
                             <CalendarDays className="size-4" />
                             {formatLongDate(`${event.starts_at}:00+06:00`, locale)}, {formatTime(`${event.starts_at}:00+06:00`, locale)}
-                            {event.sessions.length > 1 && ` · ${t(':count sessions', { count: event.sessions.length })}`}
                         </p>
                     )}
                     <p className="flex items-center gap-2">

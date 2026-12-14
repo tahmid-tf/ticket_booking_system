@@ -1,14 +1,14 @@
 import { useForm } from '@inertiajs/react';
-import { Globe, MapPin, Plus, Trash2 } from 'lucide-react';
+import { Globe, MapPin } from 'lucide-react';
 import { useMemo } from 'react';
-import { Button } from '@/components/ui/button';
 import { Field, Input, NativeSelect } from '@/components/ui/input';
 import { useAutosave } from '@/hooks/use-autosave';
 import { useTrans } from '@/hooks/use-trans';
-import { fieldError, type EditorEvent, type EditorProps, type SessionForm, type VenueOption } from '@/lib/events';
+import { nowForInput } from '@/lib/dates';
+import type { EditorEvent, EditorProps, VenueOption } from '@/lib/events';
 import { cn } from '@/lib/utils';
 import { MapLink, type MapLocation } from './map-link';
-import { CheckboxRow, InlineError, SectionCard, StepFooter } from './shared';
+import { InlineError, SectionCard, StepFooter } from './shared';
 
 type ScheduleForm = {
     is_online: boolean;
@@ -23,7 +23,6 @@ type ScheduleForm = {
     starts_at: string;
     ends_at: string;
     doors_at: string;
-    sessions: SessionForm[];
 };
 
 export function ScheduleStep({ event, venues, cities, canManage = true }: EditorProps & { event: EditorEvent }) {
@@ -42,11 +41,11 @@ export function ScheduleStep({ event, venues, cities, canManage = true }: Editor
         starts_at: event.starts_at ?? '',
         ends_at: event.ends_at ?? '',
         doors_at: event.doors_at ?? '',
-        sessions: event.sessions,
     });
     const { status } = useAutosave(form, route('organizer.events.schedule', event.ulid), { enabled: canManage });
     const { data, setData, errors } = form;
-    const multiDay = data.sessions.length > 0;
+
+    const startHasPassed = event.status === 'draft' && data.starts_at !== '' && data.starts_at <= nowForInput();
 
     const { latitude, longitude, map_place, map_url } = data;
     const mapLocation = latitude !== null && longitude !== null ? { latitude, longitude, map_place, map_url } : null;
@@ -95,51 +94,20 @@ export function ScheduleStep({ event, venues, cities, canManage = true }: Editor
             map_url: location?.map_url ?? null,
         }));
 
-    const toggleMultiDay = (enabled: boolean) => {
-        setData('sessions', enabled ? [{ name: t('Day 1'), starts_at: data.starts_at, ends_at: data.ends_at || null }, { name: t('Day 2'), starts_at: '', ends_at: null }] : []);
-    };
-
-    const updateSession = (index: number, patch: Partial<SessionForm>) => setData('sessions', data.sessions.map((session, i) => (i === index ? { ...session, ...patch } : session)));
-
     return (
         <fieldset disabled={!canManage} className="grid min-w-0 grid-cols-1 gap-6">
             <SectionCard title={t('When')} description={t('Times are Bangladesh time (GMT+6).')}>
-                <CheckboxRow checked={multiDay} onChange={toggleMultiDay} label={t('This event runs over several days or sessions')} hint={t('One ticket covers all sessions unless you create a ticket per day.')} />
-                {!multiDay ? (
-                    <div className="grid gap-5 sm:grid-cols-3">
-                        <Field label={t('Starts')} htmlFor="starts_at" error={errors.starts_at}>
-                            <Input id="starts_at" type="datetime-local" value={data.starts_at} onChange={(e) => setData('starts_at', e.target.value)} />
-                        </Field>
-                        <Field label={t('Ends')} htmlFor="ends_at" error={errors.ends_at}>
-                            <Input id="ends_at" type="datetime-local" value={data.ends_at} min={data.starts_at || undefined} onChange={(e) => setData('ends_at', e.target.value)} />
-                        </Field>
-                        <Field label={t('Doors open (optional)')} htmlFor="doors_at" error={errors.doors_at}>
-                            <Input id="doors_at" type="datetime-local" value={data.doors_at} max={data.starts_at || undefined} onChange={(e) => setData('doors_at', e.target.value)} />
-                        </Field>
-                    </div>
-                ) : (
-                    <div className="grid gap-3">
-                        {data.sessions.map((session, index) => (
-                            <div key={index} className="grid items-end gap-3 rounded-lg border p-3 sm:grid-cols-[1fr_1fr_1fr_auto]">
-                                <Field label={t('Name')} htmlFor={`session-${index}-name`}>
-                                    <Input id={`session-${index}-name`} value={session.name ?? ''} onChange={(e) => updateSession(index, { name: e.target.value })} />
-                                </Field>
-                                <Field label={t('Starts')} htmlFor={`session-${index}-start`} error={fieldError(errors, `sessions.${index}.starts_at`)}>
-                                    <Input id={`session-${index}-start`} type="datetime-local" value={session.starts_at} onChange={(e) => updateSession(index, { starts_at: e.target.value })} />
-                                </Field>
-                                <Field label={t('Ends')} htmlFor={`session-${index}-end`} error={fieldError(errors, `sessions.${index}.ends_at`)}>
-                                    <Input id={`session-${index}-end`} type="datetime-local" value={session.ends_at ?? ''} onChange={(e) => updateSession(index, { ends_at: e.target.value || null })} />
-                                </Field>
-                                <Button type="button" variant="ghost" size="icon" onClick={() => setData('sessions', data.sessions.filter((_, i) => i !== index))} disabled={data.sessions.length <= 2} aria-label={t('Remove session')}>
-                                    <Trash2 />
-                                </Button>
-                            </div>
-                        ))}
-                        <Button type="button" variant="outline" className="justify-self-start" onClick={() => setData('sessions', [...data.sessions, { name: t('Day :number', { number: data.sessions.length + 1 }), starts_at: '', ends_at: null }])} disabled={data.sessions.length >= 31}>
-                            <Plus /> {t('Add session')}
-                        </Button>
-                    </div>
-                )}
+                <div className="grid gap-5 sm:grid-cols-3">
+                    <Field label={t('Starts')} htmlFor="starts_at" error={errors.starts_at ?? (startHasPassed ? t('This time has already passed. Choose a later start.') : undefined)}>
+                        <Input id="starts_at" type="datetime-local" value={data.starts_at} onChange={(e) => setData('starts_at', e.target.value)} />
+                    </Field>
+                    <Field label={t('Ends')} htmlFor="ends_at" error={errors.ends_at}>
+                        <Input id="ends_at" type="datetime-local" value={data.ends_at} min={data.starts_at || undefined} onChange={(e) => setData('ends_at', e.target.value)} />
+                    </Field>
+                    <Field label={t('Doors open (optional)')} htmlFor="doors_at" error={errors.doors_at}>
+                        <Input id="doors_at" type="datetime-local" value={data.doors_at} max={data.starts_at || undefined} onChange={(e) => setData('doors_at', e.target.value)} />
+                    </Field>
+                </div>
             </SectionCard>
 
             <SectionCard title={t('Where')}>

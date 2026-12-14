@@ -12,6 +12,7 @@ use App\Models\TicketType;
 use App\Support\Billing\FeeBreakdown;
 use App\Support\Billing\FeeCalculator;
 use App\Support\Billing\FeeQuote;
+use App\Support\Billing\TicketFees;
 use App\Support\Billing\TicketLine;
 use Illuminate\Support\Collection;
 
@@ -34,6 +35,16 @@ class EventPricing
      */
     public function buyerPrices(Event $event): array
     {
+        return array_map(fn (TicketFees $fees) => $fees->buyerPrice, $this->ticketFees($event));
+    }
+
+    /**
+     * What makes up the buyer price, per ticket type id.
+     *
+     * @return array<int, TicketFees>
+     */
+    public function ticketFees(Event $event): array
+    {
         $types = $event->relationLoaded('ticketTypes') ? $event->ticketTypes : $event->ticketTypes()->get();
 
         if ($types->isEmpty()) {
@@ -44,10 +55,10 @@ class EventPricing
         $breakdown = $this->breakdown($event, $lines);
 
         if ($breakdown === null) {
-            return $types->mapWithKeys(fn (TicketType $type) => [$type->id => $type->price])->all();
+            return $types->values()->mapWithKeys(fn (TicketType $type, int $index) => [$type->id => new TicketFees($lines[$index], 0, 0, $type->price)])->all();
         }
 
-        return $types->values()->mapWithKeys(fn (TicketType $type, int $index) => [$type->id => $breakdown->lines[$index]->buyerPrice])->all();
+        return $types->values()->mapWithKeys(fn (TicketType $type, int $index) => [$type->id => $breakdown->lines[$index]])->all();
     }
 
     /**
@@ -86,7 +97,7 @@ class EventPricing
                 'is_active' => true,
             ]));
 
-            return [...$this->calculator($rules, (int) ($snapshot['vat_bps'] ?? 0)), $this->planFromSnapshot($snapshot)];
+            return [...$this->calculator($rules, (int) ($snapshot['vat_bps'] ?? 0), (bool) ($snapshot['gateway_on_ticket_price'] ?? false)), $this->planFromSnapshot($snapshot)];
         }
 
         $this->current ??= $this->calculator(GatewayFeeRule::where('is_active', true)->get(), TaxRule::inForce('vat')?->rate_bps ?? 0);
@@ -102,7 +113,7 @@ class EventPricing
      * @param  Collection<int, GatewayFeeRule>  $rules
      * @return array{FeeCalculator, array<string, int>}
      */
-    private function calculator(Collection $rules, int $vatBps): array
+    private function calculator(Collection $rules, int $vatBps, bool $gatewayOnTicketPrice = true): array
     {
         if ($rules->isEmpty()) {
             $rules = collect([new GatewayFeeRule(['gateway' => PaymentGateway::Bkash, 'method' => 'none', 'percent_bps' => 0, 'fixed' => 0, 'is_active' => true])]);
@@ -111,7 +122,7 @@ class EventPricing
         $methods = $rules->pluck('method')->all();
         $paymentMix = array_intersect_key(FeeCalculator::DEFAULT_PAYMENT_MIX, array_flip($methods)) ?: [$methods[0] => 100];
 
-        return [new FeeCalculator($rules, [], $vatBps), $paymentMix];
+        return [new FeeCalculator($rules, [], $vatBps, $gatewayOnTicketPrice), $paymentMix];
     }
 
     /**

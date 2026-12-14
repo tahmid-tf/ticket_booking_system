@@ -6,7 +6,7 @@ import { Badge, Card, EmptyState } from '@/components/ui/primitives';
 import { useTrans } from '@/hooks/use-trans';
 import OrganizerLayout from '@/layouts/organizer-layout';
 import { formatLongDate } from '@/lib/dates';
-import { formatBps } from '@/lib/fees';
+import { planRate } from '@/lib/fees';
 import { formatMoney } from '@/lib/money';
 import { cn } from '@/lib/utils';
 
@@ -122,7 +122,7 @@ export default function Billing({ current, plans, invoices }: BillingProps) {
                                     <span className="text-2xl font-bold tabular-nums">{plan.monthly_price === 0 ? t('Free') : money(plan.monthly_price)}</span>
                                     {plan.monthly_price > 0 && <span className="text-sm text-muted-foreground"> / {t('month')}</span>}
                                 </p>
-                                <p className="mt-1 text-sm text-muted-foreground">{t(':rate + :fixed per paid ticket', { rate: formatBps(plan.commission_bps), fixed: money(plan.per_ticket_fixed) })}</p>
+                                <p className="mt-1 text-sm text-muted-foreground">{planRate(t, plan, money)}</p>
                                 {plan.outcome === 'awaiting_payment' && plan.credit > 0 && (
                                     <p className="mt-3 text-xs text-muted-foreground">{t('Includes :amount credit for unused time on your current plan.', { amount: money(plan.credit) })}</p>
                                 )}

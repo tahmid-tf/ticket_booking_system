@@ -126,6 +126,32 @@ class EventPageTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page->where('event.ticket_types.0.buyer_price', 110000));
     }
 
+    /**
+     * @return array<string, array{array<string, bool>, int}>
+     */
+    public static function gatewayBases(): array
+    {
+        return [
+            'published before the change: on the price plus our fee' => [[], 56400],
+            'published since: on the ticket price' => [['gateway_on_ticket_price' => true], 56300],
+        ];
+    }
+
+    /**
+     * @param  array<string, bool>  $base
+     */
+    #[DataProvider('gatewayBases')]
+    public function test_published_events_keep_the_gateway_formula_they_were_published_with(array $base, int $buyerPrice): void
+    {
+        $event = $this->listedEvent(['fee_snapshot' => $base + [
+            'plan' => 'starter', 'commission_bps' => 0, 'per_ticket_fixed' => 5000, 'per_ticket_cap' => null,
+            'tiers' => [], 'vat_bps' => 0, 'gateway_rules' => [['gateway' => 'bkash', 'method' => 'bkash', 'percent_bps' => 250, 'fixed' => 0]],
+        ]], price: 50000);
+
+        $this->get(route('events.show', $event))
+            ->assertInertia(fn (Assert $page) => $page->where('event.ticket_types.0.buyer_price', $buyerPrice));
+    }
+
     public function test_cover_is_served_as_responsive_webp_with_an_avif_hero(): void
     {
         Storage::fake('public');

@@ -44,18 +44,6 @@ export interface CityOption {
     longitude: number | null;
 }
 
-export type TransferPolicy = 'allowed' | 'once' | 'disabled';
-
-export interface AddonOption {
-    slug: string;
-    name: string;
-    description: string | null;
-    pricing: 'per_event' | 'per_unit';
-    price: number;
-    unit_label: string | null;
-    included: boolean;
-}
-
 export interface TicketTypeForm {
     id: number | null;
     /** React key of a row added in this visit. */
@@ -65,15 +53,16 @@ export interface TicketTypeForm {
     price: number;
     /** What a buyer pays for the saved price, booking fee included. */
     buyer_price?: number;
+    /** What is added to the saved price to reach buyer_price. All zero when the organizer absorbs the fees. */
+    fees?: { gateway: number; gateway_bps: number | null; service: number; rounding: number };
     quantity: number;
     quantity_sold?: number;
     min_per_order: number;
     max_per_order: number;
-    sales_start_at: string | null;
-    sales_end_at: string | null;
     is_seated: boolean;
     price_zone: string | null;
-    is_hidden: boolean;
+    /** Not editable here: buyers never see a hidden type. */
+    is_hidden?: boolean;
 }
 
 export interface PromoCodeForm {
@@ -85,27 +74,6 @@ export interface PromoCodeForm {
     discount_value: number;
     max_uses: number | null;
     uses?: number;
-    ends_at: string | null;
-    is_active: boolean;
-}
-
-export type QuestionType = 'text' | 'select' | 'checkbox' | 'phone' | 'email';
-
-export interface QuestionForm {
-    id: number | null;
-    /** React key of a row added in this visit. */
-    key?: string;
-    label: string;
-    type: QuestionType;
-    options: string[];
-    is_required: boolean;
-    per_attendee: boolean;
-}
-
-export interface SessionForm {
-    name: string | null;
-    starts_at: string;
-    ends_at: string | null;
 }
 
 export interface EditorEvent {
@@ -126,21 +94,9 @@ export interface EditorEvent {
     starts_at: string | null;
     ends_at: string | null;
     doors_at: string | null;
-    sessions: SessionForm[];
     seat_map_id: number | null;
-    sales_start_at: string | null;
-    sales_end_at: string | null;
-    requires_attendee_names: boolean;
-    requires_phone_otp: boolean;
-    max_per_buyer: number | null;
-    waiting_room: boolean;
-    waiting_room_rate: number;
-    requires_id_check: boolean;
-    transfer_policy: TransferPolicy;
-    rotating_qr: boolean;
     ticket_types: TicketTypeForm[];
     promo_codes: PromoCodeForm[];
-    questions: QuestionForm[];
     has_sales: boolean;
     review_notes: string | null;
     cancellation_reason: string | null;
@@ -159,10 +115,9 @@ export interface EditorProps {
     event: EditorEvent | null;
     checklist: ChecklistItem[];
     canManage?: boolean;
-    categories: { id: number; name: string }[];
+    categories: { id: number; name: string; hue: number }[];
     cities: CityOption[];
     venues: VenueOption[];
-    addons: AddonOption[];
 }
 
 export const STATUS_BADGE: Record<EventStatus, 'secondary' | 'warning' | 'success' | 'destructive' | 'outline'> = {

@@ -30,7 +30,7 @@ class BillingConfigTest extends TestCase
         $plan = Plan::firstWhere('slug', 'growth');
 
         Livewire::test(EditPlan::class, ['record' => $plan->getRouteKey()])
-            ->assertSchemaStateSet(['monthly_price' => '2999.00', 'commission_bps' => 4])
+            ->assertSchemaStateSet(['monthly_price' => '2999.00', 'commission_bps' => 0])
             ->fillForm(['monthly_price' => '3499.50', 'commission_bps' => '3.75', 'per_ticket_cap' => ''])
             ->call('save')
             ->assertHasNoFormErrors();

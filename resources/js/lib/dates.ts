@@ -23,6 +23,11 @@ export function dateParts(iso: string, locale: Locale): { day: string; month: st
     };
 }
 
+/** Now in Bangladesh, in the format of a datetime-local input, so the two compare as text. */
+export function nowForInput(): string {
+    return new Intl.DateTimeFormat('sv-SE', { dateStyle: 'short', timeStyle: 'short', timeZone: TIMEZONE }).format(new Date()).replace(' ', 'T');
+}
+
 export function formatLongDate(iso: string, locale: Locale): string {
     return new Intl.DateTimeFormat(intl(locale), { day: 'numeric', month: 'short', year: 'numeric', timeZone: TIMEZONE }).format(new Date(iso));
 }

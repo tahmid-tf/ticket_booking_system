@@ -30,7 +30,7 @@ class RotatingCodeTest extends TestCase
         parent::setUp();
         Mail::fake();
 
-        $this->ticket = $this->paidOrder(eventAttributes: ['rotating_qr' => true])->tickets()->sole();
+        $this->ticket = $this->paidOrder()->tickets()->sole();
         $device = ScannerDevice::create(['organization_id' => $this->ticket->event->organization_id, 'name' => 'Gate phone']);
         $this->token = $device->createToken('scanner', ['scan'])->plainTextToken;
     }

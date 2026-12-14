@@ -2,12 +2,9 @@
 
 namespace App\Support\Events;
 
-use App\Models\Addon;
 use App\Models\Category;
 use App\Models\City;
 use App\Models\Event;
-use App\Models\EventQuestion;
-use App\Models\EventSession;
 use App\Models\Organization;
 use App\Models\PromoCode;
 use App\Models\SeatMap;
@@ -29,7 +26,7 @@ class EventEditorProps
      */
     public function for(Event $event, Organization $organization, string $step): array
     {
-        $event->load(['ticketTypes' => fn ($query) => $query->orderBy('sort_order'), 'promoCodes', 'questions' => fn ($query) => $query->orderBy('sort_order'), 'sessions' => fn ($query) => $query->orderBy('starts_at'), 'venue', 'seatMap', 'plan']);
+        $event->load(['ticketTypes' => fn ($query) => $query->orderBy('sort_order'), 'promoCodes' => fn ($query) => $query->orderBy('id'), 'venue', 'seatMap', 'plan']);
 
         return [
             'step' => $step,
@@ -46,10 +43,9 @@ class EventEditorProps
     public function options(Organization $organization, ?Event $event = null): array
     {
         $locale = app()->getLocale();
-        $currentPlan = $organization->currentPlan();
 
         return [
-            'categories' => Category::active()->get()->map(fn (Category $category) => ['id' => $category->id, 'name' => $category->localizedName($locale)]),
+            'categories' => Category::active()->get()->map(fn (Category $category) => ['id' => $category->id, 'name' => $category->localizedName($locale), 'hue' => (int) $category->hue]),
             'cities' => City::active()->get()->map(fn (City $city) => ['id' => $city->id, 'name' => $city->localizedName($locale), 'latitude' => $city->latitude, 'longitude' => $city->longitude]),
             'venues' => Venue::query()
                 ->where(fn ($query) => $query->whereNull('organization_id')->orWhere('organization_id', $organization->id))
@@ -69,19 +65,6 @@ class EventEditorProps
                     'is_own' => $venue->organization_id === $organization->id,
                     'seat_maps' => $venue->seatMaps->map(fn (SeatMap $seatMap) => $this->seatMapSummary($seatMap))->values(),
                 ]),
-            'addons' => Addon::active()->get()->map(fn (Addon $addon) => [
-                'slug' => $addon->slug,
-                'name' => $addon->name,
-                'description' => $addon->description,
-                'pricing' => $addon->pricing->value,
-                'price' => $addon->price,
-                'unit_label' => $addon->unit_label,
-                'included' => match ($addon->slug) {
-                    'seat-map' => (bool) $currentPlan?->hasFeature('seat_maps'),
-                    'waiting-room' => (bool) $currentPlan?->hasFeature('waiting_room') || (bool) $currentPlan?->hasFeature('everything_in_pro'),
-                    default => false,
-                },
-            ]),
         ];
     }
 
@@ -91,7 +74,7 @@ class EventEditorProps
     private function event(Event $event): array
     {
         // Drafts sell under the plan they would publish with.
-        $buyerPrices = $this->pricing->buyerPrices((clone $event)->setRelation('plan', $event->sellingPlan()));
+        $fees = $this->pricing->ticketFees((clone $event)->setRelation('plan', $event->sellingPlan()));
 
         return [
             'ulid' => $event->ulid,
@@ -111,34 +94,23 @@ class EventEditorProps
             'starts_at' => LocalTime::toInput($event->starts_at),
             'ends_at' => LocalTime::toInput($event->ends_at),
             'doors_at' => LocalTime::toInput($event->doors_at),
-            'sessions' => $event->sessions->map(fn (EventSession $session) => [
-                'name' => $session->name,
-                'starts_at' => LocalTime::toInput($session->starts_at),
-                'ends_at' => LocalTime::toInput($session->ends_at),
-            ])->values(),
             'seat_map_id' => $event->seat_map_id,
-            'sales_start_at' => LocalTime::toInput($event->sales_start_at),
-            'sales_end_at' => LocalTime::toInput($event->sales_end_at),
-            'requires_attendee_names' => $event->requires_attendee_names,
-            'requires_phone_otp' => $event->requires_phone_otp,
-            'max_per_buyer' => $event->max_per_buyer,
-            'waiting_room' => $event->waiting_room,
-            'waiting_room_rate' => $event->waiting_room_rate,
-            'requires_id_check' => $event->requires_id_check,
-            'transfer_policy' => $event->transfer_policy->value,
-            'rotating_qr' => $event->rotating_qr,
             'ticket_types' => $event->ticketTypes->map(fn (TicketType $type) => [
                 'id' => $type->id,
                 'name' => $type->name,
                 'description' => $type->description,
                 'price' => $type->price,
-                'buyer_price' => $buyerPrices[$type->id] ?? $type->price,
+                'buyer_price' => $fees[$type->id]->buyerPrice,
+                'fees' => [
+                    'gateway' => $fees[$type->id]->gatewayPerTicket,
+                    'gateway_bps' => $fees[$type->id]->gatewayBps,
+                    'service' => $fees[$type->id]->commissionPerTicket - $fees[$type->id]->roundingPerTicket,
+                    'rounding' => $fees[$type->id]->roundingPerTicket,
+                ],
                 'quantity' => $type->quantity,
                 'quantity_sold' => $type->quantity_sold,
                 'min_per_order' => $type->min_per_order,
                 'max_per_order' => $type->max_per_order,
-                'sales_start_at' => LocalTime::toInput($type->sales_start_at),
-                'sales_end_at' => LocalTime::toInput($type->sales_end_at),
                 'is_seated' => $type->is_seated,
                 'price_zone' => $type->price_zone,
                 'is_hidden' => $type->is_hidden,
@@ -150,16 +122,6 @@ class EventEditorProps
                 'discount_value' => $code->discount_value,
                 'max_uses' => $code->max_uses,
                 'uses' => $code->uses,
-                'ends_at' => LocalTime::toInput($code->ends_at),
-                'is_active' => $code->is_active,
-            ])->values(),
-            'questions' => $event->questions->map(fn (EventQuestion $question) => [
-                'id' => $question->id,
-                'label' => $question->label,
-                'type' => $question->type->value,
-                'options' => $question->options ?? [],
-                'is_required' => $question->is_required,
-                'per_attendee' => $question->per_attendee,
             ])->values(),
             'has_sales' => $event->ticketTypes->sum('quantity_sold') > 0,
             'review_notes' => $event->review_notes,

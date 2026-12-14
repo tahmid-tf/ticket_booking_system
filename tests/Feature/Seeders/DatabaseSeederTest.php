@@ -28,7 +28,8 @@ class DatabaseSeederTest extends TestCase
 
         $this->assertSame(['starter', 'growth', 'pro', 'pay-per-event'], Plan::available()->pluck('slug')->all());
         $this->assertCount(4, $starter->commissionTiers);
-        $this->assertSame(450, $starter->commissionBpsFor(20_000));
+        $this->assertSame(0, $starter->commissionBpsFor(20_000));
+        $this->assertSame([5000], Plan::distinct()->pluck('per_ticket_fixed')->all());
         $this->assertSame(1500, TaxRule::inForce('vat')?->rate_bps);
     }
 

@@ -27,7 +27,7 @@ class TicketsTest extends TestCase
 
     public function test_ticket_link_shows_the_ticket_with_its_codes(): void
     {
-        $ticket = $this->paidOrder()->tickets()->sole();
+        $ticket = $this->paidOrder(eventAttributes: ['rotating_qr' => false])->tickets()->sole();
 
         $this->get(TicketLinks::ticket($ticket))->assertOk()->assertInertia(fn (Assert $page) => $page
             ->component('tickets/show')
@@ -137,7 +137,7 @@ class TicketsTest extends TestCase
 
     public function test_holder_can_resend_a_ticket(): void
     {
-        $ticket = $this->paidOrder()->tickets()->sole();
+        $ticket = $this->paidOrder(eventAttributes: ['rotating_qr' => false])->tickets()->sole();
         $this->provePhone();
         $before = SmsLog::count();
 

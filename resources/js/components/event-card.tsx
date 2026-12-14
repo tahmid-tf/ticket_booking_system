@@ -12,7 +12,8 @@ type PosterProps = {
     hue?: number | null;
     cover?: CoverImages | null;
     className?: string;
-    size?: 'md' | 'lg';
+    /** sm is a thumbnail: generated art without the title. */
+    size?: 'sm' | 'md' | 'lg';
     /** Above-the-fold images load eagerly with high fetch priority (LCP). */
     priority?: boolean;
 };
@@ -26,7 +27,7 @@ export function EventPoster({ title, hue, cover, className, size = 'md', priorit
 
     return (
         <div
-            className={cn('relative isolate overflow-hidden bg-muted', className)}
+            className={cn('@container relative isolate overflow-hidden bg-muted', className)}
             style={
                 cover
                     ? undefined
@@ -64,15 +65,17 @@ export function EventPoster({ title, hue, cover, className, size = 'md', priorit
             ) : (
                 <>
                     <div className="absolute inset-0 opacity-25 mix-blend-overlay [background-image:repeating-linear-gradient(115deg,white_0_1px,transparent_1px_14px)]" aria-hidden />
-                    <p
-                        className={cn(
-                            'absolute right-4 bottom-3 left-4 font-black leading-[0.95] tracking-tight text-white/95 uppercase drop-shadow-sm',
-                            size === 'lg' ? 'text-4xl sm:text-6xl' : 'line-clamp-2 text-2xl',
-                        )}
-                        aria-hidden
-                    >
-                        {title}
-                    </p>
+                    {size !== 'sm' && (
+                        <p
+                            className={cn(
+                                'absolute right-4 bottom-3 left-4 font-black leading-[0.95] tracking-tight text-white/95 uppercase drop-shadow-sm',
+                                size === 'lg' ? 'line-clamp-3 text-3xl break-words @md:text-4xl @3xl:text-6xl' : 'line-clamp-2 text-2xl',
+                            )}
+                            aria-hidden
+                        >
+                            {title}
+                        </p>
+                    )}
                 </>
             )}
         </div>
