@@ -25,6 +25,14 @@ class EventPolicy
         return $event->isDraft() && ! $event->hasSales() && $user->can('manageEvents', $event->organization);
     }
 
+    /**
+     * Check tickets in at this event's gate: scanner staff only where assigned.
+     */
+    public function scan(User $user, Event $event): bool
+    {
+        return $user->canScanAt($event);
+    }
+
     public function review(User $user, Event $event): bool
     {
         return $user->hasAnyRole(['admin', 'support']);

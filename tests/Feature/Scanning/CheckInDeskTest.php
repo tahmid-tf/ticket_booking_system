@@ -165,6 +165,10 @@ class CheckInDeskTest extends TestCase
         $user = User::factory()->create();
         $this->organization->members()->attach($user, ['role' => $role]);
 
+        if ($role === OrganizationRole::Scanner) {
+            $this->event->scanners()->attach($user);
+        }
+
         return $user;
     }
 }

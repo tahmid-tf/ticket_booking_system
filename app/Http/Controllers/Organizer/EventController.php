@@ -12,6 +12,7 @@ use App\Models\Addon;
 use App\Models\Event;
 use App\Models\Organization;
 use App\Models\TicketType;
+use App\Models\User;
 use App\Models\Venue;
 use App\Support\Discovery\EventCatalog;
 use App\Support\Events\EventEditorProps;
@@ -40,7 +41,7 @@ class EventController extends Controller
         $events = $organization->events()
             ->withSum('ticketTypes as capacity_total', 'quantity')
             ->withSum('ticketTypes as sold_total', 'quantity_sold')
-            ->with(['venue', 'city', 'category', 'organization', 'media', 'plan.commissionTiers', 'ticketTypes' => fn ($query) => $query->offered()])
+            ->with(['venue', 'city', 'category', 'organization', 'media', 'plan.commissionTiers', 'scanners' => fn ($query) => $query->orderBy('users.id'), 'ticketTypes' => fn ($query) => $query->offered()])
             ->orderByRaw('starts_at is null desc')
             ->orderByDesc('starts_at')
             ->get();
@@ -53,6 +54,7 @@ class EventController extends Controller
                 'sold' => (int) $event->sold_total,
                 'review_notes' => $event->review_notes,
                 'can_delete' => $event->isDraft() && (int) $event->sold_total === 0,
+                'scanners' => $event->scanners->map(fn (User $scanner) => ['id' => $scanner->id, 'name' => $scanner->name, 'frozen' => $scanner->isFrozen()])->values(),
             ]),
             'canManage' => $request->user()->can('manageEvents', $organization),
         ]);

@@ -45,6 +45,12 @@ return [
     'currency' => 'BDT',
 
     /*
+    | Shared scanner logins get usernames like scanner1.org-slug@<this domain>.
+    | They are never mailed, so the domain does not need to exist.
+    */
+    'scanner_email_domain' => env('BRAND_SCANNER_EMAIL_DOMAIN', 'scanner.local'),
+
+    /*
     | Supported UI locales => their own name, shown in the language switcher.
     */
     'locales' => [

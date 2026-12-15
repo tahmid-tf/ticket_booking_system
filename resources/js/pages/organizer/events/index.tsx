@@ -1,7 +1,8 @@
 import { Head, Link, router, useForm, useRemember } from '@inertiajs/react';
-import { CalendarDays, Copy, MoreHorizontal, Pencil, Plus, Trash2, XCircle } from 'lucide-react';
+import { CalendarDays, Copy, MoreHorizontal, Pencil, Plus, ScanLine, Trash2, XCircle } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { EventCardCover, EventPlace, PriceTag } from '@/components/event-card';
+import { FrozenBadge } from '@/components/organizer/scanner-accounts';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Field, Input, NativeSelect } from '@/components/ui/input';
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '@/components/ui/menu';
@@ -20,6 +21,7 @@ interface EventRow extends EventCardData {
     sold: number;
     review_notes: string | null;
     can_delete: boolean;
+    scanners: { id: number; name: string; frozen: boolean }[];
 }
 
 const NO_FILTERS = { search: '', status: '', when: '' };
@@ -143,6 +145,17 @@ export default function EventsIndex({ events, canManage }: { events: EventRow[];
                                     </h2>
                                     <EventPlace event={event} />
                                     <p className="text-sm text-muted-foreground">{event.starts_at ? formatDateRange(event.starts_at, event.ends_at, locale) : t('Date not set')}</p>
+                                    {event.scanners.length > 0 && (
+                                        <div className="flex flex-wrap items-center gap-1.5 text-sm">
+                                            <ScanLine className="size-3.5 text-muted-foreground" aria-label={t('Scanners')} />
+                                            {event.scanners.map((scanner) => (
+                                                <Badge key={scanner.id} variant="outline" className="gap-1">
+                                                    {scanner.name}
+                                                    {scanner.frozen && <FrozenBadge className="px-1.5 py-0 text-[0.7rem]" />}
+                                                </Badge>
+                                            ))}
+                                        </div>
+                                    )}
                                     {event.review_notes && event.status === 'draft' && <p className="text-sm text-destructive">{t('Changes requested: :notes', { notes: event.review_notes })}</p>}
                                     <div className="mt-auto pt-3 text-sm">
                                         <p className="text-muted-foreground tabular-nums">{t(':sold / :capacity sold', { sold: event.sold.toLocaleString(), capacity: event.capacity.toLocaleString() })}</p>

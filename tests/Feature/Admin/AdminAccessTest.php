@@ -19,6 +19,8 @@ class AdminAccessTest extends TestCase
             'support sees the dashboard' => ['support', '/admin', 200],
             'support sees orders' => ['support', '/admin/orders', 200],
             'support sees SMS logs' => ['support', '/admin/sms-logs', 200],
+            'support sees scanner history' => ['support', '/admin/scan-logs', 200],
+            'finance cannot see scanner history' => ['finance', '/admin/scan-logs', 403],
             'support sees content pages' => ['support', '/admin/pages', 200],
             'support cannot see payouts' => ['support', '/admin/payouts', 403],
             'support cannot see the audit log' => ['support', '/admin/activity-logs', 403],

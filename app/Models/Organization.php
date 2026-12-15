@@ -82,6 +82,16 @@ class Organization extends Model implements HasMedia
     }
 
     /**
+     * Shared scanner logins this organization created and manages.
+     *
+     * @return HasMany<User, $this>
+     */
+    public function scannerAccounts(): HasMany
+    {
+        return $this->hasMany(User::class, 'managed_by_organization_id');
+    }
+
+    /**
      * @return HasMany<ScannerDevice, $this>
      */
     public function scannerDevices(): HasMany

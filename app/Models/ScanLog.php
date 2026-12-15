@@ -8,10 +8,25 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['ulid', 'event_id', 'ticket_id', 'scanner_device_id', 'gate_id', 'user_id', 'scanned_code', 'result', 'was_offline', 'scanned_at', 'synced_at'])]
+#[Fillable(['ulid', 'event_id', 'ticket_id', 'scanner_device_id', 'gate_id', 'user_id', 'scanner_name', 'scanner_phone', 'scanned_code', 'result', 'was_offline', 'scanned_at', 'synced_at'])]
 class ScanLog extends Model
 {
     use HasPublicUlid;
+
+    /**
+     * Keep who held the scanner account at the moment of the scan: its name and
+     * phone can change later when other staff take over the same login.
+     */
+    protected static function booted(): void
+    {
+        static::creating(function (ScanLog $log): void {
+            if ($log->user_id !== null && $log->scanner_name === null) {
+                $user = User::withTrashed()->find($log->user_id);
+                $log->scanner_name = $user?->name;
+                $log->scanner_phone = $user?->phone;
+            }
+        });
+    }
 
     /**
      * @return array<string, string>
@@ -57,7 +72,7 @@ class ScanLog extends Model
      */
     public function user(): BelongsTo
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(User::class)->withTrashed();
     }
 
     /**

@@ -23,6 +23,7 @@ use App\Http\Controllers\Organizer\OrganizationController;
 use App\Http\Controllers\Organizer\PayoutController;
 use App\Http\Controllers\Organizer\PromoCodeController;
 use App\Http\Controllers\Organizer\ScanLogController;
+use App\Http\Controllers\Organizer\ScannerAssignmentController;
 use App\Http\Controllers\Organizer\SeatMapController;
 use App\Http\Controllers\Organizer\TeamController;
 use App\Http\Controllers\OrganizerProfileController;
@@ -186,6 +187,16 @@ Route::middleware(['auth', 'phone.verified'])->group(function () {
             Route::delete('/team/invitations/{invitation}', [TeamController::class, 'destroyInvitation'])->name('team.invitations.destroy');
             Route::patch('/team/members/{member}', [TeamController::class, 'updateMember'])->name('team.members.update');
             Route::delete('/team/members/{member}', [TeamController::class, 'removeMember'])->name('team.members.destroy');
+            Route::post('/team/scanners', [TeamController::class, 'generateScanners'])->middleware('throttle:10,1')->name('team.scanners.store');
+            Route::patch('/team/scanners/{scanner}', [TeamController::class, 'updateScanner'])->whereNumber('scanner')->name('team.scanners.update');
+            Route::put('/team/scanners/{scanner}/password', [TeamController::class, 'updateScannerPassword'])->whereNumber('scanner')->name('team.scanners.password');
+            Route::post('/team/scanners/{scanner}/freeze', [TeamController::class, 'freezeScanner'])->whereNumber('scanner')->name('team.scanners.freeze');
+            Route::delete('/team/scanners/{scanner}/freeze', [TeamController::class, 'unfreezeScanner'])->whereNumber('scanner')->name('team.scanners.unfreeze');
+            Route::delete('/team/scanners/{scanner}', [TeamController::class, 'destroyScanner'])->whereNumber('scanner')->name('team.scanners.destroy');
+            Route::post('/team/scanners/{scanner}/restore', [TeamController::class, 'restoreScanner'])->whereNumber('scanner')->name('team.scanners.restore');
+            Route::get('/scanner-assignments', [ScannerAssignmentController::class, 'index'])->name('scanner-assignments.index');
+            Route::put('/events/{event:ulid}/scanners', [ScannerAssignmentController::class, 'update'])->name('scanner-assignments.update');
+            Route::delete('/events/{event:ulid}/scanners/{scanner}', [ScannerAssignmentController::class, 'destroy'])->whereNumber('scanner')->name('scanner-assignments.destroy');
 
             Route::get('/events', [EventController::class, 'index'])->name('events.index');
             Route::get('/events/create', [EventController::class, 'create'])->name('events.create');

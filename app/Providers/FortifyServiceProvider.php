@@ -19,6 +19,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Laravel\Fortify\Actions\RedirectIfTwoFactorAuthenticatable;
 use Laravel\Fortify\Contracts\LoginResponse as LoginResponseContract;
@@ -51,7 +52,15 @@ class FortifyServiceProvider extends ServiceProvider
                 ? User::where('phone', $phone)->first()
                 : User::where('email', mb_strtolower($login))->first();
 
-            return $user && $user->password && Hash::check((string) $request->input('password'), $user->password) ? $user : null;
+            if (! $user || ! $user->password || ! Hash::check((string) $request->input('password'), $user->password)) {
+                return null;
+            }
+
+            if ($user->isFrozen()) {
+                throw ValidationException::withMessages(['login' => __('This account is frozen. Ask your organizer to unfreeze it.')]);
+            }
+
+            return $user;
         });
 
         // "login" is not a column, so Fortify's default confirmation lookup fails: check the signed-in user's password directly.

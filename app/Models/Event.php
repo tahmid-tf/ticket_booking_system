@@ -235,6 +235,16 @@ class Event extends Model implements HasMedia
     }
 
     /**
+     * Scanner staff assigned to work this event's gate.
+     *
+     * @return BelongsToMany<User, $this>
+     */
+    public function scanners(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'event_scanner')->withTimestamps();
+    }
+
+    /**
      * @return HasMany<Gate, $this>
      */
     public function gates(): HasMany

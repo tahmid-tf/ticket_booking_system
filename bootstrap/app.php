@@ -6,6 +6,7 @@ use App\Http\Middleware\EnsurePhoneIsVerified;
 use App\Http\Middleware\EnsureScannerDevice;
 use App\Http\Middleware\EnsureTwoFactorEnabled;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\LogOutFrozenAccounts;
 use App\Http\Middleware\RequirePasswordIfSet;
 use App\Http\Middleware\RestrictWhileImpersonating;
 use App\Http\Middleware\SecurityHeaders;
@@ -29,6 +30,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->web(append: [
             SecurityHeaders::class,
             SetLocale::class,
+            LogOutFrozenAccounts::class,
             RestrictWhileImpersonating::class,
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Organizer;
 
 use App\Enums\EventStatus;
+use App\Enums\OrganizationRole;
 use App\Enums\ScanResult;
 use App\Enums\TicketStatus;
 use App\Http\Controllers\Controller;
@@ -37,6 +38,7 @@ class CheckInController extends Controller
         Gate::authorize('scanTickets', $organization);
 
         $events = $organization->events()
+            ->when($request->user()->roleIn($organization) === OrganizationRole::Scanner, fn ($query) => $query->whereHas('scanners', fn ($scanners) => $scanners->whereKey($request->user()->id)))
             ->whereIn('status', [EventStatus::Published, EventStatus::Ended])
             ->where('starts_at', '>=', now()->subDays(7))
             ->withCount([
@@ -279,6 +281,10 @@ class CheckInController extends Controller
         $organization = $this->organization($request);
         abort_unless($event->organization_id === $organization->id, 404);
         Gate::authorize($ability, $organization);
+
+        if ($ability === 'scanTickets') {
+            Gate::authorize('scan', $event);
+        }
 
         return $organization;
     }

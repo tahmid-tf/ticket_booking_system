@@ -1,6 +1,7 @@
 import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { Mail, Trash2, UserPlus } from 'lucide-react';
 import type { FormEvent, ReactNode } from 'react';
+import { AssignedEvents, ScannerAccounts, type AssignedEvent, type ScannerAccount, type ScannerLogin } from '@/components/organizer/scanner-accounts';
 import { Button } from '@/components/ui/button';
 import { Field, Input, NativeSelect } from '@/components/ui/input';
 import { Badge, Card } from '@/components/ui/primitives';
@@ -19,6 +20,7 @@ interface Member {
     phone: string | null;
     role: Role;
     is_you: boolean;
+    events: AssignedEvent[];
 }
 
 interface Invitation {
@@ -83,7 +85,18 @@ function InviteForm() {
     );
 }
 
-export default function Team({ members, invitations, canManage }: { members: Member[]; invitations: Invitation[]; canManage: boolean }) {
+interface TeamProps {
+    members: Member[];
+    invitations: Invitation[];
+    scannerAccounts: ScannerAccount[];
+    newScannerLogins: ScannerLogin[];
+    canManage: boolean;
+}
+
+/** Gate staff use the generated scanner accounts, so inviting people by email or phone is hidden for now. */
+const SHOW_INVITE_FORM = false;
+
+export default function Team({ members, invitations, scannerAccounts, newScannerLogins, canManage }: TeamProps) {
     const { t, locale } = useTrans();
     const roles = useRoleText();
 
@@ -95,46 +108,67 @@ export default function Team({ members, invitations, canManage }: { members: Mem
         }
     };
 
+    /** Nothing to manage while you are the only person on the team. */
+    const hasTeammates = members.some((member) => !member.is_you);
+
     return (
         <>
             <Head title={t('Team')} />
             <div className="grid max-w-4xl gap-6">
-                {canManage && <InviteForm />}
+                {SHOW_INVITE_FORM && canManage && <InviteForm />}
 
-                <Card className="overflow-hidden">
-                    <h2 className="border-b px-6 py-4 font-semibold">
-                        {t('Members')} <span className="text-muted-foreground">({members.length})</span>
-                    </h2>
-                    <ul className="divide-y">
-                        {members.map((member) => (
-                            <li key={member.id} className="flex flex-wrap items-center gap-4 px-6 py-4">
-                                <span className="grid size-10 shrink-0 place-items-center rounded-full bg-accent text-sm font-semibold text-accent-foreground">{initials(member.name)}</span>
-                                <div className="min-w-[10rem] flex-1">
-                                    <p className="font-medium">
-                                        {member.name} {member.is_you && <span className="text-muted-foreground">({t('you')})</span>}
-                                    </p>
-                                    <p className="truncate text-sm text-muted-foreground">{[member.email, member.phone].filter(Boolean).join(' · ')}</p>
-                                </div>
-                                {canManage ? (
-                                    <div className="ml-14 flex items-center gap-2 sm:ml-0">
-                                        <NativeSelect aria-label={t('Role for :name', { name: member.name })} value={member.role} onChange={(event) => changeRole(member, event.target.value as Role)} className="h-9 w-36">
-                                            {ROLES.map((role) => (
-                                                <option key={role} value={role}>
-                                                    {roles.label(role)}
-                                                </option>
-                                            ))}
-                                        </NativeSelect>
-                                        <Button variant="ghost" size="icon" className="size-9" onClick={() => remove(member)} aria-label={t('Remove :name', { name: member.name })}>
-                                            <Trash2 />
-                                        </Button>
+                {hasTeammates && (
+                    <Card className="overflow-hidden">
+                        <h2 className="border-b px-6 py-4 font-semibold">
+                            {t('Members')} <span className="text-muted-foreground">({members.length})</span>
+                        </h2>
+                        <ul className="divide-y">
+                            {members.map((member) => (
+                                <li key={member.id} className="flex flex-wrap items-center gap-4 px-6 py-4">
+                                    <span className="grid size-10 shrink-0 place-items-center rounded-full bg-accent text-sm font-semibold text-accent-foreground">{initials(member.name)}</span>
+                                    <div className="min-w-[10rem] flex-1">
+                                        <p className="font-medium">
+                                            {member.name} {member.is_you && <span className="text-muted-foreground">({t('you')})</span>}
+                                        </p>
+                                        <p className="truncate text-sm text-muted-foreground">{[member.email, member.phone].filter(Boolean).join(' · ')}</p>
+                                        {member.role === 'scanner' && <AssignedEvents events={member.events} scanner={canManage ? member : undefined} />}
                                     </div>
-                                ) : (
-                                    <Badge variant="secondary">{roles.label(member.role)}</Badge>
-                                )}
-                            </li>
-                        ))}
-                    </ul>
-                </Card>
+                                    {canManage ? (
+                                        <div className="ml-14 flex items-center gap-2 sm:ml-0">
+                                            <NativeSelect
+                                                aria-label={t('Role for :name', { name: member.name })}
+                                                value={member.role}
+                                                onChange={(event) => changeRole(member, event.target.value as Role)}
+                                                className="h-9 w-36"
+                                            >
+                                                {ROLES.map((role) => (
+                                                    <option key={role} value={role}>
+                                                        {roles.label(role)}
+                                                    </option>
+                                                ))}
+                                            </NativeSelect>
+                                            <Button
+                                                variant="ghost"
+                                                size="icon"
+                                                className="size-9"
+                                                onClick={() => remove(member)}
+                                                aria-label={t('Remove :name', {
+                                                    name: member.name,
+                                                })}
+                                            >
+                                                <Trash2 />
+                                            </Button>
+                                        </div>
+                                    ) : (
+                                        <Badge variant="secondary">{roles.label(member.role)}</Badge>
+                                    )}
+                                </li>
+                            ))}
+                        </ul>
+                    </Card>
+                )}
+
+                <ScannerAccounts accounts={scannerAccounts} newLogins={newScannerLogins} canManage={canManage} />
 
                 {invitations.length > 0 && (
                     <Card className="overflow-hidden">
@@ -146,7 +180,10 @@ export default function Team({ members, invitations, canManage }: { members: Mem
                                     <div className="min-w-0 flex-1">
                                         <p className="font-medium">{invitation.contact}</p>
                                         <p className="text-sm text-muted-foreground">
-                                            {roles.label(invitation.role)} · {t('expires :date', { date: formatEventDate(invitation.expires_at, locale) })}
+                                            {roles.label(invitation.role)} ·{' '}
+                                            {t('expires :date', {
+                                                date: formatEventDate(invitation.expires_at, locale),
+                                            })}
                                         </p>
                                     </div>
                                     {canManage && (

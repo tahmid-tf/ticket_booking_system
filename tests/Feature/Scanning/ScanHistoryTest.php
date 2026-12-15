@@ -119,6 +119,10 @@ class ScanHistoryTest extends TestCase
         $event = Event::factory()->published()->for($organization)->create(['title' => $title]);
         TicketType::factory()->for($event)->create();
 
+        if ($organization->is($this->organization)) {
+            $event->scanners()->attach(auth()->user());
+        }
+
         return $event;
     }
 

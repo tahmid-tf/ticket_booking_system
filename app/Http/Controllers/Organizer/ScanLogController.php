@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers\Organizer;
 
+use App\Enums\OrganizationRole;
 use App\Enums\ScanResult;
 use App\Http\Controllers\Controller;
 use App\Models\Event;
 use App\Models\Organization;
 use App\Models\ScanLog;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\JoinClause;
 use Illuminate\Http\Request;
@@ -46,8 +48,10 @@ class ScanLogController extends Controller
             'direction' => (string) ($validated['direction'] ?? 'desc'),
         ];
 
+        $scanner = $request->user()->roleIn($organization) === OrganizationRole::Scanner ? $request->user() : null;
+
         return Inertia::render('organizer/scans/index', [
-            'scans' => $this->query($organization, $filters)
+            'scans' => $this->query($organization, $filters, $scanner)
                 ->paginate(25)
                 ->withQueryString()
                 ->through(fn (ScanLog $log) => [
@@ -57,20 +61,23 @@ class ScanLogController extends Controller
                     'holder' => $log->holder_name,
                     'type' => $log->type_name,
                     'event' => ['ulid' => $log->event_ulid, 'title' => $log->event_title],
-                    'by' => $log->user?->name ?? $log->device?->name,
+                    'by' => $log->scanner_name ?? $log->user?->name ?? $log->device?->name,
                     'scanned_at' => $log->scanned_at->toIso8601String(),
                 ]),
             'filters' => $filters,
-            'events' => $organization->events()->whereHas('scanLogs')->latest('starts_at')->get(['ulid', 'title'])
+            'events' => $organization->events()->whereHas('scanLogs')
+                ->when($scanner !== null, fn ($query) => $query->whereHas('scanners', fn ($scanners) => $scanners->whereKey($scanner->id)))
+                ->latest('starts_at')->get(['ulid', 'title'])
                 ->map(fn (Event $event) => ['ulid' => $event->ulid, 'title' => $event->title]),
         ]);
     }
 
     /**
      * @param  array{search: string, event: string, result: string, sort: string, direction: string}  $filters
+     * @param  User|null  $scanner  scanner staff see only the events they are assigned to
      * @return Builder<ScanLog>
      */
-    private function query(Organization $organization, array $filters): Builder
+    private function query(Organization $organization, array $filters, ?User $scanner): Builder
     {
         $like = '%'.addcslashes($filters['search'], '%_\\').'%';
 
@@ -80,6 +87,7 @@ class ScanLogController extends Controller
             ->leftJoin('tickets', fn (JoinClause $join) => $join->on('tickets.id', '=', 'scan_logs.ticket_id')->on('tickets.event_id', '=', 'scan_logs.event_id'))
             ->leftJoin('ticket_types', 'ticket_types.id', '=', 'tickets.ticket_type_id')
             ->where('events.organization_id', $organization->id)
+            ->when($scanner !== null, fn (Builder $query) => $query->whereIn('scan_logs.event_id', $scanner->scannerEvents()->select('events.id')))
             ->when($filters['event'] !== '', fn (Builder $query) => $query->where('events.ulid', $filters['event']))
             ->when($filters['result'] === 'rejected', fn (Builder $query) => $query->whereNotIn('scan_logs.result', [ScanResult::Valid, ScanResult::AlreadyUsed]))
             ->when(in_array($filters['result'], ['valid', 'already_used'], true), fn (Builder $query) => $query->where('scan_logs.result', $filters['result']))

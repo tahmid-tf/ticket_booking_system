@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Fortify\TwoFactorAuthenticatable;
@@ -19,14 +20,14 @@ use Laravel\Sanctum\HasApiTokens;
 use Spatie\Permission\Traits\HasRoles;
 
 #[Fillable(['name', 'email', 'phone', 'locale', 'password', 'current_organization_id'])]
-#[Hidden(['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes'])]
+#[Hidden(['password', 'scanner_password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes'])]
 class User extends Authenticatable implements FilamentUser
 {
     /** Platform staff roles allowed into the /admin panel. */
     public const ADMIN_ROLES = ['super_admin', 'admin', 'support', 'finance'];
 
     /** @use HasFactory<UserFactory> */
-    use HasApiTokens, HasFactory, HasRoles, Notifiable, TwoFactorAuthenticatable;
+    use HasApiTokens, HasFactory, HasRoles, Notifiable, SoftDeletes, TwoFactorAuthenticatable;
 
     /**
      * @return array<string, string>
@@ -38,6 +39,8 @@ class User extends Authenticatable implements FilamentUser
             'phone_verified_at' => 'datetime',
             'two_factor_confirmed_at' => 'datetime',
             'password' => 'hashed',
+            'scanner_password' => 'encrypted',
+            'frozen_at' => 'datetime',
         ];
     }
 
@@ -71,6 +74,54 @@ class User extends Authenticatable implements FilamentUser
     public function currentOrganization(): BelongsTo
     {
         return $this->belongsTo(Organization::class, 'current_organization_id');
+    }
+
+    /**
+     * The organization that created this account, when it is a shared scanner login.
+     *
+     * @return BelongsTo<Organization, $this>
+     */
+    public function managingOrganization(): BelongsTo
+    {
+        return $this->belongsTo(Organization::class, 'managed_by_organization_id');
+    }
+
+    /**
+     * A shared gate login made by an organizer, not a person's own account.
+     */
+    public function isFrozen(): bool
+    {
+        return $this->frozen_at !== null;
+    }
+
+    public function isScannerAccount(): bool
+    {
+        return $this->managed_by_organization_id !== null;
+    }
+
+    /**
+     * Events this user is assigned to scan at.
+     *
+     * @return BelongsToMany<Event, $this>
+     */
+    public function scannerEvents(): BelongsToMany
+    {
+        return $this->belongsToMany(Event::class, 'event_scanner')->withTimestamps();
+    }
+
+    /**
+     * Scanner staff only work the events they are assigned to; everyone else
+     * on the team can check in at any of the organization's events.
+     */
+    public function canScanAt(Event $event): bool
+    {
+        $role = $this->roleIn($event->organization);
+
+        if ($role === null) {
+            return false;
+        }
+
+        return $role !== OrganizationRole::Scanner || $this->scannerEvents()->whereKey($event->id)->exists();
     }
 
     public function roleIn(Organization $organization): ?OrganizationRole
