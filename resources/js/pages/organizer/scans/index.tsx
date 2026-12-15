@@ -6,7 +6,7 @@ import { ScanResultBadge } from '@/components/organizer/status-badges';
 import { Pagination, type Paginated } from '@/components/pagination';
 import { Button } from '@/components/ui/button';
 import { Input, NativeSelect } from '@/components/ui/input';
-import { Card, EmptyState } from '@/components/ui/primitives';
+import { Badge, Card, EmptyState } from '@/components/ui/primitives';
 import { useTrans } from '@/hooks/use-trans';
 import OrganizerLayout from '@/layouts/organizer-layout';
 import { formatEventDate, formatTime } from '@/lib/dates';
@@ -21,6 +21,7 @@ interface ScanRow {
     type: string | null;
     event: { ulid: string; title: string };
     by: string | null;
+    by_role: 'organizer' | 'scanner' | null;
     scanned_at: string;
 }
 
@@ -127,7 +128,17 @@ export default function ScansIndex({ scans, filters, events }: Props) {
                                             <td className="px-4 py-3 text-muted-foreground tabular-nums">
                                                 {formatEventDate(scan.scanned_at, locale)} {formatTime(scan.scanned_at, locale)}
                                             </td>
-                                            <td className="px-4 py-3 text-muted-foreground">{scan.by ?? '—'}</td>
+                                            <td className="px-4 py-3 text-muted-foreground">
+                                                <span className="flex flex-wrap items-center gap-1.5">
+                                                    {scan.by ?? '—'}
+                                                    {scan.by_role === 'organizer' && <Badge variant="secondary">{t('Organizer')}</Badge>}
+                                                    {scan.by_role === 'scanner' && (
+                                                        <Badge variant="outline" className="border-primary/40 text-primary">
+                                                            {t('Scanner')}
+                                                        </Badge>
+                                                    )}
+                                                </span>
+                                            </td>
                                         </tr>
                                     ))}
                                 </tbody>

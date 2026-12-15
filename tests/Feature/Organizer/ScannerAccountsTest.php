@@ -283,6 +283,28 @@ class ScannerAccountsTest extends TestCase
         $this->assertSame('+8801812345678', $log->fresh()->scanner_phone);
     }
 
+    public function test_check_in_history_marks_whether_the_organizer_or_a_scanner_checked_someone_in(): void
+    {
+        $account = $this->scannerAccount();
+        $event = Event::factory()->published()->for($this->organization)->create();
+        $event->scanners()->attach($account);
+
+        foreach ([$this->owner, $account] as $index => $user) {
+            ScanLog::create([
+                'ulid' => strtolower((string) Str::ulid()),
+                'event_id' => $event->id,
+                'user_id' => $user->id,
+                'scanned_code' => 'code',
+                'result' => ScanResult::Invalid,
+                'scanned_at' => now()->subMinutes(10 - $index),
+            ]);
+        }
+
+        $scans = $this->actingAs($this->owner)->get(route('organizer.scans.index'))->assertOk()->inertiaProps('scans.data');
+
+        $this->assertSame([['Scanner 1', 'scanner'], [$this->owner->name, 'organizer']], array_map(fn (array $scan) => [$scan['by'], $scan['by_role']], $scans));
+    }
+
     private function scannerAccount(string $password = 'password'): User
     {
         $this->actingAs($this->owner)->post(route('organizer.team.scanners.store'));

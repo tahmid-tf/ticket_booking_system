@@ -49,6 +49,7 @@ class ScanLogController extends Controller
         ];
 
         $scanner = $request->user()->roleIn($organization) === OrganizationRole::Scanner ? $request->user() : null;
+        $roles = $organization->members()->withTrashed()->get(['users.id'])->mapWithKeys(fn (User $member) => [$member->id => $member->pivot->role]);
 
         return Inertia::render('organizer/scans/index', [
             'scans' => $this->query($organization, $filters, $scanner)
@@ -62,6 +63,7 @@ class ScanLogController extends Controller
                     'type' => $log->type_name,
                     'event' => ['ulid' => $log->event_ulid, 'title' => $log->event_title],
                     'by' => $log->scanner_name ?? $log->user?->name ?? $log->device?->name,
+                    'by_role' => $this->scannedByRole($log, $roles->get($log->user_id)),
                     'scanned_at' => $log->scanned_at->toIso8601String(),
                 ]),
             'filters' => $filters,
@@ -95,7 +97,7 @@ class ScanLogController extends Controller
                 ->where('tickets.holder_name', 'like', $like)
                 ->orWhere('tickets.number', 'like', $like)))
             ->select('scan_logs.*', 'events.ulid as event_ulid', 'events.title as event_title', 'tickets.number as ticket_number', 'tickets.holder_name', 'ticket_types.name as type_name')
-            ->with(['user:id,name', 'device:id,name']);
+            ->with(['user:id,name,managed_by_organization_id', 'device:id,name']);
 
         match ($filters['sort']) {
             // DN-100 comes after DN-99, and scans without a ticket go last.
@@ -106,5 +108,21 @@ class ScanLogController extends Controller
         };
 
         return $filters['sort'] === 'time' ? $query : $query->latest('scan_logs.scanned_at')->latest('scan_logs.id');
+    }
+
+    /**
+     * Whether a scan came from gate staff or from the organizer's own team, so history shows who was at the gate.
+     */
+    private function scannedByRole(ScanLog $log, ?OrganizationRole $role): ?string
+    {
+        if ($log->user_id === null) {
+            return $log->scanner_device_id !== null ? 'scanner' : null;
+        }
+
+        if ($log->user?->isScannerAccount() || $role === OrganizationRole::Scanner) {
+            return 'scanner';
+        }
+
+        return $role !== null ? 'organizer' : null;
     }
 }
