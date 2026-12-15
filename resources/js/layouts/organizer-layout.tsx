@@ -39,7 +39,7 @@ function SidebarNav() {
             ? [{ route: 'organizer.scanner-assignments.index', label: t('Scanner assignments'), icon: UserCheck }]
             : []),
         ...(canBill && organization?.features.payouts ? [{ route: 'organizer.payouts.index', match: 'organizer.payouts.*', label: t('Payouts'), icon: Wallet }] : []),
-        { route: 'organizer.team', label: t('Team'), icon: Users },
+        { route: 'organizer.team', label: t('Scanner accounts'), icon: Users },
         ...(canBill && organization?.features.billing ? [{ route: 'organizer.billing', label: t('Billing'), icon: CreditCard }] : []),
         ...(organization?.role === 'owner' || organization?.role === 'manager'
             ? [{ route: 'organizer.details', label: t('Organizer details'), icon: Store }]

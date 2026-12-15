@@ -1,7 +1,8 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import { Download, Phone, RotateCcw, Send, Smartphone, Ticket, Wallet } from 'lucide-react';
-import { useState, type FormEvent, type ReactNode } from 'react';
-import { TicketPass, type TicketPassData } from '@/components/ticket-pass';
+import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { type TicketPassData } from '@/components/ticket-pass';
+import { TicketPager } from '@/components/ticket-pager';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/input';
 import { Dialog, DialogContent, Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/overlay';
@@ -170,38 +171,51 @@ function TicketActions({ ticket }: { ticket: TicketPassData }) {
     );
 }
 
+/**
+ * One card per event on the left; that event's tickets one at a time on the right.
+ */
 function TicketList({ tickets }: { tickets: TicketPassData[] }) {
     const { t, locale } = useTrans();
-    const [activeUlid, setActiveUlid] = useState(tickets[0]?.ulid);
-    const active = tickets.find((ticket) => ticket.ulid === activeUlid) ?? tickets[0];
+    const events = useMemo(() => {
+        const grouped = new Map<string, TicketPassData[]>();
+        tickets.forEach((ticket) => grouped.set(ticket.event_slug, [...(grouped.get(ticket.event_slug) ?? []), ticket]));
+
+        return [...grouped.entries()].map(([slug, items]) => ({ slug, tickets: items }));
+    }, [tickets]);
+    const [activeSlug, setActiveSlug] = useState(events[0]?.slug);
+    const active = events.find((event) => event.slug === activeSlug) ?? events[0];
 
     return (
-        <div className="grid gap-8 lg:grid-cols-[18rem_1fr]">
-            <ul className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] lg:mx-0 lg:flex-col lg:px-0">
-                {tickets.map((ticket) => (
-                    <li key={ticket.ulid} className="w-64 shrink-0 lg:w-auto">
-                        <button
-                            type="button"
-                            onClick={() => setActiveUlid(ticket.ulid)}
-                            className={cn('w-full rounded-xl border p-4 text-left transition-colors', ticket.ulid === active.ulid ? 'border-primary bg-accent/50' : 'hover:bg-muted/50')}
-                            aria-pressed={ticket.ulid === active.ulid}
-                        >
-                            <p className="line-clamp-1 font-semibold">{ticket.event_title}</p>
-                            <p className="text-sm text-muted-foreground">
-                                {formatEventDate(ticket.starts_at, locale)} · {ticket.ticket_type}
-                                {ticket.seat ? ` · ${t('Seat')} ${ticket.seat}` : ''}
-                            </p>
-                            <Badge variant={ticket.status === 'used' ? 'success' : 'outline'} className="mt-2">
-                                {ticket.status === 'used' ? t('Checked in') : t('Not checked in')}
-                            </Badge>
-                        </button>
-                    </li>
-                ))}
-            </ul>
+        <div className="grid gap-6 lg:grid-cols-[18rem_1fr] lg:gap-8">
+            {events.length > 1 && (
+                <ul className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] lg:mx-0 lg:flex-col lg:px-0">
+                    {events.map((event) => {
+                        const first = event.tickets[0];
+                        const used = event.tickets.filter((ticket) => ticket.status === 'used').length;
 
-            <div>
-                <TicketPass ticket={active} />
-                {!active.is_past && <TicketActions ticket={active} />}
+                        return (
+                            <li key={event.slug} className="w-64 shrink-0 lg:w-auto">
+                                <button
+                                    type="button"
+                                    onClick={() => setActiveSlug(event.slug)}
+                                    className={cn('w-full rounded-xl border p-4 text-left transition-colors', event.slug === active.slug ? 'border-primary bg-accent/50' : 'hover:bg-muted/50')}
+                                    aria-pressed={event.slug === active.slug}
+                                >
+                                    <p className="line-clamp-1 font-semibold">{first.event_title}</p>
+                                    <p className="text-sm text-muted-foreground">{formatEventDate(first.starts_at, locale)}</p>
+                                    <div className="mt-2 flex flex-wrap gap-1.5">
+                                        <Badge variant="outline">{t(':count tickets', { count: event.tickets.length })}</Badge>
+                                        {used > 0 && <Badge variant="success">{t(':count checked in', { count: used })}</Badge>}
+                                    </div>
+                                </button>
+                            </li>
+                        );
+                    })}
+                </ul>
+            )}
+
+            <div className={cn(events.length === 1 && 'lg:col-span-2')}>
+                <TicketPager tickets={active.tickets} renderBelow={(ticket) => !ticket.is_past && <TicketActions ticket={ticket} />} />
             </div>
         </div>
     );

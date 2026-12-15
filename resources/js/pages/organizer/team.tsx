@@ -113,7 +113,7 @@ export default function Team({ members, invitations, scannerAccounts, newScanner
 
     return (
         <>
-            <Head title={t('Team')} />
+            <Head title={t('Scanner accounts')} />
             <div className="grid max-w-4xl gap-6">
                 {SHOW_INVITE_FORM && canManage && <InviteForm />}
 
@@ -201,4 +201,4 @@ export default function Team({ members, invitations, scannerAccounts, newScanner
     );
 }
 
-Team.layout = (page: ReactNode) => <OrganizerLayout title="Team">{page}</OrganizerLayout>;
+Team.layout = (page: ReactNode) => <OrganizerLayout title="Scanner accounts">{page}</OrganizerLayout>;

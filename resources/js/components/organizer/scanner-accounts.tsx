@@ -286,7 +286,13 @@ export function ScannerAccounts({ accounts, newLogins, canManage }: { accounts: 
     const active = accounts.filter((account) => account.deleted_at === null);
     const deleted = accounts.filter((account) => account.deleted_at !== null);
 
-    const generate = () => router.post(route('organizer.team.scanners.store'), {}, { preserveScroll: true, onStart: () => setGenerating(true), onFinish: () => setGenerating(false) });
+    const [confirmingGenerate, setConfirmingGenerate] = useState(false);
+    const generate = () =>
+        router.post(
+            route('organizer.team.scanners.store'),
+            {},
+            { preserveScroll: true, onStart: () => setGenerating(true), onFinish: () => setGenerating(false), onSuccess: () => setConfirmingGenerate(false) },
+        );
 
     const remove = (account: ScannerAccount) => {
         if (window.confirm(t('Delete :name? They are signed out and can no longer scan. You can restore the account later.', { name: account.name }))) {
@@ -314,7 +320,7 @@ export function ScannerAccounts({ accounts, newLogins, canManage }: { accounts: 
                     <p className="mt-0.5 text-sm text-muted-foreground">{t('Shared logins for gate staff. They can only check tickets in at the events you assign them to.')}</p>
                 </div>
                 {canManage && (
-                    <Button size="sm" onClick={generate} disabled={generating}>
+                    <Button size="sm" onClick={() => setConfirmingGenerate(true)} disabled={generating}>
                         {accounts.length === 0 ? t('Generate 6 scanner accounts') : t('Add scanner account')}
                     </Button>
                 )}
@@ -403,6 +409,21 @@ export function ScannerAccounts({ accounts, newLogins, canManage }: { accounts: 
                 </div>
             )}
 
+            <Dialog open={confirmingGenerate} onOpenChange={setConfirmingGenerate}>
+                <DialogContent
+                    title={accounts.length === 0 ? t('Create 6 scanner accounts?') : t('Create a new scanner account?')}
+                    description={t('Each account gets its own login email and password. You can rename, freeze or delete it later.')}
+                >
+                    <div className="flex justify-end gap-2">
+                        <Button variant="outline" onClick={() => setConfirmingGenerate(false)}>
+                            {t('Cancel')}
+                        </Button>
+                        <Button onClick={generate} disabled={generating}>
+                            {accounts.length === 0 ? t('Create 6 accounts') : t('Create account')}
+                        </Button>
+                    </div>
+                </DialogContent>
+            </Dialog>
             {editing && <EditDialog account={editing} onClose={() => setEditing(null)} />}
             {settingPassword && <PasswordDialog account={settingPassword} onClose={() => setSettingPassword(null)} />}
             {newLogins.length > 0 && <NewLoginsDialog key={newLogins.map((login) => login.email).join()} logins={newLogins} />}

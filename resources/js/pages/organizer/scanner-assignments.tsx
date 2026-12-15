@@ -142,10 +142,10 @@ export default function ScannerAssignments({ events, scanners }: { events: Assig
                     <EmptyState
                         icon={<ScanLine />}
                         title={t('No scanner staff yet')}
-                        body={t('Generate scanner accounts on the Team page first.')}
+                        body={t('Generate scanner accounts first.')}
                         action={
                             <Link href={route('organizer.team')} className="font-semibold text-primary hover:underline">
-                                {t('Go to Team')}
+                                {t('Go to Scanner accounts')}
                             </Link>
                         }
                     />
