@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Organizer;
 
 use App\Enums\EventStatus;
 use App\Enums\OrderStatus;
+use App\Enums\OrganizationRole;
 use App\Enums\TicketStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Event;
@@ -32,6 +33,10 @@ class DashboardController extends Controller
     public function __invoke(Request $request, PayoutLedger $ledger): Response|RedirectResponse
     {
         $organization = $this->organization($request);
+
+        if ($request->user()->roleIn($organization) === OrganizationRole::Scanner) {
+            return redirect()->route('organizer.scanner-dashboard');
+        }
 
         if (! $request->user()->can('viewSales', $organization)) {
             return redirect()->route('organizer.check-in.index');

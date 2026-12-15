@@ -57,6 +57,7 @@ class CheckInDesk
             $ticket = $ticket ? Ticket::whereKey($ticket->id)->with('event')->lockForUpdate()->first() : null;
 
             $result = match (true) {
+                $event->hasEnded($now) => ScanResult::EventEnded,
                 $ticket === null => ScanResult::Invalid,
                 $ticket->event_id !== $event->id => ScanResult::WrongEvent,
                 ! in_array($ticket->status, [TicketStatus::Valid, TicketStatus::Used], true) => ScanResult::Void,

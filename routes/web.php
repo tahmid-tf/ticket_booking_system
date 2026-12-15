@@ -24,6 +24,7 @@ use App\Http\Controllers\Organizer\PayoutController;
 use App\Http\Controllers\Organizer\PromoCodeController;
 use App\Http\Controllers\Organizer\ScanLogController;
 use App\Http\Controllers\Organizer\ScannerAssignmentController;
+use App\Http\Controllers\Organizer\ScannerDashboardController;
 use App\Http\Controllers\Organizer\SeatMapController;
 use App\Http\Controllers\Organizer\TeamController;
 use App\Http\Controllers\OrganizerProfileController;
@@ -158,6 +159,7 @@ Route::middleware(['auth', 'phone.verified'])->group(function () {
 
         Route::middleware('organizer')->group(function () {
             Route::get('/', DashboardController::class)->name('dashboard');
+            Route::get('/gate', ScannerDashboardController::class)->name('scanner-dashboard');
 
             Route::get('/details', [OrganizationController::class, 'edit'])->name('details');
             Route::post('/details', [OrganizationController::class, 'update'])->name('details.update');

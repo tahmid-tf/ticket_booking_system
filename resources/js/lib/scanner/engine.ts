@@ -3,7 +3,7 @@ import { hmacSha256Hex } from './hmac';
 import { getSetting, getTicket, getTicketByShortCode, mergeTickets, putTicket, queueScan, queuedScans, removeQueued, setSetting, type LocalTicket } from './store';
 import { ulid } from './ulid';
 
-export type ScanResult = 'valid' | 'already_used' | 'invalid' | 'wrong_event' | 'void' | 'expired';
+export type ScanResult = 'valid' | 'already_used' | 'invalid' | 'wrong_event' | 'void' | 'expired' | 'event_ended';
 
 export interface Gate {
     id: number;

@@ -100,6 +100,28 @@ class CheckInDeskTest extends TestCase
         $this->scan('DN-01', confirmed: true)->assertJson(['result' => 'already_used', 'ticket' => ['phone' => '+8801712345678', 'email' => 'nusrat@example.com']]);
     }
 
+    public function test_nobody_is_checked_in_once_the_event_has_ended(): void
+    {
+        $this->event->update(['starts_at' => now()->subHours(5), 'ends_at' => now()->subMinute()]);
+        $ticket = $this->ticket();
+
+        $this->scan($this->liveCode($ticket))->assertJson(['result' => 'event_ended', 'ticket' => null]);
+        $this->scan('DN-01')->assertJson(['result' => 'event_ended']);
+        $this->scan('DN-01', confirmed: true)->assertJson(['result' => 'event_ended']);
+
+        $this->assertSame(TicketStatus::Valid, $ticket->fresh()->status);
+        $this->assertSame(3, ScanLog::where('result', 'event_ended')->count());
+        $this->get(route('organizer.check-in.show', $this->event->ulid))
+            ->assertInertia(fn ($page) => $page->where('canScan', false)->where('hasEnded', true));
+    }
+
+    public function test_a_running_event_still_checks_people_in_until_its_end_time(): void
+    {
+        $this->event->update(['starts_at' => now()->subHours(3), 'ends_at' => now()->addMinute()]);
+
+        $this->scan($this->liveCode($this->ticket()))->assertJson(['result' => 'valid']);
+    }
+
     public function test_another_organizations_event_cannot_be_scanned(): void
     {
         $other = Event::factory()->published()->create();

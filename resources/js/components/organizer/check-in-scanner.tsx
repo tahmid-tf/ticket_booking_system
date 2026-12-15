@@ -9,7 +9,7 @@ import { useTrans } from '@/hooks/use-trans';
 import { formatEventDate, formatTime } from '@/lib/dates';
 import { cn } from '@/lib/utils';
 
-export type ScanResult = 'valid' | 'already_used' | 'invalid' | 'wrong_event' | 'void' | 'expired';
+export type ScanResult = 'valid' | 'already_used' | 'invalid' | 'wrong_event' | 'void' | 'expired' | 'event_ended';
 
 interface ScannedTicket {
     number: string | null;
@@ -49,6 +49,7 @@ function useResultText() {
             wrong_event: t('Wrong event'),
             void: t('Ticket cancelled'),
             expired: t('Code expired'),
+            event_ended: t('Event has ended'),
             confirm: t('Is this the right person?'),
         })[answer.result];
 }
@@ -69,6 +70,7 @@ function TicketLines({ answer }: { answer: Answer }) {
                 </>
             )}
             {(result === 'already_used' || result === 'confirm') && ticket?.checked_in_at && <p className="text-sm">{t('Entered at :time', { time: when(ticket.checked_in_at) })}</p>}
+            {result === 'event_ended' && <p className="text-sm">{t('This event is over, so nobody can be checked in any more.')}</p>}
             {result === 'expired' && <p className="text-sm">{t('Ask them to open their ticket on their phone and show the live code. Screenshots and printouts do not work for this event.')}</p>}
         </>
     );

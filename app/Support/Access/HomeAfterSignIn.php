@@ -18,7 +18,7 @@ final class HomeAfterSignIn
         }
 
         if (self::onlyScans($user)) {
-            return route('organizer.check-in.index');
+            return route('organizer.scanner-dashboard');
         }
 
         if ($user->organizations()->exists()) {

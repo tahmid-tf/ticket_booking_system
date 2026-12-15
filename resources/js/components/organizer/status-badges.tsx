@@ -41,6 +41,7 @@ export function ScanResultBadge({ result }: { result: ScanResult }) {
         wrong_event: [t('Wrong event'), 'destructive'],
         expired: [t('Code expired'), 'destructive'],
         void: [t('Ticket cancelled'), 'destructive'],
+        event_ended: [t('Event has ended'), 'secondary'],
     };
     const [label, variant] = map[result];
 

@@ -19,7 +19,12 @@ function SidebarNav() {
     const canBill = organization?.role === 'owner' || organization?.role === 'finance';
     const canSeeSales = organization?.role !== 'scanner';
 
-    const items = [
+    const items = organization?.role === 'scanner' ? [
+        { route: 'organizer.scanner-dashboard', label: t('Dashboard'), icon: BarChart3 },
+        { route: 'organizer.check-in.index', match: 'organizer.check-in.*', label: t('Scan tickets'), icon: ScanLine },
+        { route: 'organizer.scans.index', match: 'organizer.scans.*', label: t('Check-in history'), icon: History },
+        { route: 'settings.profile', label: t('Settings'), icon: Settings },
+    ] : [
         { route: 'organizer.dashboard', label: t('Overview'), icon: BarChart3 },
         { route: 'organizer.events.index', match: 'organizer.events.*', label: t('Events'), icon: CalendarDays },
         ...(canSeeSales

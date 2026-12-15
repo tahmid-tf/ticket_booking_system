@@ -78,7 +78,8 @@ class CheckInController extends Controller
             'ticketTypes' => $event->ticketTypes()->get(['id', 'name'])->map(fn (TicketType $type) => ['id' => $type->id, 'name' => $type->name]),
             'stats' => fn () => $this->stats($event),
             'canManage' => $request->user()->can('manageEvents', $organization),
-            'canScan' => $this->acceptsScans($event),
+            'canScan' => $this->acceptsScans($event) && ! $event->hasEnded(),
+            'hasEnded' => $event->hasEnded(),
             'scanUrl' => config('features.device_scanner') ? route('scan') : null,
         ]);
     }
@@ -97,7 +98,7 @@ class CheckInController extends Controller
             'confirmed' => ['boolean'],
         ]);
 
-        $ticket = $desk->findByNumber($event, $validated['code']);
+        $ticket = $event->hasEnded() ? null : $desk->findByNumber($event, $validated['code']);
 
         if ($ticket !== null && ! ($validated['confirmed'] ?? false)) {
             return response()->json([
@@ -113,7 +114,7 @@ class CheckInController extends Controller
 
         return response()->json([
             'result' => $log->result->value,
-            'ticket' => $log->ticket !== null && $log->result !== ScanResult::WrongEvent ? $this->scannedTicket($log->ticket, withContact: $log->result === ScanResult::AlreadyUsed) : null,
+            'ticket' => $log->ticket !== null && ! in_array($log->result, [ScanResult::WrongEvent, ScanResult::EventEnded], true) ? $this->scannedTicket($log->ticket, withContact: $log->result === ScanResult::AlreadyUsed) : null,
             'check_id' => $event->requires_id_check,
         ]);
     }

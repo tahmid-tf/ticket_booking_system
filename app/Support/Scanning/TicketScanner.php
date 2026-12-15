@@ -110,6 +110,10 @@ class TicketScanner
 
     private function decide(Event $event, ?Ticket $ticket, CarbonImmutable $scannedAt): ScanResult
     {
+        if ($event->hasEnded($scannedAt)) {
+            return ScanResult::EventEnded;
+        }
+
         if ($ticket === null) {
             return ScanResult::Invalid;
         }

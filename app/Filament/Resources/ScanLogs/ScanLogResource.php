@@ -90,6 +90,7 @@ class ScanLogResource extends Resource
             ScanResult::WrongEvent => __('Wrong event'),
             ScanResult::Void => __('Cancelled ticket'),
             ScanResult::Expired => __('Expired code'),
+            ScanResult::EventEnded => __('Event has ended'),
         };
     }
 

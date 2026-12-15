@@ -53,8 +53,8 @@ class ScannerAccountsTest extends TestCase
         auth()->logout();
 
         $this->post(route('login.store'), ['login' => $login['email'], 'password' => $login['password']])
-            ->assertRedirect(route('organizer.check-in.index'));
-        $this->get(route('organizer.check-in.index'))->assertOk();
+            ->assertRedirect(route('organizer.scanner-dashboard'));
+        $this->get(route('organizer.scanner-dashboard'))->assertOk();
     }
 
     public function test_owner_renames_and_changes_phone_but_the_login_email_stays(): void
@@ -129,7 +129,7 @@ class ScannerAccountsTest extends TestCase
 
         $this->actingAs($this->owner)->delete(route('organizer.team.scanners.unfreeze', $account->id))->assertSessionHasNoErrors();
         auth()->logout();
-        $this->post(route('login.store'), ['login' => $account->email, 'password' => 'gate-pass-42'])->assertRedirect(route('organizer.check-in.index'));
+        $this->post(route('login.store'), ['login' => $account->email, 'password' => 'gate-pass-42'])->assertRedirect(route('organizer.scanner-dashboard'));
     }
 
     public function test_scanner_accounts_are_not_removed_or_re_roled_through_the_member_actions(): void
@@ -303,6 +303,22 @@ class ScannerAccountsTest extends TestCase
         $scans = $this->actingAs($this->owner)->get(route('organizer.scans.index'))->assertOk()->inertiaProps('scans.data');
 
         $this->assertSame([['Scanner 1', 'scanner'], [$this->owner->name, 'organizer']], array_map(fn (array $scan) => [$scan['by'], $scan['by_role']], $scans));
+    }
+
+    public function test_scanner_dashboard_lists_only_their_events_that_are_still_on(): void
+    {
+        $account = $this->scannerAccount();
+        $tonight = Event::factory()->published()->for($this->organization)->create(['title' => 'Tonight', 'starts_at' => now()->subHour(), 'ends_at' => now()->addHours(3)]);
+        $finished = Event::factory()->published()->for($this->organization)->create(['title' => 'Finished', 'starts_at' => now()->subDays(3), 'ends_at' => now()->subDays(2)]);
+        $notMine = Event::factory()->published()->for($this->organization)->create(['title' => 'Not mine', 'starts_at' => now()->addDay(), 'ends_at' => now()->addDay()->addHours(3)]);
+        $tonight->scanners()->attach($account);
+        $finished->scanners()->attach($account);
+
+        $this->actingAs($account)->get(route('organizer.dashboard'))->assertRedirect(route('organizer.scanner-dashboard'));
+        $this->get(route('organizer.scanner-dashboard'))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('organizer/scanner-dashboard')->has('events', 1)->where('events.0.title', 'Tonight')->where('events.0.is_live', true));
+
+        $this->actingAs($this->owner)->get(route('organizer.scanner-dashboard'))->assertRedirect(route('organizer.dashboard'));
     }
 
     private function scannerAccount(string $password = 'password'): User

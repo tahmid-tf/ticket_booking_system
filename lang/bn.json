@@ -1400,5 +1400,20 @@
     "Frozen": "ফ্রিজ করা",
     "Unfreeze account": "অ্যাকাউন্ট আনফ্রিজ করুন",
     "Freeze account": "অ্যাকাউন্ট ফ্রিজ করুন",
-    "Scanners": "স্ক্যানার"
+    "Scanners": "স্ক্যানার",
+    "Hi, :name": "হ্যালো, :name",
+    "These are the events you are checking people in at. Open one to start scanning.": "এই ইভেন্টগুলোতে আপনি চেক ইন করাচ্ছেন। স্ক্যান শুরু করতে একটি খুলুন।",
+    "Your events": "আপনার ইভেন্ট",
+    "You checked in today": "আজ আপনি চেক ইন করিয়েছেন",
+    "Your scans today": "আজ আপনার স্ক্যান",
+    "Available events": "উপলব্ধ ইভেন্ট",
+    "No events assigned to you": "আপনাকে কোনো ইভেন্ট দেওয়া হয়নি",
+    "Ask your organizer to assign you to an event. It will show up here.": "আপনাকে কোনো ইভেন্টে দিতে আয়োজককে বলুন। তখন এখানে দেখা যাবে।",
+    "Happening now": "এখন চলছে",
+    ":checked of :total checked in": ":total এর মধ্যে :checked চেক ইন হয়েছে",
+    "Start scanning": "স্ক্যান শুরু করুন",
+    "History": "ইতিহাস",
+    "Event has ended": "ইভেন্ট শেষ হয়ে গেছে",
+    "This event is over, so nobody can be checked in any more.": "এই ইভেন্ট শেষ, তাই আর কাউকে চেক ইন করা যাবে না।",
+    "This event has ended, so check-in is closed. You can still see who came below.": "এই ইভেন্ট শেষ হয়ে গেছে, তাই চেক ইন বন্ধ। কারা এসেছিল নিচে দেখতে পাবেন।"
 }

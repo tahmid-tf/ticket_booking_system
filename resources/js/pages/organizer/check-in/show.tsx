@@ -37,6 +37,7 @@ interface Props {
     canManage: boolean;
     /** Published and ended events only. */
     canScan: boolean;
+    hasEnded: boolean;
     scanUrl: string | null;
 }
 
@@ -195,7 +196,7 @@ function GatesCard({ event, gates, ticketTypes, canManage }: Pick<Props, 'event'
     );
 }
 
-export default function CheckInShow({ event, gates, ticketTypes, stats, canManage, canScan, scanUrl }: Props) {
+export default function CheckInShow({ event, gates, ticketTypes, stats, canManage, canScan, hasEnded, scanUrl }: Props) {
     const { t, locale } = useTrans();
     useLiveReload({ only: ['stats'], channel: `organizer.event.${event.ulid}`, event: 'check-in.recorded', private: true, interval: REFRESH_MS });
 
@@ -206,6 +207,7 @@ export default function CheckInShow({ event, gates, ticketTypes, stats, canManag
         wrong_event: t('Wrong event'),
         expired: t('Code expired'),
         void: t('Ticket cancelled'),
+        event_ended: t('Event has ended'),
     };
 
     return (
@@ -237,7 +239,11 @@ export default function CheckInShow({ event, gates, ticketTypes, stats, canManag
                     )}
                 </div>
 
-                {canScan ? <CheckInScanner eventUlid={event.ulid} /> : <Card className="p-6 text-sm text-muted-foreground">{t('Check-in opens once this event is published.')}</Card>}
+                {canScan ? (
+                    <CheckInScanner eventUlid={event.ulid} />
+                ) : (
+                    <Card className="p-6 text-sm text-muted-foreground">{hasEnded ? t('This event has ended, so check-in is closed. You can still see who came below.') : t('Check-in opens once this event is published.')}</Card>
+                )}
 
                 <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
                     <StatCard label={t('Checked in')} value={`${stats.checked_in.toLocaleString()} / ${stats.tickets_total.toLocaleString()}`} icon={<Users />} />

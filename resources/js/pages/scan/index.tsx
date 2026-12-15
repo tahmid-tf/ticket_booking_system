@@ -40,6 +40,7 @@ function ResultOverlay({ verdict, onClose }: { verdict: Verdict; onClose: () => 
         wrong_event: t('Wrong event'),
         void: t('Ticket cancelled'),
         expired: t('Code expired'),
+        event_ended: t('Event has ended'),
     }[verdict.result];
 
     const Icon = ok ? (warn ? AlertTriangle : CheckCircle2) : XCircle;

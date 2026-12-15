@@ -64,7 +64,7 @@ class DashboardTest extends TestCase
 
     public function test_gate_staff_land_on_check_in(): void
     {
-        $this->actingAs($this->member(OrganizationRole::Scanner))->get(route('organizer.dashboard'))->assertRedirect(route('organizer.check-in.index'));
+        $this->actingAs($this->member(OrganizationRole::Scanner))->get(route('organizer.dashboard'))->assertRedirect(route('organizer.scanner-dashboard'));
     }
 
     private function paidOrder(Event $event, int $total, int $quantity, string $paidAt, OrderStatus $status = OrderStatus::Paid): void

@@ -315,6 +315,20 @@ class Event extends Model implements HasMedia
         return in_array($this->status, [EventStatus::InReview, EventStatus::Published], true);
     }
 
+    /**
+     * Over once its end time has passed. Without an end time, it runs until the end of its start day.
+     */
+    public function hasEnded(?CarbonInterface $at = null): bool
+    {
+        if ($this->status === EventStatus::Ended) {
+            return true;
+        }
+
+        $endsAt = $this->ends_at ?? $this->starts_at?->timezone(config('brand.display_timezone'))->endOfDay();
+
+        return $endsAt !== null && ($at ?? now())->greaterThan($endsAt);
+    }
+
     public function hasSales(): bool
     {
         return $this->ticketTypes()->where('quantity_sold', '>', 0)->exists();
