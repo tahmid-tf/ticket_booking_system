@@ -1,6 +1,6 @@
 import { Link, usePage } from '@inertiajs/react';
 import { BarChart3, CalendarDays, Clock, CreditCard, History, Menu, Plus, ScanLine, Settings, ShieldAlert, Store, Ticket, Users, Wallet } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Toaster } from 'sonner';
 import { FlashToasts } from '@/components/flash-toasts';
 import { LocaleSwitcher } from '@/components/locale-switcher';
@@ -98,8 +98,11 @@ function VerificationBanner() {
 
 export default function OrganizerLayout({ children, title }: { children: ReactNode; title: string }) {
     const { t } = useTrans();
-    const { brand, organization } = usePage<SharedProps>().props;
+    const { url, props } = usePage<SharedProps>();
+    const { brand, organization } = props;
     const [open, setOpen] = useState(false);
+
+    useEffect(() => setOpen(false), [url]);
 
     return (
         <>
@@ -146,8 +149,12 @@ export default function OrganizerLayout({ children, title }: { children: ReactNo
                             <button type="button" onClick={() => setOpen(true)} className="grid size-9 place-items-center rounded-lg hover:bg-muted lg:hidden" aria-label={t('Open menu')}>
                                 <Menu className="size-5" />
                             </button>
-                            <DialogContent title={organization?.name ?? brand.name} side="right" className="max-w-72">
+                            <DialogContent title={organization?.name ?? brand.name} side="left" className="max-w-72">
                                 <SidebarNav />
+                                <div className="mt-auto flex items-center justify-between gap-2 border-t pt-4">
+                                    <LocaleSwitcher className="-ml-3" />
+                                    <ThemeToggle />
+                                </div>
                             </DialogContent>
                         </Dialog>
                         <h1 className="truncate text-lg font-semibold">{t(title)}</h1>

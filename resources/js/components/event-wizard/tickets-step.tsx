@@ -236,7 +236,7 @@ export function TicketsStep({ event, venues, canManage = true }: EditorProps & {
                 })}
             </SectionCard>
 
-            {event.has_sales && <Badge variant="warning">{t('Tickets have been sold: prices of sold ticket types are locked.')}</Badge>}
+            {event.has_sales && <Badge variant="warning" className="w-fit whitespace-normal">{t('Tickets have been sold: prices of sold ticket types are locked.')}</Badge>}
 
             <StepFooter step="tickets" ulid={event.ulid} status={status} />
         </fieldset>

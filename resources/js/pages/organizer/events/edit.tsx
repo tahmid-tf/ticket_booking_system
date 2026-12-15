@@ -1,6 +1,6 @@
 import { Head, Link } from '@inertiajs/react';
 import { Check } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { BasicsStep } from '@/components/event-wizard/basics-step';
 import { PublishStep } from '@/components/event-wizard/publish-step';
 import { ScheduleStep } from '@/components/event-wizard/schedule-step';
@@ -22,11 +22,21 @@ function StepNav({ props }: { props: EditorProps }) {
     const { t } = useTrans();
     const { event, step, checklist } = props;
     const current = WIZARD_STEPS.indexOf(step);
+    const listRef = useRef<HTMLOListElement>(null);
+
+    useEffect(() => {
+        const list = listRef.current;
+        const active = list?.querySelector<HTMLElement>('[aria-current="step"]');
+
+        if (list && active) {
+            list.scrollLeft = active.offsetLeft - (list.clientWidth - active.offsetWidth) / 2;
+        }
+    }, [step]);
     const stepDone = (name: WizardStep) => event !== null && checklist.filter((item) => item.step === name).every((item) => item.done) && checklist.some((item) => item.step === name);
 
     return (
         <nav aria-label={t('Event setup steps')} className="min-w-0">
-            <ol className="flex gap-1 overflow-x-auto">
+            <ol ref={listRef} className="relative flex gap-1 overflow-x-auto">
                 {WIZARD_STEPS.map((name, index) => {
                     const active = index === current;
                     const content = (

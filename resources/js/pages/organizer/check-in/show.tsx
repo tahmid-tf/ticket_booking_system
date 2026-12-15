@@ -302,11 +302,8 @@ export default function CheckInShow({ event, gates, ticketTypes, stats, canManag
                                     <li key={scan.ulid} className="flex items-center gap-3 py-2">
                                         {scan.result === 'valid' ? <CheckCircle2 className="size-4 shrink-0 text-success" aria-hidden /> : <XCircle className="size-4 shrink-0 text-destructive" aria-hidden />}
                                         <div className="min-w-0 flex-1">
-                                            <p className="truncate">
-                                                <span className={cn('font-medium', scan.result !== 'valid' && 'text-destructive')}>{resultText[scan.result]}</span>
-                                                {[scan.number, scan.holder].filter(Boolean).map((part) => ` · ${part}`)}
-                                            </p>
-                                            <p className="truncate text-muted-foreground">{[scan.gate, scan.device].filter(Boolean).join(' · ')}</p>
+                                            <p className={cn('truncate font-medium', scan.result !== 'valid' && 'text-destructive')}>{resultText[scan.result]}</p>
+                                            <p className="truncate text-muted-foreground">{[scan.number, scan.holder, scan.gate, scan.device].filter(Boolean).join(' · ')}</p>
                                         </div>
                                         {scan.was_offline && <WifiOff className="size-4 text-muted-foreground" aria-label={t('Scanned offline')} />}
                                         <span className="tabular-nums text-muted-foreground">{formatTime(scan.scanned_at, locale)}</span>

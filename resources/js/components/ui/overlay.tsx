@@ -11,7 +11,7 @@ interface DialogContentProps extends ComponentProps<typeof DialogPrimitive.Conte
     title: string;
     description?: string;
     /** "center" dialog on desktop, or a bottom/side sheet. */
-    side?: 'center' | 'bottom' | 'right';
+    side?: 'center' | 'bottom' | 'right' | 'left';
     children: ReactNode;
 }
 
@@ -19,6 +19,7 @@ const sideClasses = {
     center: 'top-1/2 left-1/2 w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-2xl data-[state=open]:zoom-in-95 data-[state=closed]:zoom-out-95',
     bottom: 'inset-x-0 bottom-0 max-h-[90dvh] rounded-t-2xl data-[state=open]:slide-in-from-bottom data-[state=closed]:slide-out-to-bottom',
     right: 'inset-y-0 right-0 w-full max-w-md data-[state=open]:slide-in-from-right data-[state=closed]:slide-out-to-right',
+    left: 'inset-y-0 left-0 w-full max-w-md data-[state=open]:slide-in-from-left data-[state=closed]:slide-out-to-left',
 };
 
 export function DialogContent({ title, description, side = 'center', className, children, ...props }: DialogContentProps) {
@@ -60,7 +61,7 @@ export function TabsTrigger({ className, ...props }: ComponentProps<typeof TabsP
     return (
         <TabsPrimitive.Trigger
             className={cn(
-                'inline-flex h-8 items-center justify-center rounded-md px-3 text-sm font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm',
+                'inline-flex h-8 items-center justify-center gap-1.5 rounded-md px-3 text-sm font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm',
                 className,
             )}
             {...props}

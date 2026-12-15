@@ -109,14 +109,14 @@ export default function Team({ members, invitations, canManage }: { members: Mem
                         {members.map((member) => (
                             <li key={member.id} className="flex flex-wrap items-center gap-4 px-6 py-4">
                                 <span className="grid size-10 shrink-0 place-items-center rounded-full bg-accent text-sm font-semibold text-accent-foreground">{initials(member.name)}</span>
-                                <div className="min-w-0 flex-1">
+                                <div className="min-w-[10rem] flex-1">
                                     <p className="font-medium">
                                         {member.name} {member.is_you && <span className="text-muted-foreground">({t('you')})</span>}
                                     </p>
                                     <p className="truncate text-sm text-muted-foreground">{[member.email, member.phone].filter(Boolean).join(' · ')}</p>
                                 </div>
                                 {canManage ? (
-                                    <div className="flex items-center gap-2">
+                                    <div className="ml-14 flex items-center gap-2 sm:ml-0">
                                         <NativeSelect aria-label={t('Role for :name', { name: member.name })} value={member.role} onChange={(event) => changeRole(member, event.target.value as Role)} className="h-9 w-36">
                                             {ROLES.map((role) => (
                                                 <option key={role} value={role}>
