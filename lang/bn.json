@@ -495,7 +495,7 @@
     "Publish in minutes, see every fee upfront, scan entries offline and get paid fast.": "কয়েক মিনিটে প্রকাশ করুন, সব ফি আগেই দেখুন, অফলাইনে প্রবেশ স্ক্যান করুন আর দ্রুত টাকা পান।",
     "Published": "প্রকাশিত",
     "Purchase limits and verified phones keep scalpers out.": "কেনার সীমা আর যাচাই করা ফোন নম্বর কালোবাজারিদের দূরে রাখে।",
-    "QR code and barcode": "কিউআর কোড ও বারকোড",
+    "Live QR code": "লাইভ কিউআর কোড",
     "QR code for your authenticator app": "অথেনটিকেটর অ্যাপের জন্য QR কোড",
     "Quantity": "পরিমাণ",
     "Question": "প্রশ্ন",
@@ -672,7 +672,7 @@
     "Ticket sales (face value)": "টিকিট বিক্রি (মূল দাম)",
     "Ticket types with sales cannot be removed. Set their quantity to what is sold instead.": "বিক্রি হওয়া টিকিট টাইপ সরানো যায় না। এর বদলে পরিমাণ বিক্রির সমান করে দিন।",
     "Tickets": "টিকিট",
-    "Tickets by email, SMS and phone wallet, scannable by any device.": "ইমেইল, এসএমএস ও ফোন ওয়ালেটে টিকিট, যেকোনো ডিভাইসে স্ক্যান করা যায়।",
+    "Every ticket has a live QR code that keeps changing, so a screenshot cannot be reused. Any phone can scan it.": "প্রতিটি টিকিটে লাইভ কিউআর কোড থাকে যা বারবার বদলায়, তাই স্ক্রিনশট দিয়ে আবার ঢোকা যায় না। যেকোনো ফোন দিয়ে স্ক্যান করা যায়।",
     "Tickets have been sold: prices of sold ticket types are locked.": "টিকিট বিক্রি হয়েছে: বিক্রি হওয়া টিকিট টাইপের দাম লক করা।",
     "Tickets held for you for": "আপনার জন্য টিকিট রাখা আছে",
     "Tickets sold": "বিক্রিত টিকিট",
@@ -1324,5 +1324,7 @@
     "Charged by bKash, EPS or card networks. Taken from your sales.": "বিকাশ, ইপিএস বা কার্ড নেটওয়ার্ক এটি নেয়। আপনার বিক্রি থেকে কাটা হয়।",
     "How your payout is worked out": "আপনার পেআউট যেভাবে হিসাব করা হয়",
     "Ticket sales, minus VAT on our fees. Buyers pay the platform and gateway fees on top of the ticket price.": "টিকিট বিক্রি থেকে আমাদের ফির উপর ভ্যাট বাদ। প্ল্যাটফর্ম ও গেটওয়ে ফি ক্রেতারা টিকিটের দামের সাথে পরিশোধ করেন।",
-    "Ticket sales, minus our fee, the gateway fee and VAT.": "টিকিট বিক্রি থেকে আমাদের ফি, গেটওয়ে ফি ও ভ্যাট বাদ।"
+    "Ticket sales, minus our fee, the gateway fee and VAT.": "টিকিট বিক্রি থেকে আমাদের ফি, গেটওয়ে ফি ও ভ্যাট বাদ।",
+    "Refresh": "রিফ্রেশ",
+    "Hide these tickets and look up a number again": "এই টিকিটগুলো লুকিয়ে আবার নম্বর দিয়ে খুঁজুন"
 }

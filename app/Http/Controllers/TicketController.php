@@ -25,8 +25,15 @@ use Symfony\Component\HttpFoundation\Response as HttpResponse;
  */
 class TicketController extends Controller
 {
-    public function index(Request $request): Response
+    /**
+     * Organizers manage tickets from their dashboard, so My tickets sends them there.
+     */
+    public function index(Request $request): Response|RedirectResponse
     {
+        if ($request->user()?->organizations()->exists()) {
+            return redirect()->route('organizer.dashboard');
+        }
+
         $tickets = TicketWallet::query($request)
             ->with(TicketPassResource::relations())
             ->get()

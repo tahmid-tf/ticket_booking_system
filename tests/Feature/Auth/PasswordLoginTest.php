@@ -2,8 +2,10 @@
 
 namespace Tests\Feature\Auth;
 
+use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 class PasswordLoginTest extends TestCase
@@ -28,6 +30,35 @@ class PasswordLoginTest extends TestCase
             ->assertRedirect('/');
 
         $this->assertAuthenticatedAs($user);
+    }
+
+    public function test_organizers_land_on_their_dashboard(): void
+    {
+        $user = User::factory()->create(['email' => 'organizer@example.com']);
+        Organization::factory()->withMember(user: $user)->create();
+
+        $this->post(route('login.store'), ['login' => 'organizer@example.com', 'password' => 'password'])
+            ->assertRedirect(route('organizer.dashboard'));
+    }
+
+    public function test_staff_land_on_the_admin_panel(): void
+    {
+        $user = User::factory()->create(['email' => 'staff@example.com']);
+        $user->assignRole(Role::findOrCreate('support'));
+
+        $this->post(route('login.store'), ['login' => 'staff@example.com', 'password' => 'password'])
+            ->assertRedirect(route('filament.admin.pages.dashboard'));
+    }
+
+    public function test_the_page_asked_for_first_wins_over_the_dashboard(): void
+    {
+        $user = User::factory()->create(['email' => 'organizer@example.com']);
+        Organization::factory()->withMember(user: $user)->create();
+
+        $this->get(route('organizer.team'))->assertRedirect(route('login'));
+
+        $this->post(route('login.store'), ['login' => 'organizer@example.com', 'password' => 'password'])
+            ->assertRedirect(route('organizer.team'));
     }
 
     public function test_wrong_password_is_rejected(): void

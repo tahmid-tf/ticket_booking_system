@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Organization;
 use App\Models\User;
 use App\Rules\BangladeshPhone;
+use App\Support\Access\HomeAfterSignIn;
 use App\Support\PhoneNumber;
 use App\Support\PhoneOtp;
 use Illuminate\Http\RedirectResponse;
@@ -24,7 +25,7 @@ class PhoneVerificationController extends Controller
         $user = $request->user();
 
         if ($user->hasVerifiedPhone()) {
-            return redirect()->intended(route('home'));
+            return redirect()->intended(HomeAfterSignIn::url($user));
         }
 
         return Inertia::render('auth/verify-phone', [
@@ -79,6 +80,6 @@ class PhoneVerificationController extends Controller
 
         $user->markPhoneVerified();
 
-        return redirect()->intended(route('home'))->with('success', __('Your phone number is verified.'));
+        return redirect()->intended(HomeAfterSignIn::url($user))->with('success', __('Your phone number is verified.'));
     }
 }

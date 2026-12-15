@@ -50,7 +50,7 @@ function MobileMenu({ nav }: { nav: { name: string; label: string }[] }) {
             </button>
             <DialogContent title={props.brand.name} side="right" className="max-w-72">
                 <nav className="flex flex-col gap-1" aria-label={t('Main')}>
-                    {[{ name: 'tickets.index', label: t('My tickets') }, ...nav.filter((item) => !(isOrganizer && item.name === 'organizer.dashboard'))].map((item) => (
+                    {[...(isOrganizer ? [] : [{ name: 'tickets.index', label: t('My tickets') }]), ...nav.filter((item) => !(isOrganizer && item.name === 'organizer.dashboard'))].map((item) => (
                         <Link
                             key={item.name}
                             href={route(item.name)}
@@ -82,7 +82,8 @@ function MobileMenu({ nav }: { nav: { name: string; label: string }[] }) {
 export default function PublicLayout({ children, hideBottomNav = false }: { children: ReactNode; hideBottomNav?: boolean }) {
     const { t } = useTrans();
     const { auth, brand, footer_pages, show_pricing } = usePage<SharedProps>().props;
-    const sellRoute = auth.user?.has_organization ? 'organizer.dashboard' : show_pricing ? 'pricing' : 'organizer.register';
+    const isOrganizer = auth.user?.has_organization ?? false;
+    const sellRoute = isOrganizer ? 'organizer.dashboard' : show_pricing ? 'pricing' : 'organizer.register';
 
     const nav = [
         { name: 'events.index', label: t('Events') },
@@ -93,7 +94,7 @@ export default function PublicLayout({ children, hideBottomNav = false }: { chil
     const bottomNav = [
         { name: 'home', label: t('Home'), icon: Home },
         { name: 'events.index', label: t('Explore'), icon: Compass },
-        { name: 'tickets.index', label: t('Tickets'), icon: Ticket },
+        ...(isOrganizer ? [] : [{ name: 'tickets.index', label: t('Tickets'), icon: Ticket }]),
         { name: sellRoute, label: t('Sell'), icon: User },
     ];
 
@@ -127,12 +128,20 @@ export default function PublicLayout({ children, hideBottomNav = false }: { chil
                         </Link>
                         <LocaleSwitcher className="hidden md:inline-flex" />
                         <ThemeToggle className="hidden md:grid" />
-                        <Link href={route('tickets.index')} className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), 'hidden md:inline-flex')}>
-                            <Ticket /> {t('My tickets')}
-                        </Link>
-                        <Link href={route('organizer.register')} className={cn(buttonVariants({ size: 'sm' }), 'hidden md:inline-flex')}>
-                            {t('Start selling')}
-                        </Link>
+                        {isOrganizer ? (
+                            <Link href={route('organizer.dashboard')} className={cn(buttonVariants({ size: 'sm' }), 'hidden md:inline-flex')}>
+                                {t('Organizer dashboard')}
+                            </Link>
+                        ) : (
+                            <>
+                                <Link href={route('tickets.index')} className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), 'hidden md:inline-flex')}>
+                                    <Ticket /> {t('My tickets')}
+                                </Link>
+                                <Link href={route('organizer.register')} className={cn(buttonVariants({ size: 'sm' }), 'hidden md:inline-flex')}>
+                                    {t('Start selling')}
+                                </Link>
+                            </>
+                        )}
                         <UserMenu />
                         <MobileMenu nav={nav} />
                     </div>
@@ -153,7 +162,7 @@ export default function PublicLayout({ children, hideBottomNav = false }: { chil
                         <h2 className="text-sm font-semibold">{t('Fans')}</h2>
                         <ul className="mt-3 space-y-2 text-sm text-muted-foreground">
                             <li><Link href={route('events.index')} className="hover:text-foreground">{t('Browse events')}</Link></li>
-                            <li><Link href={route('tickets.index')} className="hover:text-foreground">{t('My tickets')}</Link></li>
+                            {!isOrganizer && <li><Link href={route('tickets.index')} className="hover:text-foreground">{t('My tickets')}</Link></li>}
                         </ul>
                     </div>
                     <div>
@@ -183,7 +192,7 @@ export default function PublicLayout({ children, hideBottomNav = false }: { chil
 
             {!hideBottomNav && (
                 <nav className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden" aria-label={t('Mobile')}>
-                    <ul className="grid grid-cols-4">
+                    <ul className={cn('grid', isOrganizer ? 'grid-cols-3' : 'grid-cols-4')}>
                         {bottomNav.map(({ name, label, icon: Icon }) => (
                             <li key={name}>
                                 <Link

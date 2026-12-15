@@ -1,5 +1,5 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
-import { Download, Phone, Send, Smartphone, Ticket, Wallet } from 'lucide-react';
+import { Download, Phone, RotateCcw, Send, Smartphone, Ticket, Wallet } from 'lucide-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { TicketPass, type TicketPassData } from '@/components/ticket-pass';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -217,7 +217,14 @@ export default function TicketsIndex({ tickets, phones, lookupPhone }: TicketsPr
             <Head title={t('My tickets')} />
 
             <div className="mx-auto max-w-5xl px-4 py-8">
-                <h1 className="text-2xl font-bold tracking-tight">{t('My tickets')}</h1>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                    <h1 className="text-2xl font-bold tracking-tight">{t('My tickets')}</h1>
+                    {(tickets.length > 0 || phones.length > 0) && (
+                        <Button variant="outline" size="sm" onClick={() => router.delete(route('tickets.clear'))} title={t('Hide these tickets and look up a number again')}>
+                            <RotateCcw /> {t('Refresh')}
+                        </Button>
+                    )}
+                </div>
 
                 {tickets.length === 0 && phones.length === 0 ? (
                     <div className="mt-8">

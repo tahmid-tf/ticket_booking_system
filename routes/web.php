@@ -84,6 +84,7 @@ Route::controller(TicketActionController::class)->prefix('tickets')->name('ticke
     Route::post('/find', 'sendLookupCode')->middleware('throttle:6,1')->name('find.send');
     Route::post('/find/verify', 'verifyLookupCode')->middleware('throttle:10,1')->name('find.verify');
     Route::delete('/find', 'cancelLookup')->name('find.cancel');
+    Route::delete('/', 'clear')->name('clear');
     Route::post('/{ticket}/resend', 'resend')->middleware('throttle:3,10')->name('resend');
     Route::post('/{ticket}/transfer', 'transfer')->middleware(['feature:ticket_transfers', 'throttle:10,1'])->name('transfer');
 });

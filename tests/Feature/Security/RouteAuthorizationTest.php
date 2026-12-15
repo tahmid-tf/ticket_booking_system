@@ -28,7 +28,7 @@ class RouteAuthorizationTest extends TestCase
         'checkout.pay', 'checkout.promo', 'checkout.promo.destroy',
         'orders.show', 'orders.tickets', 'orders.tickets.pdf',
         'tickets.index', 'tickets.show', 'tickets.pdf', 'tickets.wallet.apple', 'tickets.wallet.google',
-        'tickets.find.send', 'tickets.find.cancel', 'tickets.find.verify', 'tickets.resend', 'tickets.transfer',
+        'tickets.find.send', 'tickets.find.cancel', 'tickets.clear', 'tickets.find.verify', 'tickets.resend', 'tickets.transfer',
         'payments.sandbox.show', 'payments.sandbox.complete', 'payments.return', 'payments.webhook', 'webhooks.brevo',
         'organizers.show', 'pages.show', 'pricing', 'pricing.calculate', 'locale.update', 'invitations.show',
         'robots', 'sitemap', 'scan', 'styleguide',

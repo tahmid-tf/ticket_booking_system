@@ -58,6 +58,16 @@ class TicketActionController extends Controller
         return redirect()->route('tickets.index');
     }
 
+    /**
+     * Hide every ticket shown in this browser and go back to the phone lookup.
+     */
+    public function clear(Request $request): RedirectResponse
+    {
+        TicketWallet::forget($request);
+
+        return redirect()->route('tickets.index');
+    }
+
     public function resend(Request $request, Ticket $ticket): RedirectResponse
     {
         abort_unless(TicketWallet::owns($request, $ticket), 404);

@@ -42,9 +42,11 @@ export function UserMenu() {
                     {user.email && <p className="truncate text-muted-foreground">{user.email}</p>}
                 </MenuLabel>
                 <MenuSeparator />
-                <MenuItem onSelect={() => router.visit(route('tickets.index'))}>
-                    <Ticket /> {t('My tickets')}
-                </MenuItem>
+                {!user.has_organization && (
+                    <MenuItem onSelect={() => router.visit(route('tickets.index'))}>
+                        <Ticket /> {t('My tickets')}
+                    </MenuItem>
+                )}
                 {user.has_organization ? (
                     <MenuItem onSelect={() => router.visit(route('organizer.dashboard'))}>
                         <LayoutDashboard /> {t('Organizer dashboard')}

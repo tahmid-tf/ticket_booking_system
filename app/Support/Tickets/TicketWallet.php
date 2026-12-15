@@ -4,6 +4,7 @@ namespace App\Support\Tickets;
 
 use App\Enums\TicketStatus;
 use App\Models\Ticket;
+use App\Support\Checkout\CheckoutAccess;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 
@@ -55,6 +56,15 @@ final class TicketWallet
                 $query->whereIn('holder_phone', $phones ?: ['-'])
                     ->orWhereHas('order', fn (Builder $order) => $order->whereIn('ulid', $orderUlids ?: ['-'])->whereColumn('orders.buyer_phone', 'tickets.holder_phone'));
             });
+    }
+
+    /**
+     * Forget the phones and orders this browser has proven, so My tickets starts over.
+     */
+    public static function forget(Request $request): void
+    {
+        $request->session()->forget([self::SESSION_KEY, 'tickets.lookup_phone']);
+        CheckoutAccess::forget($request);
     }
 
     public static function hasTickets(string $phone): bool

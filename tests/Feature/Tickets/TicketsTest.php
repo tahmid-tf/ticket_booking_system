@@ -5,10 +5,12 @@ namespace Tests\Feature\Tickets;
 use App\Enums\TicketStatus;
 use App\Mail\TicketsMail;
 use App\Models\Event;
+use App\Models\Organization;
 use App\Models\Payment;
 use App\Models\SmsLog;
 use App\Models\Ticket;
 use App\Models\TicketTransfer;
+use App\Models\User;
 use App\Support\PhoneNumber;
 use App\Support\Tickets\TicketLinks;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -114,6 +116,24 @@ class TicketsTest extends TestCase
         $this->get(route('tickets.index'))->assertInertia(fn (Assert $page) => $page
             ->has('tickets', 1)
             ->where('tickets.0.order_reference', $order->reference));
+    }
+
+    public function test_refresh_hides_every_ticket_shown_in_this_browser(): void
+    {
+        $this->buyThroughSandbox($this->onSaleEvent());
+        $this->provePhone();
+
+        $this->delete(route('tickets.clear'))->assertRedirect(route('tickets.index'));
+
+        $this->get(route('tickets.index'))->assertInertia(fn (Assert $page) => $page->has('tickets', 0)->has('phones', 0));
+    }
+
+    public function test_organizers_are_sent_from_my_tickets_to_their_dashboard(): void
+    {
+        $organizer = User::factory()->create();
+        Organization::factory()->withMember(user: $organizer)->create();
+
+        $this->actingAs($organizer)->get(route('tickets.index'))->assertRedirect(route('organizer.dashboard'));
     }
 
     public function test_transfer_voids_the_old_code_and_issues_a_new_ticket_to_the_recipient(): void

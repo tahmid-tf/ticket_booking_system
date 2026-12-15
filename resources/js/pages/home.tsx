@@ -149,7 +149,7 @@ export default function Home({ feed, city, cities, banner }: HomeProps) {
 
     const promises = [
         { icon: Wallet, title: t('Every fee shown upfront'), body: t('The price you see is the price you pay. No surprises at checkout.') },
-        { icon: QrCode, title: t('QR code and barcode'), body: t('Tickets by email, SMS and phone wallet, scannable by any device.') },
+        { icon: QrCode, title: t('Live QR code'), body: t('Every ticket has a live QR code that keeps changing, so a screenshot cannot be reused. Any phone can scan it.') },
         { icon: ShieldCheck, title: t('Fair access'), body: t('Purchase limits and verified phones keep scalpers out.') },
     ];
 

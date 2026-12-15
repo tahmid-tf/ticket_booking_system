@@ -33,6 +33,14 @@ final class CheckoutAccess
         abort_unless(self::allows($request, $order), 404);
     }
 
+    /**
+     * Drop every order and phone this browser was trusted with.
+     */
+    public static function forget(Request $request): void
+    {
+        $request->session()->forget([self::SESSION_KEY, self::VERIFIED_PHONES]);
+    }
+
     public static function markPhoneVerified(Request $request, string $phone): void
     {
         $request->session()->put(self::VERIFIED_PHONES, array_values(array_unique([...$request->session()->get(self::VERIFIED_PHONES, []), $phone])));

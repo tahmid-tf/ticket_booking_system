@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Rules\BangladeshPhone;
+use App\Support\Access\HomeAfterSignIn;
 use App\Support\PhoneNumber;
 use App\Support\PhoneOtp;
 use Illuminate\Http\RedirectResponse;
@@ -61,6 +62,6 @@ class OtpLoginController extends Controller
         Auth::login($user, $request->boolean('remember'));
         $request->session()->regenerate();
 
-        return redirect()->intended(route('home'));
+        return redirect()->intended(HomeAfterSignIn::url($user));
     }
 }
