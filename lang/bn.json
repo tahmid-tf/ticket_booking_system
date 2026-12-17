@@ -1893,5 +1893,11 @@
     "Google Authenticator is off. Sign-in uses the password only.": "Google Authenticator বন্ধ হয়েছে। এখন শুধু পাসওয়ার্ড দিয়ে সাইন-ইন।",
     "Google Authenticator": "Google Authenticator",
     "Turned on Google Authenticator for their account": "নিজের অ্যাকাউন্টে Google Authenticator চালু করেছেন",
-    "Turned off Google Authenticator for their account": "নিজের অ্যাকাউন্টে Google Authenticator বন্ধ করেছেন"
+    "Turned off Google Authenticator for their account": "নিজের অ্যাকাউন্টে Google Authenticator বন্ধ করেছেন",
+    "Any date": "যেকোনো তারিখ",
+    "Pick a date": "তারিখ বাছুন",
+    "Clear date": "তারিখ মুছুন",
+    "Previous month": "আগের মাস",
+    "Next month": "পরের মাস",
+    "Clear": "মুছুন"
 }
