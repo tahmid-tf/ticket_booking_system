@@ -510,14 +510,14 @@ class EventWizardTest extends TestCase
         $event->questions()->create(['label' => 'T-shirt size', 'type' => 'text']);
 
         $this->actingAs($this->owner)
-            ->put(route('organizer.events.tickets', $event), ['rotating_qr' => false] + $this->ticketsPayload([['name' => 'General', 'price' => 50000, 'quantity' => 100]]))
+            ->put(route('organizer.events.tickets', $event), ['rotating_qr' => true] + $this->ticketsPayload([['name' => 'General', 'price' => 50000, 'quantity' => 100]]))
             ->assertSessionHasNoErrors();
 
         $event->refresh();
         $this->assertSame(['General'], $event->ticketTypes()->pluck('name')->all());
         $this->assertSame($settings, [...$event->only(array_keys($settings)), 'sales_end_at' => $event->sales_end_at->toDateTimeString()]);
         $this->assertSame(TransferPolicy::Once, $event->transfer_policy);
-        $this->assertTrue($event->rotating_qr, 'Organizers cannot turn live QR codes off.');
+        $this->assertFalse($event->rotating_qr, 'Organizers cannot turn live QR codes on: tickets must be printable.');
         $this->assertSame(['EARLY10'], $event->promoCodes()->pluck('code')->all());
         $this->assertSame(['T-shirt size'], $event->questions()->pluck('label')->all());
     }
@@ -633,7 +633,7 @@ class EventWizardTest extends TestCase
 
     public function test_duplicating_copies_tickets_into_a_fresh_draft(): void
     {
-        $event = Event::factory()->published()->for($this->organization)->create(['fee_snapshot' => ['plan' => 'growth'], 'rotating_qr' => false, 'sales_end_at' => now()->addDay()]);
+        $event = Event::factory()->published()->for($this->organization)->create(['fee_snapshot' => ['plan' => 'growth'], 'rotating_qr' => true, 'sales_end_at' => now()->addDay()]);
         TicketType::factory()->for($event)->create(['name' => 'VIP', 'quantity_sold' => 40, 'sales_end_at' => now()->addDay()]);
 
         $this->actingAs($this->owner)->post(route('organizer.events.duplicate', $event));
@@ -645,7 +645,7 @@ class EventWizardTest extends TestCase
         $this->assertNotSame($event->slug, $copy->slug);
         $this->assertSame(['VIP'], $copy->ticketTypes()->pluck('name')->all());
         $this->assertSame(0, $copy->ticketTypes()->sole()->quantity_sold);
-        $this->assertTrue($copy->rotating_qr);
+        $this->assertFalse($copy->rotating_qr);
         $this->assertNull($copy->sales_end_at, 'Old sale dates would quietly keep the copy off sale.');
         $this->assertNull($copy->ticketTypes()->sole()->sales_end_at);
     }

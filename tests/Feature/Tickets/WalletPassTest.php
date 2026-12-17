@@ -34,7 +34,7 @@ class WalletPassTest extends TestCase
 
     public function test_wallet_buttons_are_hidden_without_credentials(): void
     {
-        $ticket = $this->paidOrder(eventAttributes: ['rotating_qr' => false])->tickets()->sole();
+        $ticket = $this->paidOrder()->tickets()->sole();
 
         $this->get(TicketLinks::ticket($ticket))->assertInertia(fn (Assert $page) => $page
             ->where('tickets.0.links.apple', null)
@@ -53,7 +53,7 @@ class WalletPassTest extends TestCase
             'pass_type_id' => 'pass.test.tickets', 'team_id' => 'TEAM123456',
             'certificate' => "{$this->directory}/pass.p12", 'certificate_password' => 'secret', 'wwdr_certificate' => "{$this->directory}/wwdr.pem",
         ]]);
-        $ticket = $this->paidOrder(eventAttributes: ['rotating_qr' => false])->tickets()->sole();
+        $ticket = $this->paidOrder()->tickets()->sole();
 
         $response = $this->get(route('tickets.wallet.apple', [$ticket, TicketLinks::token($ticket->ulid)]))
             ->assertOk()
@@ -80,7 +80,7 @@ class WalletPassTest extends TestCase
         openssl_pkey_export($key, $privatePem, null, ['config' => $this->opensslConfig()]);
         file_put_contents("{$this->directory}/google.json", json_encode(['client_email' => 'wallet@test.iam.gserviceaccount.com', 'private_key' => $privatePem]));
         config(['services.google_wallet' => ['issuer_id' => '3388000000012345', 'service_account' => "{$this->directory}/google.json"]]);
-        $ticket = $this->paidOrder(eventAttributes: ['rotating_qr' => false])->tickets()->sole();
+        $ticket = $this->paidOrder()->tickets()->sole();
 
         $location = $this->get(route('tickets.wallet.google', [$ticket, TicketLinks::token($ticket->ulid)]))->assertRedirect()->headers->get('Location');
 

@@ -149,7 +149,7 @@ export default function Home({ feed, city, cities, banner }: HomeProps) {
 
     const promises = [
         { icon: Wallet, title: t('Every fee shown upfront'), body: t('The price you see is the price you pay. No surprises at checkout.') },
-        { icon: QrCode, title: t('Live QR code'), body: t('Every ticket has a live QR code that keeps changing, so a screenshot cannot be reused. Any phone can scan it.') },
+        { icon: QrCode, title: t('Printable QR code'), body: t('Show your ticket on your phone or print it. Each QR code works once at the gate, and any phone can scan it.') },
         { icon: ShieldCheck, title: t('Fair access'), body: t('Purchase limits and verified phones keep scalpers out.') },
     ];
 
@@ -305,7 +305,7 @@ export default function Home({ feed, city, cities, banner }: HomeProps) {
                         <ul className="grid gap-3 sm:grid-cols-2">
                             {[
                                 { icon: Zap, label: t('Live in 10 minutes') },
-                                showPricing ? { icon: BadgeCheck, label: t('Public, fair pricing') } : { icon: QrCode, label: t('Live QR tickets') },
+                                showPricing ? { icon: BadgeCheck, label: t('Public, fair pricing') } : { icon: QrCode, label: t('Printable QR tickets') },
                                 { icon: ScanLine, label: t('Check-in with any phone') },
                                 showPricing ? { icon: Wallet, label: t('Payouts in days, not weeks') } : { icon: BadgeCheck, label: t('Promo codes') },
                             ].map(({ icon: Icon, label }) => (

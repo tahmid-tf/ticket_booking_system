@@ -139,7 +139,7 @@ class EventPublisher
                 'title' => __(':title (copy)', ['title' => $event->title]),
                 'slug' => self::uniqueSlug($event->title),
                 'status' => EventStatus::Draft,
-                'rotating_qr' => true,
+                'rotating_qr' => false,
             ])->save();
 
             foreach ($event->ticketTypes as $ticketType) {

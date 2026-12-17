@@ -13,6 +13,7 @@ use App\Models\TicketTransfer;
 use App\Models\User;
 use App\Support\PhoneNumber;
 use App\Support\Tickets\TicketLinks;
+use App\Support\Tickets\TicketPdf;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -29,9 +30,9 @@ class TicketsTest extends TestCase
         Mail::fake();
     }
 
-    public function test_ticket_link_shows_the_ticket_with_its_codes(): void
+    public function test_ticket_link_shows_a_printable_qr_code_and_barcode_by_default(): void
     {
-        $ticket = $this->paidOrder(eventAttributes: ['rotating_qr' => false])->tickets()->sole();
+        $ticket = $this->paidOrder()->tickets()->sole();
 
         $this->get(TicketLinks::ticket($ticket))->assertOk()->assertInertia(fn (Assert $page) => $page
             ->component('tickets/show')
@@ -63,6 +64,20 @@ class TicketsTest extends TestCase
         $response = $this->get(TicketLinks::ticketPdf($ticket))->assertOk()->assertHeader('Content-Type', 'application/pdf');
 
         $this->assertStringStartsWith('%PDF', $response->getContent());
+    }
+
+    public function test_ticket_pdf_shows_attendee_booking_and_organizer_details(): void
+    {
+        $ticket = $this->paidOrder()->tickets()->sole();
+        $ticket->update(['holder_name' => 'Karim Ahmed', 'holder_phone' => '+8801811111111', 'holder_email' => null]);
+        $ticket->orderItem->update(['unit_fee' => 6_300]);
+        $ticket->event->organization->update(['name' => 'Dhaka Live', 'phone' => '+8801999999999', 'email' => 'hello@dhakalive.test']);
+
+        $html = TicketPdf::html(collect([$ticket->fresh()]));
+
+        foreach (['Karim Ahmed', '+8801811111111', 'rahim@example.com', 'Rahim Uddin', 'BDT 563', 'BDT 500', $ticket->order->reference, 'Dhaka Live', '+8801999999999', 'hello@dhakalive.test'] as $detail) {
+            $this->assertStringContainsString(e($detail), $html);
+        }
     }
 
     public function test_a_single_ticket_email_attaches_its_pdf(): void
@@ -189,7 +204,7 @@ class TicketsTest extends TestCase
 
     public function test_holder_can_resend_a_ticket(): void
     {
-        $ticket = $this->paidOrder(eventAttributes: ['rotating_qr' => false])->tickets()->sole();
+        $ticket = $this->paidOrder()->tickets()->sole();
         $this->provePhone();
         $before = SmsLog::count();
 

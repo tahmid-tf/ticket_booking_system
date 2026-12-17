@@ -40,7 +40,7 @@ class TicketDeliveryTest extends TestCase
 
     public function test_ticket_email_renders_with_a_pdf_attachment(): void
     {
-        $order = $this->paidOrder(2, ['rotating_qr' => false]);
+        $order = $this->paidOrder(2);
         $mail = new TicketsMail($order->event, $order->tickets()->get(), $order->reference, TicketLinks::order($order));
 
         $mail->assertSeeInHtml($order->event->title);

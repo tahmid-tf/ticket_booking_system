@@ -37,7 +37,7 @@ class ScannerTest extends TestCase
     {
         parent::setUp();
 
-        $this->ticket = $this->paidOrder(eventAttributes: ['rotating_qr' => false])->tickets()->sole();
+        $this->ticket = $this->paidOrder()->tickets()->sole();
         $this->event = $this->ticket->event;
         $this->token = $this->registerDevice($this->event->organization);
     }

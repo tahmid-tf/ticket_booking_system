@@ -30,7 +30,7 @@ class RotatingCodeTest extends TestCase
         parent::setUp();
         Mail::fake();
 
-        $this->ticket = $this->paidOrder()->tickets()->sole();
+        $this->ticket = $this->paidOrder(eventAttributes: ['rotating_qr' => true])->tickets()->sole();
         $device = ScannerDevice::create(['organization_id' => $this->ticket->event->organization_id, 'name' => 'Gate phone']);
         $this->token = $device->createToken('scanner', ['scan'])->plainTextToken;
     }
@@ -40,6 +40,14 @@ class RotatingCodeTest extends TestCase
         $this->sync(RotatingCode::payload($this->ticket, now()))->assertJsonPath('results.0.result', 'valid');
 
         $this->assertSame(TicketStatus::Used, $this->ticket->fresh()->status);
+    }
+
+    public function test_a_live_code_still_works_after_the_event_switches_to_printable_codes(): void
+    {
+        $liveCode = RotatingCode::payload($this->ticket, now()->subMinutes(5));
+        $this->ticket->event->update(['rotating_qr' => false]);
+
+        $this->sync($liveCode)->assertJsonPath('results.0.result', 'valid');
     }
 
     public function test_a_code_from_a_minute_ago_still_works_for_clock_drift(): void

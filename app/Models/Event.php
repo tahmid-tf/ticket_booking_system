@@ -50,7 +50,7 @@ class Event extends Model implements HasMedia
         'waiting_room_rate' => 200,
         'requires_id_check' => false,
         'transfer_policy' => 'allowed',
-        'rotating_qr' => true,
+        'rotating_qr' => false,
     ];
 
     protected static function booted(): void
