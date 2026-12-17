@@ -56,7 +56,8 @@ class ScannerController extends Controller
         $since = $request->filled('since') ? CarbonImmutable::parse((string) $request->query('since')) : null;
         $serverTime = now();
 
-        $tickets = Ticket::where('event_id', $event->id)
+        // Deleted tickets are included (as void) so offline scanners stop accepting them.
+        $tickets = Ticket::withTrashed()->where('event_id', $event->id)
             ->when($since, fn ($query) => $query->where('updated_at', '>=', $since))
             ->with(['seat:id,label', 'latestValidScan.gate:id,name'])
             ->get(['id', 'ulid', 'short_code', 'ticket_type_id', 'seat_id', 'holder_name', 'status', 'checked_in_at']);

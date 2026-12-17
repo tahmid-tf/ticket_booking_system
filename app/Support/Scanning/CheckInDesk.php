@@ -28,7 +28,7 @@ class CheckInDesk
     {
         $number = TicketNumbers::normalize($event, $typed);
 
-        return $number === null ? null : Ticket::where('event_id', $event->id)->where('number', $number)->first();
+        return $number === null ? null : Ticket::withTrashed()->where('event_id', $event->id)->where('number', $number)->first();
     }
 
     /**
@@ -54,7 +54,7 @@ class CheckInDesk
     {
         return DB::transaction(function () use ($event, $by, $code, $ticket, $isCurrentCode) {
             $now = CarbonImmutable::now();
-            $ticket = $ticket ? Ticket::whereKey($ticket->id)->with('event')->lockForUpdate()->first() : null;
+            $ticket = $ticket ? Ticket::withTrashed()->whereKey($ticket->id)->with('event')->lockForUpdate()->first() : null;
 
             $result = match (true) {
                 $event->hasEnded($now) => ScanResult::EventEnded,

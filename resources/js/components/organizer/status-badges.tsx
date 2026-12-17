@@ -69,3 +69,15 @@ export function MoneyStatusBadge({ status }: { status: string }) {
 
     return <Badge variant={variant}>{label}</Badge>;
 }
+
+/** Marks an order an organizer added by hand, and who added it. */
+export function CustomEntryLabel({ by }: { by: string | null }) {
+    const { t } = useTrans();
+
+    return (
+        <span className="inline-flex flex-wrap items-center gap-1.5">
+            <Badge variant="accent">{t('Custom entry')}</Badge>
+            <span className="text-xs text-muted-foreground">{by ? t('by :name', { name: by }) : t('by a removed team member')}</span>
+        </span>
+    );
+}

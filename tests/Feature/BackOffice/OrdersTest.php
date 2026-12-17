@@ -46,6 +46,19 @@ class OrdersTest extends TestCase
                 ->where('orders.data.0.tickets', 2));
     }
 
+    public function test_orders_list_filters_by_status(): void
+    {
+        $this->actingAs($this->member(OrganizationRole::Manager))
+            ->get(route('organizer.orders.index', ['status' => 'paid']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->has('orders.data', 1)->where('filters.status', 'paid'));
+
+        $this->actingAs($this->member(OrganizationRole::Manager))
+            ->get(route('organizer.orders.index', ['status' => 'refunded']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->has('orders.data', 0));
+    }
+
     public function test_orders_list_hides_other_organizers_orders(): void
     {
         $other = $this->buyThroughSandbox($this->onSaleEvent());

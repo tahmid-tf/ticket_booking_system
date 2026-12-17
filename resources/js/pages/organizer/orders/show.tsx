@@ -1,7 +1,8 @@
 import { Head, Link, useForm } from '@inertiajs/react';
-import { ArrowLeft, RotateCcw } from 'lucide-react';
+import { ArrowLeft, RotateCcw, Trash2 } from 'lucide-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { MoneyStatusBadge, OrderStatusBadge, TicketStatusBadge } from '@/components/organizer/status-badges';
+import { DeleteTicketDialog } from '@/components/organizer/delete-ticket-dialog';
+import { CustomEntryLabel, MoneyStatusBadge, OrderStatusBadge, TicketStatusBadge } from '@/components/organizer/status-badges';
 import { Button } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/input';
 import { Dialog, DialogContent } from '@/components/ui/overlay';
@@ -19,11 +20,12 @@ interface Order {
     event: { ulid: string; title: string; starts_at: string | null };
     paid_at: string | null;
     gateway: string | null;
+    custom_entry: { by: string | null; at: string; remarks: string | null } | null;
     promo_code: string | null;
     fee_mode: 'pass_on' | 'absorb' | null;
     amounts: { subtotal: number; discount: number; platform_fee: number; gateway_fee: number; vat: number; total: number; organizer_net: number; refunded: number; refundable: number };
     items: { name: string | null; quantity: number; unit_price: number; total: number }[];
-    tickets: { ulid: string; number: string; type: string | null; seat: string | null; holder: string | null; phone: string | null; status: string; checked_in_at: string | null }[];
+    tickets: { ulid: string; number: string; type: string | null; seat: string | null; holder: string | null; phone: string | null; status: string; checked_in_at: string | null; deletion: { reason: string; by: string; at: string } | null }[];
     payments: { gateway: string; method: string | null; reference: string | null; amount: number; status: string; at: string }[];
     refunds: { amount: number; includes_fees: boolean; reason: string; status: string; by: string | null; at: string }[];
 }
@@ -105,9 +107,12 @@ function RefundDialog({ order, open, onOpenChange }: { order: Order; open: boole
     );
 }
 
-export default function OrderShow({ order, canRefund }: { order: Order; canRefund: boolean }) {
+type OrderTicket = Order['tickets'][number];
+
+export default function OrderShow({ order, canRefund, canDeleteTickets }: { order: Order; canRefund: boolean; canDeleteTickets: boolean }) {
     const { t, locale } = useTrans();
     const [refunding, setRefunding] = useState(false);
+    const [deleting, setDeleting] = useState<OrderTicket | null>(null);
     const money = (paisa: number) => formatMoney(paisa, { locale });
     const when = (iso: string) => `${formatEventDate(iso, locale)} ${formatTime(iso, locale)}`;
 
@@ -127,8 +132,13 @@ export default function OrderShow({ order, canRefund }: { order: Order; canRefun
                         <p className="text-sm text-muted-foreground">
                             {order.event.title}
                             {order.paid_at && ` · ${t('Paid :time', { time: when(order.paid_at) })}`}
-                            {order.gateway && ` · ${order.gateway}`}
+                            {order.gateway && !order.custom_entry && ` · ${order.gateway}`}
                         </p>
+                        {order.custom_entry && (
+                            <div className="mt-2">
+                                <CustomEntryLabel by={order.custom_entry.by} />
+                            </div>
+                        )}
                     </div>
                     {canRefund && order.amounts.refundable > 0 && (
                         <Button variant="outline" onClick={() => setRefunding(true)}>
@@ -139,6 +149,16 @@ export default function OrderShow({ order, canRefund }: { order: Order; canRefun
 
                 <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
                     <div className="grid content-start gap-6">
+                        {order.custom_entry && (
+                            <Card className="p-5">
+                                <h2 className="font-semibold">{t('Custom entry')}</h2>
+                                <p className="text-sm text-muted-foreground">
+                                    {t('Added by :name on :time. No payment was taken through the site.', { name: order.custom_entry.by ?? t('a removed team member'), time: when(order.custom_entry.at) })}
+                                </p>
+                                <h3 className="mt-3 text-sm font-medium">{t('Remarks')}</h3>
+                                <p className="text-sm whitespace-pre-line">{order.custom_entry.remarks ?? <span className="text-muted-foreground">{t('No remarks')}</span>}</p>
+                            </Card>
+                        )}
                         <Card className="overflow-hidden">
                             <h2 className="p-5 pb-3 font-semibold">{t('Tickets')}</h2>
                             <div className="overflow-x-auto">
@@ -149,6 +169,11 @@ export default function OrderShow({ order, canRefund }: { order: Order; canRefun
                                             <th scope="col" className="px-5 py-2 font-medium">{t('Ticket')}</th>
                                             <th scope="col" className="px-5 py-2 font-medium">{t('Ticket number')}</th>
                                             <th scope="col" className="px-5 py-2 font-medium">{t('Status')}</th>
+                                            {canDeleteTickets && (
+                                                <th scope="col" className="px-5 py-2">
+                                                    <span className="sr-only">{t('Actions')}</span>
+                                                </th>
+                                            )}
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y">
@@ -166,7 +191,22 @@ export default function OrderShow({ order, canRefund }: { order: Order; canRefun
                                                 <td className="px-5 py-3">
                                                     <TicketStatusBadge status={ticket.status} />
                                                     {ticket.checked_in_at && <span className="block text-xs text-muted-foreground">{when(ticket.checked_in_at)}</span>}
+                                                    {ticket.deletion && (
+                                                        <span className="mt-1 block max-w-[16rem] text-xs text-muted-foreground">
+                                                            {t('Deleted by :name, :time', { name: ticket.deletion.by, time: when(ticket.deletion.at) })}
+                                                            <span className="block text-foreground">“{ticket.deletion.reason}”</span>
+                                                        </span>
+                                                    )}
                                                 </td>
+                                                {canDeleteTickets && (
+                                                    <td className="px-5 py-3 text-right">
+                                                        {ticket.status === 'valid' && !ticket.checked_in_at && (
+                                                            <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" onClick={() => setDeleting(ticket)} aria-label={t('Delete ticket :number', { number: ticket.number })}>
+                                                                <Trash2 /> {t('Delete')}
+                                                            </Button>
+                                                        )}
+                                                    </td>
+                                                )}
                                             </tr>
                                         ))}
                                     </tbody>
@@ -226,7 +266,7 @@ export default function OrderShow({ order, canRefund }: { order: Order; canRefun
                                     </Row>
                                 ))}
                                 {order.amounts.discount > 0 && <Row label={order.promo_code ? t('Promo :code', { code: order.promo_code }) : t('Discount')}>−{money(order.amounts.discount)}</Row>}
-                                <Row label={order.fee_mode === 'absorb' ? t('Platform fee (you pay)') : t('Platform fee (buyer pays)')}>{money(order.amounts.platform_fee)}</Row>
+                                <Row label={order.fee_mode === 'absorb' ? t('Platform fee (you pay)') : t('Service Charge (buyer pays)')}>{money(order.amounts.platform_fee)}</Row>
                                 <Row label={order.fee_mode === 'absorb' ? t('Payment processing (you pay)') : t('Payment processing (buyer pays)')}>{money(order.amounts.gateway_fee)}</Row>
                                 <Row label={t('VAT on fees')}>{money(order.amounts.vat)}</Row>
                                 <Row label={t('Buyer paid')} strong>
@@ -243,6 +283,7 @@ export default function OrderShow({ order, canRefund }: { order: Order; canRefun
             </div>
 
             {canRefund && <RefundDialog order={order} open={refunding} onOpenChange={setRefunding} />}
+            {canDeleteTickets && deleting && <DeleteTicketDialog orderUlid={order.ulid} tickets={[{ ulid: deleting.ulid, number: deleting.number, holder: deleting.holder, type: deleting.type }]} open onClose={() => setDeleting(null)} />}
         </OrganizerLayout>
     );
 }

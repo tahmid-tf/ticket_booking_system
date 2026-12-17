@@ -14,6 +14,7 @@ use App\Http\Controllers\OrderController;
 use App\Http\Controllers\Organizer\AttendeeController;
 use App\Http\Controllers\Organizer\BillingController;
 use App\Http\Controllers\Organizer\CheckInController;
+use App\Http\Controllers\Organizer\CustomEntryController;
 use App\Http\Controllers\Organizer\DashboardController;
 use App\Http\Controllers\Organizer\EventController;
 use App\Http\Controllers\Organizer\MapLinkController;
@@ -27,6 +28,7 @@ use App\Http\Controllers\Organizer\ScannerAssignmentController;
 use App\Http\Controllers\Organizer\ScannerDashboardController;
 use App\Http\Controllers\Organizer\SeatMapController;
 use App\Http\Controllers\Organizer\TeamController;
+use App\Http\Controllers\Organizer\TicketDeletionController;
 use App\Http\Controllers\OrganizerProfileController;
 use App\Http\Controllers\PageController;
 use App\Http\Controllers\Payments\PaymentReturnController;
@@ -166,7 +168,12 @@ Route::middleware(['auth', 'phone.verified'])->group(function () {
             Route::post('/details/verification', [OrganizationController::class, 'updateVerification'])->name('details.verification');
 
             Route::get('/orders', [OrganizerOrderController::class, 'index'])->name('orders.index');
+            Route::get('/orders/custom', [CustomEntryController::class, 'create'])->name('orders.custom');
+            Route::post('/events/{event:ulid}/custom-entries', [CustomEntryController::class, 'store'])->middleware('throttle:20,1')->name('orders.custom.store');
             Route::get('/orders/{order:ulid}', [OrganizerOrderController::class, 'show'])->name('orders.show');
+            Route::delete('/orders/{order:ulid}/tickets/{ticket:ulid}', [TicketDeletionController::class, 'destroy'])->middleware('throttle:30,1')->name('orders.tickets.destroy');
+            Route::get('/deleted-tickets', [TicketDeletionController::class, 'index'])->name('deleted-tickets.index');
+            Route::post('/deleted-tickets/{deletion}/restore', [TicketDeletionController::class, 'restore'])->middleware('throttle:30,1')->name('deleted-tickets.restore');
             Route::post('/orders/{order:ulid}/refund', [OrganizerOrderController::class, 'refund'])->middleware('throttle:10,1')->name('orders.refund');
 
             Route::get('/attendees', [AttendeeController::class, 'index'])->name('attendees.index');

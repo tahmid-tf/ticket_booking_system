@@ -93,9 +93,10 @@ class DashboardController extends Controller
                 'sold' => (int) $event->sold,
                 'capacity' => (int) $event->capacity,
             ]),
+            'canAddCustomEntries' => $request->user()->can('manageEvents', $organization),
             'recentOrders' => Order::where('organization_id', $organization->id)
                 ->whereNotNull('paid_at')
-                ->with('event:id,title')
+                ->with(['event:id,title', 'enteredBy:id,name'])
                 ->withSum('items', 'quantity')
                 ->latest('paid_at')
                 ->limit(8)
@@ -107,7 +108,9 @@ class DashboardController extends Controller
                     'event' => $order->event->title,
                     'tickets' => (int) $order->items_sum_quantity,
                     'total' => $order->total,
-                    'gateway' => $order->gateway?->getLabel(),
+                    'gateway' => $order->paymentLabel(),
+                    'custom_entry' => $order->isCustomEntry(),
+                    'entered_by' => $order->enteredBy?->name,
                     'status' => $order->status->value,
                     'paid_at' => $order->paid_at->toIso8601String(),
                 ]),

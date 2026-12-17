@@ -160,6 +160,14 @@ class Event extends Model implements HasMedia
     }
 
     /**
+     * @return HasMany<TicketDeletion, $this>
+     */
+    public function ticketDeletions(): HasMany
+    {
+        return $this->hasMany(TicketDeletion::class);
+    }
+
+    /**
      * @return HasMany<EventSession, $this>
      */
     public function sessions(): HasMany
@@ -340,6 +348,17 @@ class Event extends Model implements HasMedia
     public function needsAttendeeNames(): bool
     {
         return $this->requires_attendee_names || $this->requires_id_check;
+    }
+
+    /**
+     * Organizers can add custom entries until the event ends, so a multi-day
+     * event still takes them while it is running.
+     */
+    public function acceptsCustomEntries(?CarbonInterface $at = null): bool
+    {
+        return $this->status === EventStatus::Published
+            && $this->starts_at !== null
+            && ! $this->hasEnded($at);
     }
 
     public function isOnSale(?CarbonInterface $at = null): bool

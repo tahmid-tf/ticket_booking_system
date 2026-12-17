@@ -39,7 +39,7 @@ class TicketScanner
         try {
             return DB::transaction(function () use ($device, $event, $scan, $scannedAt, $gateId) {
                 $ticket = $this->resolve($scan['code']);
-                $ticket = $ticket ? Ticket::whereKey($ticket->id)->with('event')->lockForUpdate()->first() : null;
+                $ticket = $ticket ? Ticket::withTrashed()->whereKey($ticket->id)->with('event')->lockForUpdate()->first() : null;
                 $result = $ticket !== null && ! $this->isLiveCode($ticket, $scan['code'], $scannedAt)
                     ? ScanResult::Expired
                     : $this->decide($event, $ticket, $scannedAt);
@@ -68,26 +68,27 @@ class TicketScanner
 
     /**
      * Find the ticket a code points to: a signed QR payload, a rotating QR
-     * code (whatever its age) or a 12-digit barcode.
+     * code (whatever its age) or a 12-digit barcode. Deleted tickets are
+     * found too, so the gate is told they are void rather than unknown.
      */
     public function resolve(string $code): ?Ticket
     {
         $code = trim($code);
 
         if ($rotating = RotatingCode::parse($code)) {
-            $ticket = Ticket::with('event')->where('ulid', $rotating['ulid'])->first();
+            $ticket = Ticket::withTrashed()->with('event')->where('ulid', $rotating['ulid'])->first();
 
             return $ticket !== null && RotatingCode::isAuthentic($ticket, $rotating['step'], $rotating['signature']) ? $ticket : null;
         }
 
         if (preg_match('/^'.Ticket::QR_PREFIX.'\.([0-9a-z]{26})\.([0-9a-f]{16})$/i', $code, $matches) === 1) {
-            $ticket = Ticket::with('event')->where('ulid', strtolower($matches[1]))->first();
+            $ticket = Ticket::withTrashed()->with('event')->where('ulid', strtolower($matches[1]))->first();
 
             return $ticket?->hasValidSignature($ticket->event->ticket_secret) && hash_equals($ticket->signature, strtolower($matches[2])) ? $ticket : null;
         }
 
         if (preg_match('/^\d{12}$/', $code) === 1) {
-            return Ticket::where('short_code', $code)->first();
+            return Ticket::withTrashed()->where('short_code', $code)->first();
         }
 
         return null;

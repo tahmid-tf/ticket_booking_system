@@ -45,7 +45,7 @@ class EventPublisher
         $items = [
             ['basics', 'basics', __('Add a title and category'), filled($event->title) && $event->category_id !== null],
             ['description', 'basics', __('Write a full description of at least :count characters', ['count' => self::MIN_DESCRIPTION_LENGTH]), mb_strlen(RichText::toText($event->description)) >= self::MIN_DESCRIPTION_LENGTH],
-            ['schedule', 'schedule', $startLabel, $event->starts_at?->isFuture() === true && ($event->ends_at === null || $event->ends_at->gt($event->starts_at))],
+            ['schedule', 'schedule', $startLabel, $this->hasValidSchedule($event)],
             ['location', 'schedule', __('Write the address or mark the event as online'), $event->is_online || $event->venue_id !== null],
             ['tickets', 'tickets', __('Add the number of seats'), $ticketTypes->where('quantity', '>', 0)->isNotEmpty()],
         ];
@@ -60,6 +60,20 @@ class EventPublisher
         }
 
         return array_map(fn (array $item) => ['key' => $item[0], 'step' => $item[1], 'label' => $item[2], 'done' => $item[3]], $items);
+    }
+
+    /**
+     * An event waiting to go live needs a start in the future. Once it is live,
+     * a start in the past just means it is running, so only the order of the
+     * times matters.
+     */
+    private function hasValidSchedule(Event $event): bool
+    {
+        if ($event->starts_at === null || ($event->ends_at !== null && $event->ends_at->lte($event->starts_at))) {
+            return false;
+        }
+
+        return in_array($event->status, [EventStatus::Draft, EventStatus::InReview], true) ? $event->starts_at->isFuture() : true;
     }
 
     public function isReady(Event $event): bool

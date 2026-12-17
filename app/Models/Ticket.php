@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
  * QR payload: "T1.{ulid}.{signature}"; barcode: 12-digit short_code (Code128).
@@ -25,7 +26,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 class Ticket extends Model
 {
     /** @use HasFactory<TicketFactory> */
-    use HasFactory, HasPublicUlid;
+    use HasFactory, HasPublicUlid, SoftDeletes;
 
     /**
      * @var array<string, mixed>
@@ -48,7 +49,7 @@ class Ticket extends Model
     {
         do {
             $code = (string) random_int(100_000_000_000, 999_999_999_999);
-        } while (self::where('short_code', $code)->exists());
+        } while (self::withTrashed()->where('short_code', $code)->exists());
 
         return $code;
     }

@@ -1,5 +1,5 @@
 import { Link, usePage } from '@inertiajs/react';
-import { BarChart3, CalendarDays, Clock, CreditCard, History, Menu, Plus, ScanLine, Settings, ShieldAlert, Store, Ticket, UserCheck, Users, Wallet } from 'lucide-react';
+import { BarChart3, CalendarDays, Clock, CreditCard, History, Menu, Plus, ScanLine, Settings, ShieldAlert, Store, Ticket, Trash2, UserCheck, Users, Wallet } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Toaster } from 'sonner';
 import { FlashToasts } from '@/components/flash-toasts';
@@ -31,6 +31,7 @@ function SidebarNav() {
             ? [
                   { route: 'organizer.orders.index', match: 'organizer.orders.*', label: t('Orders'), icon: Ticket },
                   { route: 'organizer.attendees.index', match: 'organizer.attendees.*', label: t('Attendees'), icon: Users },
+                  { route: 'organizer.deleted-tickets.index', label: t('Deleted tickets'), icon: Trash2 },
               ]
             : []),
         { route: 'organizer.check-in.index', match: 'organizer.check-in.*', label: t('Check-in'), icon: ScanLine },

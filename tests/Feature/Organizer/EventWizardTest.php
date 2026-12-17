@@ -697,6 +697,16 @@ class EventWizardTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page->where('checklist', fn ($checklist) => collect($checklist)->where('done', false)->pluck('label')->all() === ['Choose a later start: 14 Dec 2026, 12:38 pm has already passed']));
     }
 
+    public function test_a_published_event_that_is_running_keeps_its_schedule_tick(): void
+    {
+        $this->travelTo('2026-12-17 07:14:00');
+        $event = $this->readyEvent();
+        $event->update(['status' => EventStatus::Published, 'starts_at' => '2026-12-15 06:38:00', 'ends_at' => '2026-12-18 06:38:00']);
+
+        $this->actingAs($this->owner)->get(route('organizer.events.edit', [$event, 'schedule']))
+            ->assertInertia(fn (Assert $page) => $page->where('checklist', fn ($checklist) => collect($checklist)->where('done', false)->isEmpty()));
+    }
+
     public function test_an_event_is_published_without_a_cover(): void
     {
         $event = $this->readyEvent();
