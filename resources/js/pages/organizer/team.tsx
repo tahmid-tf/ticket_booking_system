@@ -1,7 +1,8 @@
 import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { Mail, Trash2, UserPlus } from 'lucide-react';
 import type { FormEvent, ReactNode } from 'react';
-import { AssignedEvents, ScannerAccounts, type AssignedEvent, type ScannerAccount, type ScannerLogin } from '@/components/organizer/scanner-accounts';
+import { ManagerAccounts } from '@/components/organizer/manager-accounts';
+import { AssignedEvents, ScannerAccounts, type AssignedEvent, type ScannerAccount, type ScannerLogin, type StaffAccount } from '@/components/organizer/scanner-accounts';
 import { Button } from '@/components/ui/button';
 import { Field, Input, NativeSelect } from '@/components/ui/input';
 import { Badge, Card } from '@/components/ui/primitives';
@@ -41,7 +42,7 @@ function useRoleText() {
         description: (role: Role) =>
             ({
                 owner: features?.payouts ? t('Everything, including team and payouts') : t('Everything, including the team'),
-                manager: t('Create and run events, see orders'),
+                manager: t('See everything except money, change nothing'),
                 finance: features?.payouts || features?.billing ? t('Payouts, statements and invoices') : t('See sales, orders and attendees'),
                 scanner: t('Check tickets at the gate only'),
             })[role],
@@ -89,6 +90,7 @@ interface TeamProps {
     members: Member[];
     invitations: Invitation[];
     scannerAccounts: ScannerAccount[];
+    managerAccounts: StaffAccount[];
     newScannerLogins: ScannerLogin[];
     canManage: boolean;
 }
@@ -96,7 +98,7 @@ interface TeamProps {
 /** Gate staff use the generated scanner accounts, so inviting people by email or phone is hidden for now. */
 const SHOW_INVITE_FORM = false;
 
-export default function Team({ members, invitations, scannerAccounts, newScannerLogins, canManage }: TeamProps) {
+export default function Team({ members, invitations, scannerAccounts, managerAccounts, newScannerLogins, canManage }: TeamProps) {
     const { t, locale } = useTrans();
     const roles = useRoleText();
 
@@ -113,8 +115,8 @@ export default function Team({ members, invitations, scannerAccounts, newScanner
 
     return (
         <>
-            <Head title={t('Scanner accounts')} />
-            <div className="grid max-w-4xl gap-6">
+            <Head title={t('Staff accounts')} />
+            <div className="grid gap-6">
                 {SHOW_INVITE_FORM && canManage && <InviteForm />}
 
                 {hasTeammates && (
@@ -168,7 +170,10 @@ export default function Team({ members, invitations, scannerAccounts, newScanner
                     </Card>
                 )}
 
-                <ScannerAccounts accounts={scannerAccounts} newLogins={newScannerLogins} canManage={canManage} />
+                <div className="grid items-start gap-6 xl:grid-cols-2">
+                    <ScannerAccounts accounts={scannerAccounts} newLogins={newScannerLogins} canManage={canManage} />
+                    <ManagerAccounts accounts={managerAccounts} canManage={canManage} />
+                </div>
 
                 {invitations.length > 0 && (
                     <Card className="overflow-hidden">
@@ -201,4 +206,4 @@ export default function Team({ members, invitations, scannerAccounts, newScanner
     );
 }
 
-Team.layout = (page: ReactNode) => <OrganizerLayout title="Scanner accounts">{page}</OrganizerLayout>;
+Team.layout = (page: ReactNode) => <OrganizerLayout title="Staff accounts">{page}</OrganizerLayout>;

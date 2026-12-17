@@ -7,8 +7,10 @@ use App\Models\Organization;
 use App\Models\User;
 
 /**
- * Organization roles: owner (everything), manager (events and team-free
- * settings), finance (payouts and statements), scanner (gate entry only).
+ * Organization roles: owner (everything), manager (sees everything except
+ * money pages but changes nothing, apart from adding custom entries and asking
+ * for tickets to be deleted), finance (payouts and statements), scanner (gate
+ * entry only).
  */
 class OrganizationPolicy
 {
@@ -37,12 +39,33 @@ class OrganizationPolicy
 
     public function update(User $user, Organization $organization): bool
     {
-        return $user->hasOrganizationRole($organization, [OrganizationRole::Owner, OrganizationRole::Manager]);
+        return $user->hasOrganizationRole($organization, [OrganizationRole::Owner]);
     }
 
     public function manageEvents(User $user, Organization $organization): bool
     {
+        return $user->hasOrganizationRole($organization, [OrganizationRole::Owner]);
+    }
+
+    /**
+     * Seeing events, settings, scanner assignments and the rest without changing them.
+     */
+    public function viewOperations(User $user, Organization $organization): bool
+    {
         return $user->hasOrganizationRole($organization, [OrganizationRole::Owner, OrganizationRole::Manager]);
+    }
+
+    public function addCustomEntries(User $user, Organization $organization): bool
+    {
+        return $user->hasOrganizationRole($organization, [OrganizationRole::Owner, OrganizationRole::Manager]);
+    }
+
+    /**
+     * Managers cannot delete tickets themselves: they ask, and an owner decides.
+     */
+    public function requestTicketDeletion(User $user, Organization $organization): bool
+    {
+        return $user->hasOrganizationRole($organization, [OrganizationRole::Manager]);
     }
 
     /**

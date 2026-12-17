@@ -36,7 +36,7 @@ class AttendeesTest extends TestCase
 
     private Event $event;
 
-    private User $manager;
+    private User $organizer;
 
     protected function setUp(): void
     {
@@ -44,8 +44,8 @@ class AttendeesTest extends TestCase
 
         $this->organization = Organization::factory()->onboarded()->verified()->create();
         $this->event = Event::factory()->published()->for($this->organization)->create(['title' => 'Jazz Night']);
-        $this->manager = User::factory()->create();
-        $this->organization->members()->attach($this->manager, ['role' => OrganizationRole::Manager]);
+        $this->organizer = User::factory()->create();
+        $this->organization->members()->attach($this->organizer, ['role' => OrganizationRole::Owner]);
 
         Addon::create(['slug' => 'sms', 'name' => 'SMS', 'pricing' => 'per_unit', 'price' => 50, 'unit_label' => 'message', 'is_active' => true]);
         TaxRule::create(['code' => 'vat', 'name' => 'VAT', 'rate_bps' => 1_500, 'effective_from' => now()->subYear()]);
@@ -56,7 +56,7 @@ class AttendeesTest extends TestCase
         $this->ticket(['holder_name' => 'Nusrat Jahan']);
         $this->ticket(['holder_name' => 'Karim Ahmed']);
 
-        $this->actingAs($this->manager)
+        $this->actingAs($this->organizer)
             ->get(route('organizer.attendees.index', ['event' => $this->event->ulid, 'search' => 'nusrat']))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page->has('tickets.data', 1)->where('tickets.data.0.holder', 'Nusrat Jahan'));
@@ -69,7 +69,7 @@ class AttendeesTest extends TestCase
         $this->ticket(['holder_name' => 'Waiting too']);
         $this->ticket(['holder_name' => 'Refunded', 'status' => TicketStatus::Void]);
 
-        $this->actingAs($this->manager)
+        $this->actingAs($this->organizer)
             ->get(route('organizer.attendees.index', ['status' => 'valid']))
             ->assertInertia(fn (Assert $page) => $page
                 ->where('checkIns', ['checked_in' => 1, 'not_checked_in' => 2])
@@ -86,7 +86,7 @@ class AttendeesTest extends TestCase
         $question = $this->event->questions()->create(['label' => 'T-shirt size', 'type' => 'text', 'is_required' => false, 'per_attendee' => true, 'sort_order' => 0]);
         AttendeeAnswer::create(['order_id' => $ticket->order_id, 'ticket_id' => $ticket->id, 'event_question_id' => $question->id, 'answer' => 'XL']);
 
-        $csv = $this->actingAs($this->manager)->get(route('organizer.attendees.export', $this->event->ulid))->assertOk()->streamedContent();
+        $csv = $this->actingAs($this->organizer)->get(route('organizer.attendees.export', $this->event->ulid))->assertOk()->streamedContent();
 
         $this->assertStringContainsString('T-shirt size', $csv);
         $this->assertStringContainsString('XL', $csv);
@@ -98,7 +98,7 @@ class AttendeesTest extends TestCase
         $this->ticket(['holder_name' => '=HYPERLINK("http://evil")', 'holder_phone' => '+8801711111111']);
         $this->ticket(['holder_name' => 'Inside', 'status' => TicketStatus::Used, 'checked_in_at' => now()]);
 
-        $content = $this->actingAs($this->manager)
+        $content = $this->actingAs($this->organizer)
             ->get(route('organizer.attendees.export-excel', ['event' => $this->event->ulid, 'status' => 'valid']))
             ->assertOk()
             ->assertDownload()
@@ -143,7 +143,7 @@ class AttendeesTest extends TestCase
         $this->ticket(['holder_phone' => '+8801722222222']);
         $this->ticket(['holder_phone' => '+8801733333333', 'status' => TicketStatus::Void]);
 
-        $this->actingAs($this->manager)
+        $this->actingAs($this->organizer)
             ->postJson(route('organizer.attendees.quote', $this->event->ulid), ['channel' => 'sms', 'audience' => 'all', 'body' => str_repeat('a', 161)])
             ->assertOk()
             ->assertJson(['recipients' => 2, 'segments' => 2, 'messages' => 4, 'free_messages' => 1, 'cost' => 150, 'vat' => 23, 'total' => 173]);
@@ -155,7 +155,7 @@ class AttendeesTest extends TestCase
         $this->ticket(['holder_phone' => '+8801722222222']);
         $this->settledMoney(100_000);
 
-        $this->actingAs($this->manager)
+        $this->actingAs($this->organizer)
             ->post(route('organizer.attendees.message', $this->event->ulid), ['channel' => 'sms', 'audience' => 'all', 'body' => 'Gates open at 6pm'])
             ->assertSessionHasNoErrors();
 
@@ -170,7 +170,7 @@ class AttendeesTest extends TestCase
     {
         $this->ticket(['holder_phone' => '+8801711111111']);
 
-        $this->actingAs($this->manager)
+        $this->actingAs($this->organizer)
             ->post(route('organizer.attendees.message', $this->event->ulid), ['channel' => 'sms', 'audience' => 'all', 'body' => 'Hello'])
             ->assertSessionHasErrors('body');
 
@@ -184,7 +184,7 @@ class AttendeesTest extends TestCase
         $this->ticket(['holder_email' => 'waiting@example.com']);
         $this->ticket(['holder_email' => 'inside@example.com', 'status' => TicketStatus::Used]);
 
-        $this->actingAs($this->manager)
+        $this->actingAs($this->organizer)
             ->post(route('organizer.attendees.message', $this->event->ulid), ['channel' => 'email', 'audience' => 'not_checked_in', 'subject' => 'Parking', 'body' => 'Use gate B'])
             ->assertSessionHasNoErrors();
 

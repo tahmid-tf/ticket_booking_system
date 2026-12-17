@@ -2,6 +2,7 @@ import { Head, Link, router, useForm } from '@inertiajs/react';
 import { AlertTriangle, CalendarDays, MapPin, ScanLine, UserCheck, X } from 'lucide-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { FrozenBadge } from '@/components/organizer/scanner-accounts';
+import { ViewOnlyNotice } from '@/components/organizer/view-only-notice';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent } from '@/components/ui/overlay';
 import { Badge, Card, EmptyState } from '@/components/ui/primitives';
@@ -124,7 +125,7 @@ function DetachDialog({ event, scanner, onClose }: { event: AssignmentEvent; sca
     );
 }
 
-export default function ScannerAssignments({ events, scanners }: { events: AssignmentEvent[]; scanners: Scanner[] }) {
+export default function ScannerAssignments({ events, scanners, canManage }: { events: AssignmentEvent[]; scanners: Scanner[]; canManage: boolean }) {
     const { t, locale } = useTrans();
     const [editing, setEditing] = useState<AssignmentEvent | null>(null);
     const [detaching, setDetaching] = useState<{ event: AssignmentEvent; scanner: Scanner } | null>(null);
@@ -134,6 +135,7 @@ export default function ScannerAssignments({ events, scanners }: { events: Assig
         <>
             <Head title={t('Scanner assignments')} />
             <div className="grid max-w-4xl gap-6">
+                {!canManage && <ViewOnlyNotice />}
                 <p className="text-sm text-muted-foreground">
                     {t('Pick which scanner staff work each event. Scanners only see and check in at the events they are assigned to; owners and managers can check in anywhere.')}
                 </p>
@@ -145,7 +147,7 @@ export default function ScannerAssignments({ events, scanners }: { events: Assig
                         body={t('Generate scanner accounts first.')}
                         action={
                             <Link href={route('organizer.team')} className="font-semibold text-primary hover:underline">
-                                {t('Go to Scanner accounts')}
+                                {t('Go to Staff accounts')}
                             </Link>
                         }
                     />
@@ -179,6 +181,7 @@ export default function ScannerAssignments({ events, scanners }: { events: Assig
                                                             <Badge variant="outline" className="gap-1 pr-1">
                                                                 {byId.get(id)?.name}
                                                                 {byId.get(id)?.frozen && <FrozenBadge className="px-1.5 py-0 text-[0.7rem]" />}
+                                                                {canManage && (
                                                                 <button
                                                                     type="button"
                                                                     onClick={() => setDetaching({ event, scanner: byId.get(id)! })}
@@ -187,15 +190,18 @@ export default function ScannerAssignments({ events, scanners }: { events: Assig
                                                                 >
                                                                     <X className="size-3.5" />
                                                                 </button>
+                                                                )}
                                                             </Badge>
                                                         </li>
                                                     ))}
                                             </ul>
                                         )}
                                     </div>
-                                    <Button variant="outline" size="sm" onClick={() => setEditing(event)}>
-                                        <UserCheck /> {t('Assign scanners')}
-                                    </Button>
+                                    {canManage && (
+                                        <Button variant="outline" size="sm" onClick={() => setEditing(event)}>
+                                            <UserCheck /> {t('Assign scanners')}
+                                        </Button>
+                                    )}
                                 </Card>
                             </li>
                         ))}

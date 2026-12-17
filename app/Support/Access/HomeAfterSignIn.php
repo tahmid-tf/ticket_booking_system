@@ -29,14 +29,10 @@ final class HomeAfterSignIn
     }
 
     /**
-     * Shared scanner logins, and people whose every membership is the Scanner role.
+     * Scanner logins, and people whose every membership is the Scanner role.
      */
     private static function onlyScans(User $user): bool
     {
-        if ($user->isScannerAccount()) {
-            return true;
-        }
-
         $roles = $user->loadMissing('organizations')->organizations->map(fn ($organization) => $organization->pivot->role);
 
         return $roles->isNotEmpty() && $roles->every(fn (OrganizationRole $role) => $role === OrganizationRole::Scanner);

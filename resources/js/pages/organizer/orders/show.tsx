@@ -6,7 +6,7 @@ import { CustomEntryLabel, MoneyStatusBadge, OrderStatusBadge, TicketStatusBadge
 import { Button } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/input';
 import { Dialog, DialogContent } from '@/components/ui/overlay';
-import { Card } from '@/components/ui/primitives';
+import { Badge, Card } from '@/components/ui/primitives';
 import { useTrans } from '@/hooks/use-trans';
 import OrganizerLayout from '@/layouts/organizer-layout';
 import { formatEventDate, formatTime } from '@/lib/dates';
@@ -25,7 +25,7 @@ interface Order {
     fee_mode: 'pass_on' | 'absorb' | null;
     amounts: { subtotal: number; discount: number; platform_fee: number; gateway_fee: number; vat: number; total: number; organizer_net: number; refunded: number; refundable: number };
     items: { name: string | null; quantity: number; unit_price: number; total: number }[];
-    tickets: { ulid: string; number: string; type: string | null; seat: string | null; holder: string | null; phone: string | null; status: string; checked_in_at: string | null; deletion: { reason: string; by: string; at: string } | null }[];
+    tickets: { ulid: string; number: string; type: string | null; seat: string | null; holder: string | null; phone: string | null; status: string; checked_in_at: string | null; deletion: { reason: string; by: string; at: string } | null; deletion_request: { by: string; reason: string } | null }[];
     payments: { gateway: string; method: string | null; reference: string | null; amount: number; status: string; at: string }[];
     refunds: { amount: number; includes_fees: boolean; reason: string; status: string; by: string | null; at: string }[];
 }
@@ -109,7 +109,8 @@ function RefundDialog({ order, open, onOpenChange }: { order: Order; open: boole
 
 type OrderTicket = Order['tickets'][number];
 
-export default function OrderShow({ order, canRefund, canDeleteTickets }: { order: Order; canRefund: boolean; canDeleteTickets: boolean }) {
+export default function OrderShow({ order, canRefund, canDeleteTickets, canRequestDeletion }: { order: Order; canRefund: boolean; canDeleteTickets: boolean; canRequestDeletion: boolean }) {
+    const showsTicketActions = canDeleteTickets || canRequestDeletion;
     const { t, locale } = useTrans();
     const [refunding, setRefunding] = useState(false);
     const [deleting, setDeleting] = useState<OrderTicket | null>(null);
@@ -169,7 +170,7 @@ export default function OrderShow({ order, canRefund, canDeleteTickets }: { orde
                                             <th scope="col" className="px-5 py-2 font-medium">{t('Ticket')}</th>
                                             <th scope="col" className="px-5 py-2 font-medium">{t('Ticket number')}</th>
                                             <th scope="col" className="px-5 py-2 font-medium">{t('Status')}</th>
-                                            {canDeleteTickets && (
+                                            {showsTicketActions && (
                                                 <th scope="col" className="px-5 py-2">
                                                     <span className="sr-only">{t('Actions')}</span>
                                                 </th>
@@ -197,12 +198,25 @@ export default function OrderShow({ order, canRefund, canDeleteTickets }: { orde
                                                             <span className="block text-foreground">“{ticket.deletion.reason}”</span>
                                                         </span>
                                                     )}
+                                                    {ticket.deletion_request && (
+                                                        <span className="mt-1 block max-w-[16rem] text-xs text-muted-foreground">
+                                                            <Badge variant="warning">{t('Deletion requested')}</Badge>
+                                                            <span className="mt-1 block">{t('by :name', { name: ticket.deletion_request.by })}</span>
+                                                            <span className="block text-foreground">“{ticket.deletion_request.reason}”</span>
+                                                        </span>
+                                                    )}
                                                 </td>
-                                                {canDeleteTickets && (
+                                                {showsTicketActions && (
                                                     <td className="px-5 py-3 text-right">
-                                                        {ticket.status === 'valid' && !ticket.checked_in_at && (
-                                                            <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" onClick={() => setDeleting(ticket)} aria-label={t('Delete ticket :number', { number: ticket.number })}>
-                                                                <Trash2 /> {t('Delete')}
+                                                        {ticket.status === 'valid' && !ticket.checked_in_at && (canDeleteTickets || !ticket.deletion_request) && (
+                                                            <Button
+                                                                variant="ghost"
+                                                                size="sm"
+                                                                className="text-destructive hover:text-destructive"
+                                                                onClick={() => setDeleting(ticket)}
+                                                                aria-label={canDeleteTickets ? t('Delete ticket :number', { number: ticket.number }) : t('Ask to delete ticket :number', { number: ticket.number })}
+                                                            >
+                                                                <Trash2 /> {canDeleteTickets ? t('Delete') : t('Request deletion')}
                                                             </Button>
                                                         )}
                                                     </td>
@@ -283,7 +297,15 @@ export default function OrderShow({ order, canRefund, canDeleteTickets }: { orde
             </div>
 
             {canRefund && <RefundDialog order={order} open={refunding} onOpenChange={setRefunding} />}
-            {canDeleteTickets && deleting && <DeleteTicketDialog orderUlid={order.ulid} tickets={[{ ulid: deleting.ulid, number: deleting.number, holder: deleting.holder, type: deleting.type }]} open onClose={() => setDeleting(null)} />}
+            {showsTicketActions && deleting && (
+                <DeleteTicketDialog
+                    orderUlid={order.ulid}
+                    tickets={[{ ulid: deleting.ulid, number: deleting.number, holder: deleting.holder, type: deleting.type }]}
+                    open
+                    asRequest={!canDeleteTickets}
+                    onClose={() => setDeleting(null)}
+                />
+            )}
         </OrganizerLayout>
     );
 }

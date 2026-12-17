@@ -119,7 +119,7 @@ class ScanLogController extends Controller
             return $log->scanner_device_id !== null ? 'scanner' : null;
         }
 
-        if ($log->user?->isScannerAccount() || $role === OrganizationRole::Scanner) {
+        if ($log->user?->isManagedAccount() || $role === OrganizationRole::Scanner) {
             return 'scanner';
         }
 

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\DeletionRequestStatus;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentGateway;
 use App\Models\Concerns\HasPublicUlid;
@@ -143,6 +144,16 @@ class Order extends Model
     public function tickets(): HasMany
     {
         return $this->hasMany(Ticket::class);
+    }
+
+    /**
+     * Deletion requests from managers that no owner has answered yet.
+     *
+     * @return HasMany<TicketDeletionRequest, $this>
+     */
+    public function pendingDeletionRequests(): HasMany
+    {
+        return $this->hasMany(TicketDeletionRequest::class)->where('status', DeletionRequestStatus::Pending);
     }
 
     /**

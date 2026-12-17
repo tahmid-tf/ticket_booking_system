@@ -2,6 +2,7 @@ import { Head, useForm } from '@inertiajs/react';
 import { AlertTriangle, Building2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { initialVerificationData, VerificationFields, type KycDetails } from '@/components/organizer/verification-fields';
+import { ViewOnlyNotice } from '@/components/organizer/view-only-notice';
 import { Button } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/input';
 import { Badge, Card } from '@/components/ui/primitives';
@@ -12,6 +13,7 @@ import { focusFirstError } from '@/lib/focus-first-error';
 interface Props {
     profile: { name: string; slug: string; email: string | null; phone: string | null; website: string | null; bio: string | null; logo_url: string | null };
     kyc: KycDetails;
+    canManage: boolean;
 }
 
 function slugify(value: string): string {
@@ -24,7 +26,7 @@ function slugify(value: string): string {
         .slice(0, 60);
 }
 
-function ProfileCard({ profile }: Pick<Props, 'profile'>) {
+function ProfileCard({ profile, canManage }: Pick<Props, 'profile' | 'canManage'>) {
     const { t } = useTrans();
     const [logoPreview, setLogoPreview] = useState<string | null>(profile.logo_url ?? null);
     const form = useForm<{ name: string; slug: string; email: string; phone: string; website: string; bio: string; logo: File | null }>({
@@ -47,7 +49,7 @@ function ProfileCard({ profile }: Pick<Props, 'profile'>) {
             <h2 className="text-lg font-semibold">{t('Public profile')}</h2>
             <p className="mt-1 text-sm text-muted-foreground">{t('This appears on your event pages and tickets.')}</p>
             <form onSubmit={submit} className="mt-6">
-                <div className="grid gap-5">
+                <fieldset disabled={!canManage} className="grid gap-5">
                     <div className="flex items-center gap-4">
                         <div className="grid size-20 shrink-0 place-items-center overflow-hidden rounded-2xl border bg-muted">
                             {logoPreview ? <img src={logoPreview} alt="" className="size-full object-cover" /> : <Building2 className="size-8 text-muted-foreground" />}
@@ -114,16 +116,18 @@ function ProfileCard({ profile }: Pick<Props, 'profile'>) {
                             className="w-full rounded-lg border border-input bg-background px-3.5 py-2.5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25 sm:text-sm"
                         />
                     </Field>
-                </div>
-                <Button type="submit" disabled={form.processing} className="mt-6">
-                    {t('Save changes')}
-                </Button>
+                </fieldset>
+                {canManage && (
+                    <Button type="submit" disabled={form.processing} className="mt-6">
+                        {t('Save changes')}
+                    </Button>
+                )}
             </form>
         </Card>
     );
 }
 
-function VerificationCard({ kyc }: Pick<Props, 'kyc'>) {
+function VerificationCard({ kyc, canManage }: Pick<Props, 'kyc' | 'canManage'>) {
     const { t } = useTrans();
     const form = useForm(initialVerificationData(kyc));
     const status = {
@@ -153,26 +157,31 @@ function VerificationCard({ kyc }: Pick<Props, 'kyc'>) {
                 </div>
             )}
             <form onSubmit={submit} className="mt-6 grid grid-cols-1 gap-5">
-                <VerificationFields data={form.data} errors={form.errors} documents={kyc.documents} onChange={(changes) => form.setData((data) => ({ ...data, ...changes }))} />
-                <div>
-                    <Button type="submit" disabled={form.processing}>
-                        {kyc.status === 'rejected' ? t('Submit for review') : t('Save changes')}
-                    </Button>
-                </div>
+                <fieldset disabled={!canManage} className="grid min-w-0 grid-cols-1 gap-5">
+                    <VerificationFields data={form.data} errors={form.errors} documents={kyc.documents} onChange={(changes) => form.setData((data) => ({ ...data, ...changes }))} />
+                </fieldset>
+                {canManage && (
+                    <div>
+                        <Button type="submit" disabled={form.processing}>
+                            {kyc.status === 'rejected' ? t('Submit for review') : t('Save changes')}
+                        </Button>
+                    </div>
+                )}
             </form>
         </Card>
     );
 }
 
-export default function OrganizerDetails({ profile, kyc }: Props) {
+export default function OrganizerDetails({ profile, kyc, canManage }: Props) {
     const { t } = useTrans();
 
     return (
         <OrganizerLayout title={t('Organizer details')}>
             <Head title={t('Organizer details')} />
             <div className="grid max-w-3xl grid-cols-1 gap-6 xl:max-w-none xl:grid-cols-2">
-                <ProfileCard profile={profile} />
-                <VerificationCard kyc={kyc} />
+                {!canManage && <ViewOnlyNotice className="xl:col-span-2" />}
+                <ProfileCard profile={profile} canManage={canManage} />
+                <VerificationCard kyc={kyc} canManage={canManage} />
             </div>
         </OrganizerLayout>
     );

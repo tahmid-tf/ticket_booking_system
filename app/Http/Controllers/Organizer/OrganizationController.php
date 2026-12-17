@@ -21,7 +21,7 @@ class OrganizationController extends Controller
     public function edit(Request $request): Response
     {
         $organization = $this->organization($request);
-        Gate::authorize('update', $organization);
+        Gate::authorize('viewOperations', $organization);
 
         return Inertia::render('organizer/details', [
             'profile' => [
@@ -29,6 +29,7 @@ class OrganizationController extends Controller
                 'logo_url' => $organization->logoUrl(),
             ],
             'kyc' => $organization->kycDetails(),
+            'canManage' => $request->user()->can('update', $organization),
         ]);
     }
 

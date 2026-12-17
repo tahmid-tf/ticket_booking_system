@@ -64,13 +64,15 @@ class CheckInController extends Controller
                 'revoked' => $device->isRevoked(),
             ]),
             'canManage' => $request->user()->can('manageEvents', $organization),
-            'scanUrl' => config('features.device_scanner') ? route('scan') : null,
+            'scanUrl' => config('features.device_scanner') && $request->user()->roleIn($organization) !== OrganizationRole::Manager ? route('scan') : null,
         ]);
     }
 
     public function show(Request $request, Event $event): Response
     {
-        $organization = $this->authorizeEvent($request, $event, 'scanTickets');
+        // Managers watch check-in without scanning anyone in.
+        $watchesOnly = $request->user()->can('viewOperations', $this->organization($request)) && ! $request->user()->can('scan', $event);
+        $organization = $this->authorizeEvent($request, $event, $watchesOnly ? 'viewOperations' : 'scanTickets');
 
         return Inertia::render('organizer/check-in/show', [
             'event' => ['ulid' => $event->ulid, 'title' => $event->title, 'starts_at' => $event->starts_at?->toIso8601String()],
@@ -78,9 +80,10 @@ class CheckInController extends Controller
             'ticketTypes' => $event->ticketTypes()->get(['id', 'name'])->map(fn (TicketType $type) => ['id' => $type->id, 'name' => $type->name]),
             'stats' => fn () => $this->stats($event),
             'canManage' => $request->user()->can('manageEvents', $organization),
-            'canScan' => $this->acceptsScans($event) && ! $event->hasEnded(),
+            'canScan' => ! $watchesOnly && $this->acceptsScans($event) && ! $event->hasEnded(),
             'hasEnded' => $event->hasEnded(),
-            'scanUrl' => config('features.device_scanner') ? route('scan') : null,
+            'watchesOnly' => $watchesOnly,
+            'scanUrl' => config('features.device_scanner') && ! $watchesOnly ? route('scan') : null,
         ]);
     }
 

@@ -17,7 +17,8 @@ export interface AssignedEvent {
     starts_at: string;
 }
 
-export interface ScannerAccount {
+/** A login the organizer made: a scanner or a manager account. */
+export interface StaffAccount {
     id: number;
     name: string;
     email: string;
@@ -25,6 +26,9 @@ export interface ScannerAccount {
     password: string | null;
     deleted_at: string | null;
     frozen_at: string | null;
+}
+
+export interface ScannerAccount extends StaffAccount {
     events: AssignedEvent[];
 }
 
@@ -35,7 +39,7 @@ export interface ScannerLogin {
 }
 
 /**
- * Marks a scanner login that is paused and cannot sign in. Used everywhere scanners are listed.
+ * Marks a scanner or manager login that is paused and cannot sign in.
  */
 export function FrozenBadge({ className }: { className?: string }) {
     const { t } = useTrans();
@@ -122,7 +126,7 @@ export function AssignedEvents({ events, scanner }: { events: AssignedEvent[]; s
 /**
  * The account's password hidden as dots, with a button to reveal it and one to copy the login.
  */
-function LoginDetails({ account }: { account: ScannerAccount }) {
+export function LoginDetails({ account }: { account: StaffAccount }) {
     const { t } = useTrans();
     const [visible, setVisible] = useState(false);
     const [copied, setCopied] = useState(false);
@@ -155,18 +159,18 @@ function LoginDetails({ account }: { account: ScannerAccount }) {
     );
 }
 
-function EditDialog({ account, onClose }: { account: ScannerAccount; onClose: () => void }) {
+export function EditDialog({ account, title, description, onClose }: { account: StaffAccount; title: string; description: string; onClose: () => void }) {
     const { t } = useTrans();
     const form = useForm({ name: account.name, phone: account.phone ?? '' });
 
     const submit = (event: FormEvent) => {
         event.preventDefault();
-        form.patch(route('organizer.team.scanners.update', account.id), { preserveScroll: true, onSuccess: onClose });
+        form.patch(route('organizer.team.accounts.update', account.id), { preserveScroll: true, onSuccess: onClose });
     };
 
     return (
         <Dialog open onOpenChange={(open) => !open && onClose()}>
-            <DialogContent title={t('Edit scanner account')} description={t('Change these when someone else works the gate. The login email stays the same.')}>
+            <DialogContent title={title} description={description}>
                 <form onSubmit={submit} className="grid gap-4">
                     <Field label={t('Login email')} htmlFor="scanner-email">
                         <Input id="scanner-email" value={account.email} readOnly disabled className="font-mono" />
@@ -191,13 +195,13 @@ function EditDialog({ account, onClose }: { account: ScannerAccount; onClose: ()
     );
 }
 
-function PasswordDialog({ account, onClose }: { account: ScannerAccount; onClose: () => void }) {
+export function PasswordDialog({ account, onClose }: { account: StaffAccount; onClose: () => void }) {
     const { t } = useTrans();
     const form = useForm({ password: '' });
 
     const submit = (event: FormEvent) => {
         event.preventDefault();
-        form.put(route('organizer.team.scanners.password', account.id), { preserveScroll: true, onSuccess: onClose });
+        form.put(route('organizer.team.accounts.password', account.id), { preserveScroll: true, onSuccess: onClose });
     };
 
     return (
@@ -278,6 +282,60 @@ function NewLoginsDialog({ logins }: { logins: ScannerLogin[] }) {
     );
 }
 
+/**
+ * Freeze, unfreeze, delete and restore, shared by scanner and manager accounts.
+ */
+export function useStaffAccountActions(deleteMessage: string) {
+    const { t } = useTrans();
+
+    return {
+        remove: (account: StaffAccount) => {
+            if (window.confirm(t(deleteMessage, { name: account.name }))) {
+                router.delete(route('organizer.team.accounts.destroy', account.id), { preserveScroll: true });
+            }
+        },
+        freeze: (account: StaffAccount) => {
+            if (window.confirm(t('Freeze :name? Whoever is using it is signed out and cannot sign in until you unfreeze it.', { name: account.name }))) {
+                router.post(route('organizer.team.accounts.freeze', account.id), {}, { preserveScroll: true });
+            }
+        },
+        unfreeze: (account: StaffAccount) => router.delete(route('organizer.team.accounts.unfreeze', account.id), { preserveScroll: true }),
+        restore: (account: StaffAccount) => router.post(route('organizer.team.accounts.restore', account.id), {}, { preserveScroll: true }),
+    };
+}
+
+/**
+ * Accounts that were deleted, greyed out with a Restore button.
+ */
+export function DeletedAccounts({ accounts, canManage, onRestore }: { accounts: StaffAccount[]; canManage: boolean; onRestore: (account: StaffAccount) => void }) {
+    const { t } = useTrans();
+
+    if (accounts.length === 0) {
+        return null;
+    }
+
+    return (
+        <div className="border-t bg-muted/30 px-6 py-4">
+            <h3 className="text-sm font-semibold text-muted-foreground">{t('Deleted accounts')}</h3>
+            <ul className="mt-2 divide-y">
+                {accounts.map((account) => (
+                    <li key={account.id} className="flex flex-wrap items-center gap-3 py-2">
+                        <div className="min-w-0 flex-1">
+                            <p className="text-sm font-medium text-muted-foreground line-through">{account.name}</p>
+                            <p className="truncate font-mono text-xs text-muted-foreground">{account.email}</p>
+                        </div>
+                        {canManage && (
+                            <Button variant="outline" size="sm" onClick={() => onRestore(account)}>
+                                <RotateCcw /> {t('Restore')}
+                            </Button>
+                        )}
+                    </li>
+                ))}
+            </ul>
+        </div>
+    );
+}
+
 export function ScannerAccounts({ accounts, newLogins, canManage }: { accounts: ScannerAccount[]; newLogins: ScannerLogin[]; canManage: boolean }) {
     const { t } = useTrans();
     const [editing, setEditing] = useState<ScannerAccount | null>(null);
@@ -285,6 +343,7 @@ export function ScannerAccounts({ accounts, newLogins, canManage }: { accounts: 
     const [generating, setGenerating] = useState(false);
     const active = accounts.filter((account) => account.deleted_at === null);
     const deleted = accounts.filter((account) => account.deleted_at !== null);
+    const { remove, freeze, unfreeze, restore } = useStaffAccountActions('Delete :name? They are signed out and can no longer scan. You can restore the account later.');
 
     const [confirmingGenerate, setConfirmingGenerate] = useState(false);
     const generate = () =>
@@ -293,22 +352,6 @@ export function ScannerAccounts({ accounts, newLogins, canManage }: { accounts: 
             {},
             { preserveScroll: true, onStart: () => setGenerating(true), onFinish: () => setGenerating(false), onSuccess: () => setConfirmingGenerate(false) },
         );
-
-    const remove = (account: ScannerAccount) => {
-        if (window.confirm(t('Delete :name? They are signed out and can no longer scan. You can restore the account later.', { name: account.name }))) {
-            router.delete(route('organizer.team.scanners.destroy', account.id), { preserveScroll: true });
-        }
-    };
-
-    const freeze = (account: ScannerAccount) => {
-        if (window.confirm(t('Freeze :name? Whoever is using it is signed out and cannot sign in until you unfreeze it.', { name: account.name }))) {
-            router.post(route('organizer.team.scanners.freeze', account.id), {}, { preserveScroll: true });
-        }
-    };
-
-    const unfreeze = (account: ScannerAccount) => router.delete(route('organizer.team.scanners.unfreeze', account.id), { preserveScroll: true });
-
-    const restore = (account: ScannerAccount) => router.post(route('organizer.team.scanners.restore', account.id), {}, { preserveScroll: true });
 
     return (
         <Card className="overflow-hidden">
@@ -380,26 +423,7 @@ export function ScannerAccounts({ accounts, newLogins, canManage }: { accounts: 
                 </ul>
             )}
 
-            {deleted.length > 0 && (
-                <div className="border-t bg-muted/30 px-6 py-4">
-                    <h3 className="text-sm font-semibold text-muted-foreground">{t('Deleted accounts')}</h3>
-                    <ul className="mt-2 divide-y">
-                        {deleted.map((account) => (
-                            <li key={account.id} className="flex flex-wrap items-center gap-3 py-2">
-                                <div className="min-w-0 flex-1">
-                                    <p className="text-sm font-medium text-muted-foreground line-through">{account.name}</p>
-                                    <p className="truncate font-mono text-xs text-muted-foreground">{account.email}</p>
-                                </div>
-                                {canManage && (
-                                    <Button variant="outline" size="sm" onClick={() => restore(account)}>
-                                        <RotateCcw /> {t('Restore')}
-                                    </Button>
-                                )}
-                            </li>
-                        ))}
-                    </ul>
-                </div>
-            )}
+            <DeletedAccounts accounts={deleted} canManage={canManage} onRestore={restore} />
 
             {canManage && active.length > 0 && (
                 <div className="border-t px-6 py-3 text-sm">
@@ -424,7 +448,14 @@ export function ScannerAccounts({ accounts, newLogins, canManage }: { accounts: 
                     </div>
                 </DialogContent>
             </Dialog>
-            {editing && <EditDialog account={editing} onClose={() => setEditing(null)} />}
+            {editing && (
+                <EditDialog
+                    account={editing}
+                    title={t('Edit scanner account')}
+                    description={t('Change these when someone else works the gate. The login email stays the same.')}
+                    onClose={() => setEditing(null)}
+                />
+            )}
             {settingPassword && <PasswordDialog account={settingPassword} onClose={() => setSettingPassword(null)} />}
             {newLogins.length > 0 && <NewLoginsDialog key={newLogins.map((login) => login.email).join()} logins={newLogins} />}
         </Card>

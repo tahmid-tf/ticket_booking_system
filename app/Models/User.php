@@ -77,7 +77,7 @@ class User extends Authenticatable implements FilamentUser
     }
 
     /**
-     * The organization that created this account, when it is a shared scanner login.
+     * The organization that created this account, when it is a scanner or manager login.
      *
      * @return BelongsTo<Organization, $this>
      */
@@ -86,15 +86,15 @@ class User extends Authenticatable implements FilamentUser
         return $this->belongsTo(Organization::class, 'managed_by_organization_id');
     }
 
-    /**
-     * A shared gate login made by an organizer, not a person's own account.
-     */
     public function isFrozen(): bool
     {
         return $this->frozen_at !== null;
     }
 
-    public function isScannerAccount(): bool
+    /**
+     * A scanner or manager login made by an organizer, not a person's own account.
+     */
+    public function isManagedAccount(): bool
     {
         return $this->managed_by_organization_id !== null;
     }
@@ -110,14 +110,19 @@ class User extends Authenticatable implements FilamentUser
     }
 
     /**
-     * Scanner staff only work the events they are assigned to; everyone else
-     * on the team can check in at any of the organization's events.
+     * Scanner staff only work the events they are assigned to; managers only
+     * watch check-in; everyone else on the team can check in at any of the
+     * organization's events.
      */
     public function canScanAt(Event $event): bool
     {
         $role = $this->roleIn($event->organization);
 
         if ($role === null) {
+            return false;
+        }
+
+        if ($role === OrganizationRole::Manager) {
             return false;
         }
 

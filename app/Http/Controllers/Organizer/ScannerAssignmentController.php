@@ -29,7 +29,7 @@ class ScannerAssignmentController extends Controller
     public function index(Request $request): Response
     {
         $organization = $this->organization($request);
-        Gate::authorize('manageEvents', $organization);
+        Gate::authorize('viewOperations', $organization);
 
         $events = $organization->events()
             ->where('status', '!=', EventStatus::Cancelled)
@@ -53,10 +53,11 @@ class ScannerAssignmentController extends Controller
                 'id' => $user->id,
                 'name' => $user->name,
                 'email' => $user->email,
-                'is_account' => $user->isScannerAccount(),
+                'is_account' => $user->isManagedAccount(),
                 'frozen' => $user->isFrozen(),
                 'busy_at' => $busy->get($user->id)?->map(fn (Event $event) => ['ulid' => $event->ulid, 'title' => $event->title])->values()->all() ?? [],
             ])->values(),
+            'canManage' => $request->user()->can('manageEvents', $organization),
         ]);
     }
 

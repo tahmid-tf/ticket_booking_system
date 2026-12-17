@@ -34,7 +34,7 @@ class TicketDeletionTest extends TestCase
 
     private Ticket $ticket;
 
-    private User $manager;
+    private User $owner;
 
     protected function setUp(): void
     {
@@ -49,7 +49,7 @@ class TicketDeletionTest extends TestCase
         PayoutAccount::factory()->for($organization)->create();
         Subscription::factory()->for($organization)->for(Plan::factory())->create();
 
-        $this->manager = $this->member(OrganizationRole::Manager, 'Nadia Manager');
+        $this->owner = $this->member(OrganizationRole::Owner, 'Nadia Owner');
     }
 
     public function test_deleting_a_ticket_voids_it_restocks_and_logs_the_reason(): void
@@ -62,7 +62,7 @@ class TicketDeletionTest extends TestCase
 
         $deletion = TicketDeletion::sole();
         $this->assertSame('Duplicate entry', $deletion->reason);
-        $this->assertSame('Nadia Manager', $deletion->deleted_by_name);
+        $this->assertSame('Nadia Owner', $deletion->deleted_by_name);
         $this->assertSame($this->ticket->number, $deletion->ticket_number);
         $this->assertSame('Rahim Uddin', $deletion->holder_name);
         $this->assertSame($this->order->reference, $deletion->order_reference);
@@ -101,7 +101,7 @@ class TicketDeletionTest extends TestCase
     {
         $this->deleteTicket('Duplicate entry');
 
-        $this->actingAs($this->manager)
+        $this->actingAs($this->owner)
             ->post(route('organizer.deleted-tickets.restore', TicketDeletion::sole()), ['reason' => 'Deleted by mistake'])
             ->assertSessionHasNoErrors();
 
@@ -112,11 +112,11 @@ class TicketDeletionTest extends TestCase
 
         $restoration = TicketRestoration::sole();
         $this->assertSame('Deleted by mistake', $restoration->reason);
-        $this->assertSame('Nadia Manager', $restoration->restored_by_name);
+        $this->assertSame('Nadia Owner', $restoration->restored_by_name);
 
-        $this->actingAs($this->manager)->get(route('organizer.deleted-tickets.index'))->assertInertia(fn (Assert $page) => $page
+        $this->actingAs($this->owner)->get(route('organizer.deleted-tickets.index'))->assertInertia(fn (Assert $page) => $page
             ->where('deletions.data.0.restoration.reason', 'Deleted by mistake')
-            ->where('deletions.data.0.restoration.by', 'Nadia Manager'));
+            ->where('deletions.data.0.restoration.by', 'Nadia Owner'));
     }
 
     public function test_a_deletion_can_only_be_restored_once(): void
@@ -124,8 +124,8 @@ class TicketDeletionTest extends TestCase
         $this->deleteTicket('Duplicate entry');
         $deletion = TicketDeletion::sole();
 
-        $this->actingAs($this->manager)->post(route('organizer.deleted-tickets.restore', $deletion), ['reason' => 'Mistake']);
-        $this->actingAs($this->manager)->post(route('organizer.deleted-tickets.restore', $deletion), ['reason' => 'Again'])->assertSessionHasErrors('reason');
+        $this->actingAs($this->owner)->post(route('organizer.deleted-tickets.restore', $deletion), ['reason' => 'Mistake']);
+        $this->actingAs($this->owner)->post(route('organizer.deleted-tickets.restore', $deletion), ['reason' => 'Again'])->assertSessionHasErrors('reason');
 
         $this->assertSame(1, TicketRestoration::count());
     }
@@ -135,7 +135,7 @@ class TicketDeletionTest extends TestCase
         $this->deleteTicket('Guest cancelled');
         $this->ticket->ticketType->update(['quantity' => 1]);
 
-        $this->actingAs($this->manager)
+        $this->actingAs($this->owner)
             ->post(route('organizer.deleted-tickets.restore', TicketDeletion::sole()), ['reason' => 'Changed mind'])
             ->assertSessionHasErrors('reason');
 
@@ -158,7 +158,7 @@ class TicketDeletionTest extends TestCase
     {
         $this->order->tickets()->orderBy('id')->get()[1]->update(['status' => TicketStatus::Used, 'checked_in_at' => now()]);
 
-        $this->actingAs($this->manager)->get(route('organizer.orders.index'))->assertInertia(fn (Assert $page) => $page
+        $this->actingAs($this->owner)->get(route('organizer.orders.index'))->assertInertia(fn (Assert $page) => $page
             ->where('canDeleteTickets', true)
             ->has('orders.data.0.deletable_tickets', 1)
             ->where('orders.data.0.deletable_tickets.0.ulid', $this->ticket->ulid));
@@ -169,7 +169,7 @@ class TicketDeletionTest extends TestCase
         $this->deleteTicket('Duplicate entry');
         $kept = $this->order->tickets()->sole();
 
-        $this->actingAs($this->manager)->get(route('organizer.orders.index'))->assertInertia(fn (Assert $page) => $page
+        $this->actingAs($this->owner)->get(route('organizer.orders.index'))->assertInertia(fn (Assert $page) => $page
             ->where('orders.data.0.ticket_numbers', [
                 ['number' => $this->ticket->number, 'status' => 'deleted'],
                 ['number' => $kept->number, 'status' => 'valid'],
@@ -183,18 +183,18 @@ class TicketDeletionTest extends TestCase
         $untouched->update(['organization_id' => $this->order->organization_id]);
         $this->deleteTicket('Duplicate entry');
 
-        $this->actingAs($this->manager)->get(route('organizer.orders.index', ['tickets' => 'deleted']))->assertInertia(fn (Assert $page) => $page
+        $this->actingAs($this->owner)->get(route('organizer.orders.index', ['tickets' => 'deleted']))->assertInertia(fn (Assert $page) => $page
             ->has('orders.data', 1)
             ->where('orders.data.0.ulid', $this->order->ulid)
             ->where('filters.tickets', 'deleted'));
 
-        $this->actingAs($this->manager)->get(route('organizer.orders.index'))->assertInertia(fn (Assert $page) => $page->has('orders.data', 2));
+        $this->actingAs($this->owner)->get(route('organizer.orders.index'))->assertInertia(fn (Assert $page) => $page->has('orders.data', 2));
     }
 
     public function test_restoration_records_cannot_be_changed_or_removed(): void
     {
         $this->deleteTicket('Duplicate entry');
-        $this->actingAs($this->manager)->post(route('organizer.deleted-tickets.restore', TicketDeletion::sole()), ['reason' => 'Mistake']);
+        $this->actingAs($this->owner)->post(route('organizer.deleted-tickets.restore', TicketDeletion::sole()), ['reason' => 'Mistake']);
         $restoration = TicketRestoration::sole();
 
         $this->assertThrows(fn () => $restoration->update(['reason' => 'Changed']), LogicException::class);
@@ -236,7 +236,7 @@ class TicketDeletionTest extends TestCase
     {
         $other = $this->paidOrder()->tickets()->sole();
 
-        $this->actingAs($this->manager)
+        $this->actingAs($this->owner)
             ->delete(route('organizer.orders.tickets.destroy', [$this->order->ulid, $other->ulid]), ['reason' => 'Wrong order'])
             ->assertNotFound();
 
@@ -247,14 +247,14 @@ class TicketDeletionTest extends TestCase
     {
         $this->deleteTicket('Guest cancelled');
 
-        $this->actingAs($this->manager)->get(route('organizer.deleted-tickets.index'))->assertInertia(fn (Assert $page) => $page
+        $this->actingAs($this->owner)->get(route('organizer.deleted-tickets.index'))->assertInertia(fn (Assert $page) => $page
             ->component('organizer/deleted-tickets/index')
             ->where('deletions.data.0.ticket_number', $this->ticket->number)
             ->where('deletions.data.0.reason', 'Guest cancelled')
-            ->where('deletions.data.0.deleted_by', 'Nadia Manager')
+            ->where('deletions.data.0.deleted_by', 'Nadia Owner')
             ->where('deletions.data.0.order_ulid', $this->order->ulid));
 
-        $this->actingAs($this->manager)->get(route('organizer.orders.show', $this->order->ulid))->assertInertia(fn (Assert $page) => $page
+        $this->actingAs($this->owner)->get(route('organizer.orders.show', $this->order->ulid))->assertInertia(fn (Assert $page) => $page
             ->where('order.tickets.0.deletion.reason', 'Guest cancelled')
             ->where('canDeleteTickets', true));
     }
@@ -265,7 +265,7 @@ class TicketDeletionTest extends TestCase
         $otherOrganization = $this->paidOrder()->event->organization;
         TicketDeletion::create(['organization_id' => $otherOrganization->id, 'deleted_by_name' => 'Someone', 'event_title' => 'Other', 'order_reference' => 'ZZZZZZZZ', 'ticket_number' => 'X-1', 'reason' => 'Theirs']);
 
-        $this->actingAs($this->manager)->get(route('organizer.deleted-tickets.index'))->assertInertia(fn (Assert $page) => $page
+        $this->actingAs($this->owner)->get(route('organizer.deleted-tickets.index'))->assertInertia(fn (Assert $page) => $page
             ->has('deletions.data', 1)
             ->where('deletions.data.0.reason', 'Ours'));
     }
@@ -285,7 +285,7 @@ class TicketDeletionTest extends TestCase
 
     private function deleteTicket(string $reason): TestResponse
     {
-        return $this->actingAs($this->manager)
+        return $this->actingAs($this->owner)
             ->from(route('organizer.orders.show', $this->order->ulid))
             ->delete(route('organizer.orders.tickets.destroy', [$this->order->ulid, $this->ticket->ulid]), ['reason' => $reason]);
     }

@@ -82,13 +82,33 @@ class Organization extends Model implements HasMedia
     }
 
     /**
+     * Every login this organization created and manages: scanner and manager accounts.
+     *
+     * @return HasMany<User, $this>
+     */
+    public function staffAccounts(): HasMany
+    {
+        return $this->hasMany(User::class, 'managed_by_organization_id');
+    }
+
+    /**
      * Shared scanner logins this organization created and manages.
      *
      * @return HasMany<User, $this>
      */
     public function scannerAccounts(): HasMany
     {
-        return $this->hasMany(User::class, 'managed_by_organization_id');
+        return $this->staffAccounts()->whereHas('organizations', fn ($query) => $query->where('organization_user.role', OrganizationRole::Scanner->value));
+    }
+
+    /**
+     * Manager logins this organization created and manages.
+     *
+     * @return HasMany<User, $this>
+     */
+    public function managerAccounts(): HasMany
+    {
+        return $this->staffAccounts()->whereHas('organizations', fn ($query) => $query->where('organization_user.role', OrganizationRole::Manager->value));
     }
 
     /**

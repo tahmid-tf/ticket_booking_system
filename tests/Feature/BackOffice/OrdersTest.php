@@ -75,18 +75,18 @@ class OrdersTest extends TestCase
         $this->actingAs($this->member(OrganizationRole::Scanner))->get(route('organizer.orders.index'))->assertForbidden();
     }
 
-    public function test_a_manager_refunds_the_whole_order(): void
+    public function test_an_owner_refunds_the_whole_order(): void
     {
-        $manager = $this->member(OrganizationRole::Manager);
+        $owner = $this->member(OrganizationRole::Owner);
 
-        $this->actingAs($manager)
+        $this->actingAs($owner)
             ->post(route('organizer.orders.refund', $this->order->ulid), ['type' => 'full', 'include_fees' => true, 'reason' => 'Buyer cannot attend'])
             ->assertSessionHasNoErrors();
 
         $order = $this->order->fresh();
         $this->assertSame(OrderStatus::Refunded, $order->status);
         $this->assertSame([TicketStatus::Void, TicketStatus::Void], $order->tickets()->pluck('status')->all());
-        $this->assertSame($manager->id, $order->refunds()->sole()->requested_by);
+        $this->assertSame($owner->id, $order->refunds()->sole()->requested_by);
         $this->assertSame(RefundStatus::Succeeded, $order->refunds()->sole()->status);
     }
 

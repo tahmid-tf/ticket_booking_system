@@ -93,7 +93,7 @@ class DashboardController extends Controller
                 'sold' => (int) $event->sold,
                 'capacity' => (int) $event->capacity,
             ]),
-            'canAddCustomEntries' => $request->user()->can('manageEvents', $organization),
+            'canAddCustomEntries' => $request->user()->can('addCustomEntries', $organization),
             'recentOrders' => Order::where('organization_id', $organization->id)
                 ->whereNotNull('paid_at')
                 ->with(['event:id,title', 'enteredBy:id,name'])

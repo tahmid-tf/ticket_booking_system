@@ -18,6 +18,7 @@ export interface CurrentOrganization {
     role: 'owner' | 'manager' | 'finance' | 'scanner' | null;
     plan: string | null;
     features: { payouts: boolean; billing: boolean };
+    pending_deletion_requests: number;
 }
 
 export interface Brand {

@@ -83,9 +83,9 @@ class CheckInDashboardTest extends TestCase
         $this->actingAs($this->member(OrganizationRole::Manager))->get(route('organizer.check-in.show', $other->ulid))->assertNotFound();
     }
 
-    public function test_a_manager_adds_a_gate_limited_to_ticket_types(): void
+    public function test_an_owner_adds_a_gate_limited_to_ticket_types(): void
     {
-        $this->actingAs($this->member(OrganizationRole::Manager))
+        $this->actingAs($this->member(OrganizationRole::Owner))
             ->post(route('organizer.check-in.gates.store', $this->event->ulid), ['name' => 'VIP', 'ticket_type_ids' => [$this->ticketType->id]])
             ->assertSessionHasNoErrors();
 
@@ -98,7 +98,7 @@ class CheckInDashboardTest extends TestCase
     {
         $foreignType = TicketType::factory()->create();
 
-        $this->actingAs($this->member(OrganizationRole::Manager))
+        $this->actingAs($this->member(OrganizationRole::Owner))
             ->post(route('organizer.check-in.gates.store', $this->event->ulid), ['name' => 'VIP', 'ticket_type_ids' => [$foreignType->id]])
             ->assertSessionHasErrors('ticket_type_ids.0');
     }
@@ -116,7 +116,7 @@ class CheckInDashboardTest extends TestCase
     {
         $foreignGate = Event::factory()->for($this->organization)->create()->gates()->create(['name' => 'Elsewhere']);
 
-        $this->actingAs($this->member(OrganizationRole::Manager))
+        $this->actingAs($this->member(OrganizationRole::Owner))
             ->delete(route('organizer.check-in.gates.destroy', [$this->event->ulid, $foreignGate->id]))
             ->assertNotFound();
     }

@@ -27,8 +27,8 @@ class UpdateUserProfileInformation implements UpdatesUserProfileInformation
             'locale' => ['required', Rule::in(array_keys(config('brand.locales')))],
         ])->validateWithBag('updateProfileInformation');
 
-        // A shared scanner login keeps the name and email its organizer gave it.
-        if ($user->isScannerAccount()) {
+        // A scanner or manager login keeps the name and email its organizer gave it.
+        if ($user->isManagedAccount()) {
             $user->forceFill(['locale' => $input['locale']])->save();
             session()->put('locale', $input['locale']);
 

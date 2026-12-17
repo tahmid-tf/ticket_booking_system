@@ -37,9 +37,11 @@ interface Props {
     events: { ulid: string; title: string }[];
     canAddCustomEntries: boolean;
     canDeleteTickets: boolean;
+    canRequestDeletion: boolean;
 }
 
-export default function OrdersIndex({ orders, filters, events, canAddCustomEntries, canDeleteTickets }: Props) {
+export default function OrdersIndex({ orders, filters, events, canAddCustomEntries, canDeleteTickets, canRequestDeletion }: Props) {
+    const showsTicketActions = canDeleteTickets || canRequestDeletion;
     const { t, locale } = useTrans();
     const [search, setSearch] = useState(filters.search);
     const [deletingFrom, setDeletingFrom] = useState<OrderRow | null>(null);
@@ -109,7 +111,7 @@ export default function OrdersIndex({ orders, filters, events, canAddCustomEntri
                                         <th scope="col" className="px-4 py-2.5 text-right font-medium">{t('Total')}</th>
                                         <th scope="col" className="px-4 py-2.5 font-medium">{t('Status')}</th>
                                         <th scope="col" className="px-4 py-2.5 font-medium">{t('Paid')}</th>
-                                        {canDeleteTickets && (
+                                        {showsTicketActions && (
                                             <th scope="col" className="px-4 py-2.5">
                                                 <span className="sr-only">{t('Actions')}</span>
                                             </th>
@@ -163,12 +165,22 @@ export default function OrdersIndex({ orders, filters, events, canAddCustomEntri
                                                     </>
                                                 )}
                                             </td>
-                                            {canDeleteTickets && (
+                                            {showsTicketActions && (
                                                 <td className="px-4 py-3 text-right">
-                                                    {order.deletable_tickets.length > 0 && (
+                                                    {canDeleteTickets && order.deletable_tickets.length > 0 && (
                                                         <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" onClick={() => setDeletingFrom(order)} aria-label={t('Delete a ticket from order #:reference', { reference: order.reference })}>
                                                             <Trash2 /> {t('Delete ticket')}
                                                         </Button>
+                                                    )}
+                                                    {canRequestDeletion && order.deletable_tickets.some((ticket) => !ticket.deletion_requested) && (
+                                                        <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" onClick={() => setDeletingFrom(order)} aria-label={t('Ask to delete a ticket from order #:reference', { reference: order.reference })}>
+                                                            <Trash2 /> {t('Request deletion')}
+                                                        </Button>
+                                                    )}
+                                                    {order.deletable_tickets.some((ticket) => ticket.deletion_requested) && (
+                                                        <Badge variant="warning" className="whitespace-nowrap">
+                                                            {t('Deletion requested')}
+                                                        </Badge>
                                                     )}
                                                 </td>
                                             )}
@@ -183,7 +195,7 @@ export default function OrdersIndex({ orders, filters, events, canAddCustomEntri
                 <Pagination page={orders} />
             </div>
 
-            {deletingFrom && <DeleteTicketDialog orderUlid={deletingFrom.ulid} tickets={deletingFrom.deletable_tickets} open onClose={() => setDeletingFrom(null)} />}
+            {deletingFrom && <DeleteTicketDialog orderUlid={deletingFrom.ulid} tickets={deletingFrom.deletable_tickets} open asRequest={!canDeleteTickets} onClose={() => setDeletingFrom(null)} />}
         </OrganizerLayout>
     );
 }

@@ -37,6 +37,7 @@ interface Props {
     canManage: boolean;
     /** Published and ended events only. */
     canScan: boolean;
+    watchesOnly: boolean;
     hasEnded: boolean;
     scanUrl: string | null;
 }
@@ -196,7 +197,7 @@ function GatesCard({ event, gates, ticketTypes, canManage }: Pick<Props, 'event'
     );
 }
 
-export default function CheckInShow({ event, gates, ticketTypes, stats, canManage, canScan, hasEnded, scanUrl }: Props) {
+export default function CheckInShow({ event, gates, ticketTypes, stats, canManage, canScan, hasEnded, watchesOnly, scanUrl }: Props) {
     const { t, locale } = useTrans();
     useLiveReload({ only: ['stats'], channel: `organizer.event.${event.ulid}`, event: 'check-in.recorded', private: true, interval: REFRESH_MS });
 
@@ -242,7 +243,13 @@ export default function CheckInShow({ event, gates, ticketTypes, stats, canManag
                 {canScan ? (
                     <CheckInScanner eventUlid={event.ulid} />
                 ) : (
-                    <Card className="p-6 text-sm text-muted-foreground">{hasEnded ? t('This event has ended, so check-in is closed. You can still see who came below.') : t('Check-in opens once this event is published.')}</Card>
+                    <Card className="p-6 text-sm text-muted-foreground">
+                        {watchesOnly
+                            ? t('You can watch check-in here. Owners and gate staff scan tickets.')
+                            : hasEnded
+                              ? t('This event has ended, so check-in is closed. You can still see who came below.')
+                              : t('Check-in opens once this event is published.')}
+                    </Card>
                 )}
 
                 <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">

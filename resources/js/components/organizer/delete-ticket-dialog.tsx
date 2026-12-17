@@ -1,5 +1,5 @@
 import { useForm } from '@inertiajs/react';
-import { AlertTriangle, Trash2 } from 'lucide-react';
+import { AlertTriangle, Send, Trash2 } from 'lucide-react';
 import { useEffect, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/input';
@@ -11,14 +11,17 @@ export interface DeletableTicket {
     number: string;
     holder: string | null;
     type: string | null;
+    deletion_requested?: boolean;
 }
 
 /**
  * Warns before deleting a ticket and asks why. With several tickets, the
- * organizer first picks which one.
+ * organizer first picks which one. Managers use `asRequest`: the same form
+ * sends an owner a deletion request instead of deleting.
  */
-export function DeleteTicketDialog({ orderUlid, tickets, open, onClose }: { orderUlid: string; tickets: DeletableTicket[]; open: boolean; onClose: () => void }) {
+export function DeleteTicketDialog({ orderUlid, tickets: allTickets, open, onClose, asRequest = false }: { orderUlid: string; tickets: DeletableTicket[]; open: boolean; onClose: () => void; asRequest?: boolean }) {
     const { t } = useTrans();
+    const tickets = asRequest ? allTickets.filter((ticket) => !ticket.deletion_requested) : allTickets;
     const form = useForm({ ticket: tickets[0]?.ulid ?? '', reason: '' });
     const chosen = tickets.find((ticket) => ticket.ulid === form.data.ticket);
 
@@ -38,15 +41,42 @@ export function DeleteTicketDialog({ orderUlid, tickets, open, onClose }: { orde
         }
 
         form.transform(({ reason }) => ({ reason }));
+
+        if (asRequest) {
+            form.post(route('organizer.orders.tickets.deletion-requests.store', [orderUlid, chosen.ulid]), { preserveScroll: true, onSuccess: onClose });
+
+            return;
+        }
+
         form.delete(route('organizer.orders.tickets.destroy', [orderUlid, chosen.ulid]), {
             preserveScroll: true,
             onSuccess: onClose,
         });
     };
 
+    if (tickets.length === 0) {
+        return (
+            <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
+                <DialogContent title={t('Deletion already requested')} description={t('Every ticket on this order is already waiting for an owner to answer.')}>
+                    <div className="flex justify-end">
+                        <Button onClick={onClose}>{t('Close')}</Button>
+                    </div>
+                </DialogContent>
+            </Dialog>
+        );
+    }
+
+    const title = asRequest
+        ? tickets.length === 1
+            ? t('Ask to delete ticket :number?', { number: tickets[0].number })
+            : t('Ask to delete a ticket?')
+        : tickets.length === 1
+          ? t('Delete ticket :number?', { number: tickets[0].number })
+          : t('Delete a ticket?');
+
     return (
         <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-            <DialogContent title={tickets.length === 1 ? t('Delete ticket :number?', { number: tickets[0].number }) : t('Delete a ticket?')} description={t('You can restore it later from Deleted tickets.')}>
+            <DialogContent title={title} description={asRequest ? t('An owner approves or rejects your request. The ticket keeps working until then.') : t('You can restore it later from Deleted tickets.')}>
                 <form onSubmit={submit} className="grid gap-4">
                     {tickets.length > 1 && (
                         <fieldset className="grid gap-2">
@@ -65,10 +95,11 @@ export function DeleteTicketDialog({ orderUlid, tickets, open, onClose }: { orde
                     <div className="flex gap-3 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm">
                         <AlertTriangle className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden />
                         <ul className="grid gap-1">
+                            {asRequest && <li className="font-medium">{t('If an owner approves:')}</li>}
                             <li>{t('The ticket for :name stops working at the gate straight away, including printed copies.', { name: chosen?.holder ?? t('this holder') })}</li>
                             <li>{t('Its place goes back on sale.')}</li>
                             <li>{t('No money is refunded. Use Refund on this order if the buyer should get money back.')}</li>
-                            <li>{t('The deletion and your reason are kept in Deleted tickets for good.')}</li>
+                            <li>{asRequest ? t('If an owner approves, the deletion and your reason are kept in Deleted tickets for good.') : t('The deletion and your reason are kept in Deleted tickets for good.')}</li>
                         </ul>
                     </div>
 
@@ -91,7 +122,15 @@ export function DeleteTicketDialog({ orderUlid, tickets, open, onClose }: { orde
                             {t('Keep ticket')}
                         </Button>
                         <Button type="submit" variant="destructive" disabled={form.processing || !chosen || form.data.reason.trim().length < 3}>
-                            <Trash2 /> {t('Delete ticket')}
+                            {asRequest ? (
+                                <>
+                                    <Send /> {t('Send request')}
+                                </>
+                            ) : (
+                                <>
+                                    <Trash2 /> {t('Delete ticket')}
+                                </>
+                            )}
                         </Button>
                     </div>
                 </form>

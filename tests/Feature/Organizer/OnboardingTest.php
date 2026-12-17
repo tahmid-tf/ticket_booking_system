@@ -111,10 +111,10 @@ class OnboardingTest extends TestCase
         $this->assertSame(0, Organization::count());
     }
 
-    public function test_managers_edit_the_public_profile_after_setup(): void
+    public function test_owners_edit_the_public_profile_after_setup(): void
     {
         $user = User::factory()->create();
-        $organization = Organization::factory()->onboarded()->withMember(OrganizationRole::Manager, $user)->create();
+        $organization = Organization::factory()->onboarded()->withMember(OrganizationRole::Owner, $user)->create();
 
         $this->actingAs($user)->get(route('organizer.details'))->assertInertia(fn (Assert $page) => $page->component('organizer/details')->where('profile.slug', $organization->slug));
         $this->post(route('organizer.details.update'), [

@@ -1,5 +1,5 @@
 import { Link, usePage } from '@inertiajs/react';
-import { BarChart3, CalendarDays, Clock, CreditCard, History, Menu, Plus, ScanLine, Settings, ShieldAlert, Store, Ticket, Trash2, UserCheck, Users, Wallet } from 'lucide-react';
+import { BarChart3, CalendarDays, Clock, CreditCard, History, Inbox, Menu, Plus, ScanLine, Settings, ShieldAlert, Store, Ticket, Trash2, UserCheck, Users, Wallet } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Toaster } from 'sonner';
 import { FlashToasts } from '@/components/flash-toasts';
@@ -31,6 +31,9 @@ function SidebarNav() {
             ? [
                   { route: 'organizer.orders.index', match: 'organizer.orders.*', label: t('Orders'), icon: Ticket },
                   { route: 'organizer.attendees.index', match: 'organizer.attendees.*', label: t('Attendees'), icon: Users },
+                  ...(organization?.role === 'owner' || organization?.role === 'manager'
+                      ? [{ route: 'organizer.deletion-requests.index', label: t('Deletion requests'), icon: Inbox, count: organization.pending_deletion_requests }]
+                      : []),
                   { route: 'organizer.deleted-tickets.index', label: t('Deleted tickets'), icon: Trash2 },
               ]
             : []),
@@ -40,7 +43,7 @@ function SidebarNav() {
             ? [{ route: 'organizer.scanner-assignments.index', label: t('Scanner assignments'), icon: UserCheck }]
             : []),
         ...(canBill && organization?.features.payouts ? [{ route: 'organizer.payouts.index', match: 'organizer.payouts.*', label: t('Payouts'), icon: Wallet }] : []),
-        { route: 'organizer.team', label: t('Scanner accounts'), icon: Users },
+        { route: 'organizer.team', label: t('Staff accounts'), icon: Users },
         ...(canBill && organization?.features.billing ? [{ route: 'organizer.billing', label: t('Billing'), icon: CreditCard }] : []),
         ...(organization?.role === 'owner' || organization?.role === 'manager'
             ? [{ route: 'organizer.details', label: t('Organizer details'), icon: Store }]
@@ -51,6 +54,7 @@ function SidebarNav() {
     return (
         <nav className="flex flex-col gap-1" aria-label={t('Organizer')}>
             {items.map(({ route: name, label, icon: Icon, ...item }) => {
+                const count = 'count' in item ? Number(item.count) : 0;
                 const current = name !== null && route().current(('match' in item && item.match) || name + '*');
                 const classes = cn(
                     'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground',
@@ -62,6 +66,11 @@ function SidebarNav() {
                     <Link key={label} href={route(name)} className={classes} aria-current={current ? 'page' : undefined}>
                         <Icon className="size-4" aria-hidden />
                         {label}
+                        {count > 0 && (
+                            <span className="ml-auto rounded-full bg-primary px-2 py-0.5 text-xs font-semibold text-primary-foreground" aria-label={t(':count waiting', { count })}>
+                                {count}
+                            </span>
+                        )}
                     </Link>
                 ) : (
                     <span key={label} className={classes} aria-disabled="true">
@@ -170,7 +179,7 @@ export default function OrganizerLayout({ children, title }: { children: ReactNo
                         <div className="ml-auto flex items-center gap-1">
                             <LocaleSwitcher className="hidden sm:inline-flex" />
                             <ThemeToggle />
-                            {(organization?.role === 'owner' || organization?.role === 'manager') && (
+                            {organization?.role === 'owner' && (
                                 <Link href={route('organizer.events.create')} className={buttonVariants({ size: 'sm' })}>
                                     <Plus /> <span className="hidden sm:inline">{t('Create event')}</span>
                                 </Link>

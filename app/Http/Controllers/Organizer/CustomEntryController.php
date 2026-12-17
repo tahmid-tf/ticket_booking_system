@@ -25,7 +25,7 @@ class CustomEntryController extends Controller
     public function create(Request $request): Response
     {
         $organization = $this->organization($request);
-        Gate::authorize('manageEvents', $organization);
+        Gate::authorize('addCustomEntries', $organization);
 
         $events = $organization->events()
             ->where('status', EventStatus::Published)
@@ -51,7 +51,7 @@ class CustomEntryController extends Controller
     {
         $organization = $this->organization($request);
         abort_unless($event->organization_id === $organization->id, 404);
-        Gate::authorize('manageEvents', $organization);
+        Gate::authorize('addCustomEntries', $organization);
 
         if (! $event->acceptsCustomEntries()) {
             throw ValidationException::withMessages(['entries' => __('Custom entries can only be added to published events that have not ended.')]);

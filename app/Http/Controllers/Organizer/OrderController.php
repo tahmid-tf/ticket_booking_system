@@ -53,7 +53,7 @@ class OrderController extends Controller
             ->when($filters['event'] ?? null, fn (Builder $query, string $ulid) => $query->whereHas('event', fn (Builder $event) => $event->where('ulid', $ulid)))
             ->when($filters['search'] ?? null, fn (Builder $query, string $search) => $this->search($query, $search))
             ->when(($filters['tickets'] ?? null) === 'deleted', fn (Builder $query) => $query->whereHas('tickets', fn (Builder $tickets) => $tickets->onlyTrashed()))
-            ->with(['event:id,title', 'enteredBy:id,name', 'tickets' => fn ($query) => $query->withTrashed()->orderBy('id'), 'tickets.ticketType:id,name'])
+            ->with(['event:id,title', 'enteredBy:id,name', 'tickets' => fn ($query) => $query->withTrashed()->orderBy('id'), 'tickets.ticketType:id,name', 'pendingDeletionRequests:id,order_id,ticket_id'])
             ->withSum('items', 'quantity')
             ->latest('paid_at')
             ->latest('id')
@@ -74,7 +74,13 @@ class OrderController extends Controller
                 'ticket_numbers' => $order->tickets->map(fn (Ticket $ticket) => ['number' => $ticket->number, 'status' => $ticket->trashed() ? 'deleted' : $ticket->status->value])->values(),
                 'deletable_tickets' => $order->tickets
                     ->filter(fn (Ticket $ticket) => ! $ticket->trashed() && $ticket->status === TicketStatus::Valid && $ticket->checked_in_at === null)
-                    ->map(fn (Ticket $ticket) => ['ulid' => $ticket->ulid, 'number' => $ticket->number, 'holder' => $ticket->holder_name, 'type' => $ticket->ticketType?->name])
+                    ->map(fn (Ticket $ticket) => [
+                        'ulid' => $ticket->ulid,
+                        'number' => $ticket->number,
+                        'holder' => $ticket->holder_name,
+                        'type' => $ticket->ticketType?->name,
+                        'deletion_requested' => $order->pendingDeletionRequests->contains('ticket_id', $ticket->id),
+                    ])
                     ->values(),
                 'status' => $order->status->value,
                 'paid_at' => $order->paid_at?->toIso8601String(),
@@ -84,8 +90,9 @@ class OrderController extends Controller
             'orders' => $orders,
             'filters' => ['search' => $filters['search'] ?? '', 'event' => $filters['event'] ?? '', 'status' => $filters['status'] ?? '', 'tickets' => $filters['tickets'] ?? ''],
             'events' => $this->eventOptions($organization),
-            'canAddCustomEntries' => $request->user()->can('manageEvents', $organization),
+            'canAddCustomEntries' => $request->user()->can('addCustomEntries', $organization),
             'canDeleteTickets' => $request->user()->can('manageEvents', $organization),
+            'canRequestDeletion' => $request->user()->can('requestTicketDeletion', $organization),
         ]);
     }
 
@@ -93,7 +100,7 @@ class OrderController extends Controller
     {
         $organization = $this->authorizeOrder($request, $order, 'viewSales');
 
-        $order->load(['event:id,ulid,title,starts_at', 'items.ticketType:id,name', 'tickets' => fn ($query) => $query->withTrashed()->orderBy('id'), 'tickets.ticketType:id,name', 'tickets.seat:id,label', 'payments', 'refunds.requester:id,name', 'promoCode:id,code', 'enteredBy:id,name', 'ticketDeletions']);
+        $order->load(['event:id,ulid,title,starts_at', 'items.ticketType:id,name', 'tickets' => fn ($query) => $query->withTrashed()->orderBy('id'), 'tickets.ticketType:id,name', 'tickets.seat:id,label', 'payments', 'refunds.requester:id,name', 'promoCode:id,code', 'enteredBy:id,name', 'ticketDeletions', 'pendingDeletionRequests']);
         $deletions = $order->ticketDeletions->sortBy('id')->keyBy('ticket_id');
         $refunded = (int) $order->refunds->whereIn('status', [RefundStatus::Succeeded, RefundStatus::Pending, RefundStatus::Processing])->sum('amount');
 
@@ -131,6 +138,7 @@ class OrderController extends Controller
                     'status' => $ticket->status->value,
                     'checked_in_at' => $ticket->checked_in_at?->toIso8601String(),
                     'deletion' => $ticket->trashed() && ($deletion = $deletions->get($ticket->id)) ? ['reason' => $deletion->reason, 'by' => $deletion->deleted_by_name, 'at' => $deletion->created_at->toIso8601String()] : null,
+                    'deletion_request' => ($pending = $order->pendingDeletionRequests->firstWhere('ticket_id', $ticket->id)) ? ['by' => $pending->requested_by_name, 'reason' => $pending->reason] : null,
                 ]),
                 'payments' => $order->payments->map(fn (Payment $payment) => [
                     'gateway' => $payment->gateway->getLabel(),
@@ -151,6 +159,7 @@ class OrderController extends Controller
             ],
             'canRefund' => $order->isPaid() && $request->user()->can('manageEvents', $organization),
             'canDeleteTickets' => $request->user()->can('manageEvents', $organization),
+            'canRequestDeletion' => $request->user()->can('requestTicketDeletion', $organization),
         ]);
     }
 

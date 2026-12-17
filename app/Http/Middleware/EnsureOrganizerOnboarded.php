@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\TicketDeletionRequest;
 use Closure;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -32,6 +33,9 @@ class EnsureOrganizerOnboarded
             'role' => $request->user()->roleIn($organization)?->value,
             'plan' => $organization->currentPlan()?->name,
             'features' => ['payouts' => config('features.organizer_payouts'), 'billing' => config('features.organizer_billing')],
+            'pending_deletion_requests' => $request->user()->can('viewOperations', $organization)
+                ? TicketDeletionRequest::where('organization_id', $organization->id)->pending()->count()
+                : 0,
         ]);
 
         return $next($request);

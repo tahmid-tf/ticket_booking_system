@@ -61,7 +61,7 @@ class ScannerAccountsTest extends TestCase
     {
         $account = $this->scannerAccount();
 
-        $this->actingAs($this->owner)->patch(route('organizer.team.scanners.update', $account->id), ['name' => 'Rahim', 'phone' => '01812 345678', 'email' => 'new@example.com'])
+        $this->actingAs($this->owner)->patch(route('organizer.team.accounts.update', $account->id), ['name' => 'Rahim', 'phone' => '01812 345678', 'email' => 'new@example.com'])
             ->assertSessionHasNoErrors();
 
         $account->refresh();
@@ -69,34 +69,34 @@ class ScannerAccountsTest extends TestCase
         $this->assertSame('+8801812345678', $account->phone);
         $this->assertSame('scanner1.dhaka-live@scanner.local', $account->email);
 
-        $this->patch(route('organizer.team.scanners.update', $account->id), ['name' => 'Rahim', 'phone' => '12345'])->assertSessionHasErrors('phone');
+        $this->patch(route('organizer.team.accounts.update', $account->id), ['name' => 'Rahim', 'phone' => '12345'])->assertSessionHasErrors('phone');
         User::factory()->create(['phone' => '+8801912345678']);
-        $this->patch(route('organizer.team.scanners.update', $account->id), ['name' => 'Rahim', 'phone' => '01912345678'])->assertSessionHasErrors('phone');
+        $this->patch(route('organizer.team.accounts.update', $account->id), ['name' => 'Rahim', 'phone' => '01912345678'])->assertSessionHasErrors('phone');
     }
 
     public function test_owner_sets_a_new_password(): void
     {
         $account = $this->scannerAccount();
 
-        $this->actingAs($this->owner)->put(route('organizer.team.scanners.password', $account->id), ['password' => 'gate-pass-42'])
+        $this->actingAs($this->owner)->put(route('organizer.team.accounts.password', $account->id), ['password' => 'gate-pass-42'])
             ->assertSessionHasNoErrors();
 
         $this->assertTrue(Hash::check('gate-pass-42', $account->fresh()->password));
         $this->get(route('organizer.team'))->assertInertia(fn (Assert $page) => $page->where('scannerAccounts.0.password', 'gate-pass-42'));
-        $this->put(route('organizer.team.scanners.password', $account->id), ['password' => 'short'])->assertSessionHasErrors('password');
+        $this->put(route('organizer.team.accounts.password', $account->id), ['password' => 'short'])->assertSessionHasErrors('password');
     }
 
     public function test_deleting_keeps_the_account_so_it_can_be_restored(): void
     {
         $account = $this->scannerAccount();
 
-        $this->actingAs($this->owner)->delete(route('organizer.team.scanners.destroy', $account->id))->assertSessionHasNoErrors();
+        $this->actingAs($this->owner)->delete(route('organizer.team.accounts.destroy', $account->id))->assertSessionHasNoErrors();
 
         $this->assertSoftDeleted($account);
         $this->actingAs($this->owner)->get(route('organizer.team'))
             ->assertInertia(fn (Assert $page) => $page->where('scannerAccounts.0.deleted_at', fn ($deletedAt) => $deletedAt !== null));
 
-        $this->post(route('organizer.team.scanners.restore', $account->id))->assertSessionHasNoErrors();
+        $this->post(route('organizer.team.accounts.restore', $account->id))->assertSessionHasNoErrors();
         $this->assertNotSoftDeleted($account);
     }
 
@@ -120,14 +120,14 @@ class ScannerAccountsTest extends TestCase
         $this->assertGuest();
         $account->forceFill(['frozen_at' => null])->save();
 
-        $this->actingAs($this->owner)->post(route('organizer.team.scanners.freeze', $account->id))->assertSessionHasNoErrors();
+        $this->actingAs($this->owner)->post(route('organizer.team.accounts.freeze', $account->id))->assertSessionHasNoErrors();
         $this->assertTrue($account->fresh()->isFrozen());
         auth()->logout();
 
         $this->post(route('login.store'), ['login' => $account->email, 'password' => 'gate-pass-42'])->assertSessionHasErrors('login');
         $this->assertGuest();
 
-        $this->actingAs($this->owner)->delete(route('organizer.team.scanners.unfreeze', $account->id))->assertSessionHasNoErrors();
+        $this->actingAs($this->owner)->delete(route('organizer.team.accounts.unfreeze', $account->id))->assertSessionHasNoErrors();
         auth()->logout();
         $this->post(route('login.store'), ['login' => $account->email, 'password' => 'gate-pass-42'])->assertRedirect(route('organizer.scanner-dashboard'));
     }
@@ -151,9 +151,9 @@ class ScannerAccountsTest extends TestCase
         $this->actingAs($manager)->get(route('organizer.team'))->assertInertia(fn (Assert $page) => $page->where('scannerAccounts.0.password', null));
 
         $this->actingAs($manager)->post(route('organizer.team.scanners.store'))->assertForbidden();
-        $this->put(route('organizer.team.scanners.password', $account->id), ['password' => 'gate-pass-42'])->assertForbidden();
-        $this->delete(route('organizer.team.scanners.destroy', $account->id))->assertForbidden();
-        $this->post(route('organizer.team.scanners.freeze', $account->id))->assertForbidden();
+        $this->put(route('organizer.team.accounts.password', $account->id), ['password' => 'gate-pass-42'])->assertForbidden();
+        $this->delete(route('organizer.team.accounts.destroy', $account->id))->assertForbidden();
+        $this->post(route('organizer.team.accounts.freeze', $account->id))->assertForbidden();
     }
 
     public function test_another_organizers_scanner_accounts_cannot_be_touched(): void
@@ -163,28 +163,40 @@ class ScannerAccountsTest extends TestCase
         $this->actingAs($otherOwner)->post(route('organizer.team.scanners.store'));
         $theirs = $other->scannerAccounts()->first();
 
-        $this->actingAs($this->owner)->delete(route('organizer.team.scanners.destroy', $theirs->id))->assertNotFound();
-        $this->put(route('organizer.team.scanners.password', $theirs->id), ['password' => 'gate-pass-42'])->assertNotFound();
+        $this->actingAs($this->owner)->delete(route('organizer.team.accounts.destroy', $theirs->id))->assertNotFound();
+        $this->put(route('organizer.team.accounts.password', $theirs->id), ['password' => 'gate-pass-42'])->assertNotFound();
         $this->assertNotSoftDeleted($theirs);
     }
 
-    public function test_manager_assigns_scanners_to_an_event_and_the_team_page_shows_it(): void
+    public function test_owner_assigns_scanners_to_an_event_and_the_team_page_shows_it(): void
     {
         $account = $this->scannerAccount();
         $event = Event::factory()->published()->for($this->organization)->create(['title' => 'Dhaka Night', 'starts_at' => now()->addWeek()]);
-        $manager = User::factory()->create();
-        $this->organization->members()->attach($manager, ['role' => OrganizationRole::Manager]);
 
-        $this->actingAs($manager)->get(route('organizer.scanner-assignments.index'))->assertOk()
-            ->assertInertia(fn (Assert $page) => $page->component('organizer/scanner-assignments')->where('events.0.title', 'Dhaka Night')->where('scanners.0.id', $account->id));
+        $this->actingAs($this->owner)->get(route('organizer.scanner-assignments.index'))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('organizer/scanner-assignments')->where('events.0.title', 'Dhaka Night')->where('scanners.0.id', $account->id)->where('canManage', true));
 
         $this->put(route('organizer.scanner-assignments.update', $event->ulid), ['scanner_ids' => [$account->id]])->assertSessionHasNoErrors();
         $this->assertTrue($event->scanners()->whereKey($account->id)->exists());
 
-        $this->actingAs($this->owner)->get(route('organizer.team'))
+        $this->get(route('organizer.team'))
             ->assertInertia(fn (Assert $page) => $page->where('scannerAccounts.0.events.0.title', 'Dhaka Night'));
 
-        $this->actingAs($manager)->put(route('organizer.scanner-assignments.update', $event->ulid), ['scanner_ids' => []])->assertSessionHasNoErrors();
+        $this->put(route('organizer.scanner-assignments.update', $event->ulid), ['scanner_ids' => []])->assertSessionHasNoErrors();
+        $this->assertFalse($event->scanners()->exists());
+    }
+
+    public function test_manager_sees_scanner_assignments_but_cannot_change_them(): void
+    {
+        $account = $this->scannerAccount();
+        $event = Event::factory()->published()->for($this->organization)->create(['starts_at' => now()->addWeek()]);
+        $manager = User::factory()->create();
+        $this->organization->members()->attach($manager, ['role' => OrganizationRole::Manager]);
+
+        $this->actingAs($manager)->get(route('organizer.scanner-assignments.index'))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('canManage', false));
+
+        $this->put(route('organizer.scanner-assignments.update', $event->ulid), ['scanner_ids' => [$account->id]])->assertForbidden();
         $this->assertFalse($event->scanners()->exists());
     }
 
