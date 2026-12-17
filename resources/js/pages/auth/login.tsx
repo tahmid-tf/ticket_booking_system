@@ -142,7 +142,7 @@ export default function Login({ status, forOrganizer }: { status?: string | null
             }
         >
             {status && <p className="mb-4 rounded-lg bg-success/10 p-3 text-sm text-success">{status}</p>}
-            <Tabs defaultValue="code">
+            <Tabs defaultValue="password">
                 <TabsList className="mb-6 grid w-full grid-cols-2">
                     <TabsTrigger value="code">
                         <Smartphone className="size-4" /> {t('Use SMS code')}

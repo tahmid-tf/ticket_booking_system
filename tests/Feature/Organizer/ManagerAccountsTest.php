@@ -96,9 +96,7 @@ class ManagerAccountsTest extends TestCase
             'password' => 'office-pass-42',
         ])->assertForbidden();
 
-        $this->get(route('organizer.team'))->assertOk()->assertInertia(fn (Assert $page) => $page
-            ->where('canManage', false)
-            ->where('managerAccounts.0.password', null));
+        $this->get(route('organizer.team'))->assertForbidden();
     }
 
     public function test_a_frozen_manager_cannot_sign_in_until_unfrozen(): void

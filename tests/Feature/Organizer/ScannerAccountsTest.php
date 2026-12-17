@@ -148,7 +148,7 @@ class ScannerAccountsTest extends TestCase
         $manager = User::factory()->create();
         $this->organization->members()->attach($manager, ['role' => OrganizationRole::Manager]);
 
-        $this->actingAs($manager)->get(route('organizer.team'))->assertInertia(fn (Assert $page) => $page->where('scannerAccounts.0.password', null));
+        $this->actingAs($manager)->get(route('organizer.team'))->assertForbidden();
 
         $this->actingAs($manager)->post(route('organizer.team.scanners.store'))->assertForbidden();
         $this->put(route('organizer.team.accounts.password', $account->id), ['password' => 'gate-pass-42'])->assertForbidden();

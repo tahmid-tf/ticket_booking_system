@@ -33,8 +33,8 @@ class TeamController extends Controller
     public function index(Request $request): Response
     {
         $organization = $this->organization($request);
-        Gate::authorize('view', $organization);
-        $canManage = $request->user()->can('manageTeam', $organization);
+        Gate::authorize('manageTeam', $organization);
+        $canManage = true;
 
         return Inertia::render('organizer/team', [
             'members' => $organization->members()->whereNull('managed_by_organization_id')->with('scannerEvents')->orderBy('name')->get()->map(fn (User $member) => [

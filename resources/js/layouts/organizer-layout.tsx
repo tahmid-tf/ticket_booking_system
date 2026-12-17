@@ -43,7 +43,7 @@ function SidebarNav() {
             ? [{ route: 'organizer.scanner-assignments.index', label: t('Scanner assignments'), icon: UserCheck }]
             : []),
         ...(canBill && organization?.features.payouts ? [{ route: 'organizer.payouts.index', match: 'organizer.payouts.*', label: t('Payouts'), icon: Wallet }] : []),
-        { route: 'organizer.team', label: t('Staff accounts'), icon: Users },
+        ...(organization?.role === 'owner' ? [{ route: 'organizer.team', label: t('Staff accounts'), icon: Users }] : []),
         ...(canBill && organization?.features.billing ? [{ route: 'organizer.billing', label: t('Billing'), icon: CreditCard }] : []),
         ...(organization?.role === 'owner' || organization?.role === 'manager'
             ? [{ route: 'organizer.details', label: t('Organizer details'), icon: Store }]
@@ -117,7 +117,7 @@ function VerificationBanner() {
 export default function OrganizerLayout({ children, title }: { children: ReactNode; title: string }) {
     const { t } = useTrans();
     const { url, props } = usePage<SharedProps>();
-    const { brand, organization } = props;
+    const { brand, organization, auth } = props;
     const [open, setOpen] = useState(false);
 
     useEffect(() => setOpen(false), [url]);
@@ -142,7 +142,8 @@ export default function OrganizerLayout({ children, title }: { children: ReactNo
                             )}
                             <div className="min-w-0">
                                 <p className="truncate text-sm font-semibold">{organization.name}</p>
-                                <p className="text-xs text-muted-foreground capitalize">{organization.role ? t(organization.role.charAt(0).toUpperCase() + organization.role.slice(1)) : ''}</p>
+                                {auth.user?.name && <p className="text-xs break-words text-muted-foreground">{auth.user.name}</p>}
+                                <p className="text-xs text-muted-foreground">{organization.role ? t(organization.role.charAt(0).toUpperCase() + organization.role.slice(1)) : ''}</p>
                             </div>
                         </div>
                     )}
