@@ -40,8 +40,30 @@ class AdminAccessTest extends TestCase
     #[DataProvider('pages')]
     public function test_each_staff_role_reaches_only_its_admin_areas(string $role, string $path, int $status): void
     {
+        config(['features.admin_money' => true]);
         $this->signInAsStaff($role);
 
         $this->get($path)->assertStatus($status);
+    }
+
+    public function test_payouts_and_refunds_are_hidden_until_switched_on(): void
+    {
+        $this->signInAsStaff('super_admin');
+
+        $this->get('/admin/payouts')->assertForbidden();
+        $this->get('/admin/refunds')->assertForbidden();
+        $this->get('/admin')->assertOk()
+            ->assertDontSee('Payouts to send')
+            ->assertDontSee('Refunds to send');
+    }
+
+    public function test_payouts_and_refunds_are_in_the_menu_once_switched_on(): void
+    {
+        config(['features.admin_money' => true]);
+        $this->signInAsStaff('super_admin');
+
+        $this->get('/admin')->assertOk()
+            ->assertSee('Payouts to send')
+            ->assertSee('Refunds to send');
     }
 }

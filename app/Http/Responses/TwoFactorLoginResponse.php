@@ -3,6 +3,7 @@
 namespace App\Http\Responses;
 
 use App\Support\Access\HomeAfterSignIn;
+use App\Support\Http\LeaveInertia;
 use Illuminate\Http\Request;
 use Laravel\Fortify\Contracts\TwoFactorLoginResponse as TwoFactorLoginResponseContract;
 use Symfony\Component\HttpFoundation\Response;
@@ -19,6 +20,6 @@ class TwoFactorLoginResponse implements TwoFactorLoginResponseContract
     {
         return $request->wantsJson()
             ? response()->noContent()
-            : redirect()->intended(HomeAfterSignIn::url($request->user()));
+            : LeaveInertia::intended($request, HomeAfterSignIn::url($request->user()));
     }
 }

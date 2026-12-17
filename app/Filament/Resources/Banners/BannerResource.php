@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Banners;
 
 use App\Filament\Concerns\RestrictedToSupportAdmins;
+use App\Filament\Concerns\TranslatesModelLabels;
 use App\Filament\Resources\Banners\Pages\ManageBanners;
 use App\Models\Banner;
 use BackedEnum;
@@ -24,6 +25,7 @@ use Filament\Tables\Table;
 class BannerResource extends Resource
 {
     use RestrictedToSupportAdmins;
+    use TranslatesModelLabels;
 
     protected static ?string $model = Banner::class;
 

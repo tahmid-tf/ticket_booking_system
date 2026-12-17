@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Payouts;
 
 use App\Enums\PayoutStatus;
 use App\Filament\Concerns\RestrictedToFinanceAdmins;
+use App\Filament\Concerns\TranslatesModelLabels;
 use App\Filament\Resources\Payouts\Pages\ListPayouts;
 use App\Filament\Support\BillingFields;
 use App\Models\Payout;
@@ -28,7 +29,18 @@ use Filament\Tables\Table;
  */
 class PayoutResource extends Resource
 {
-    use RestrictedToFinanceAdmins;
+    use RestrictedToFinanceAdmins {
+        canAccess as financeCanAccess;
+    }
+    use TranslatesModelLabels;
+
+    /**
+     * Hidden until the admin money pages are switched on (features.admin_money).
+     */
+    public static function canAccess(): bool
+    {
+        return config('features.admin_money') && static::financeCanAccess();
+    }
 
     protected static ?string $model = Payout::class;
 

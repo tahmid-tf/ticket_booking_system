@@ -45,11 +45,15 @@ class OrganizationInfolist
                         TextEntry::make('kyc_submitted_at')->label(__('Submitted'))->dateTime()->placeholder(__('Not submitted')),
                         TextEntry::make('legal_name')->placeholder('—'),
                         TextEntry::make('trade_licence')->placeholder('—'),
-                        TextEntry::make('tin')->label('TIN')->placeholder('—'),
-                        TextEntry::make('bin')->label('BIN')->placeholder('—'),
+                        TextEntry::make('tin')->label(__('TIN'))->placeholder('—'),
+                        TextEntry::make('bin')->label(__('BIN'))->placeholder('—'),
                         TextEntry::make('kyc_notes')->label(__('Rejection reason'))->placeholder('—')->columnSpanFull(),
                         ...collect(Organization::KYC_DOCUMENTS)->map(fn (string $document) => TextEntry::make("document_{$document}")
-                            ->label(__(str($document)->replace('_', ' ')->ucfirst()->toString()))
+                            ->label(match ($document) {
+                                'trade_licence' => __('Trade licence'),
+                                'owner_nid' => __('Owner NID'),
+                                'tin_certificate' => __('TIN certificate'),
+                            })
                             ->state(fn (Organization $record) => $record->getFirstMedia("kyc_{$document}")?->file_name)
                             ->placeholder(__('Not uploaded'))
                             ->url(fn (Organization $record) => $record->hasMedia("kyc_{$document}") && auth()->user()->can('reviewKyc', $record)

@@ -105,6 +105,17 @@ class AdminModeTest extends TestCase
         $this->assertDatabaseHas('activity_log', ['log_name' => 'audit', 'description' => 'admin_mode_ended', 'organization_id' => $this->organization->id]);
     }
 
+    public function test_leaving_admin_mode_from_the_banner_loads_the_admin_panel_as_a_full_page(): void
+    {
+        $this->enterAdminMode();
+
+        $this->withHeaders(['X-Inertia' => 'true'])
+            ->delete(route('organizer.admin-mode.destroy'))
+            ->assertStatus(409)
+            ->assertHeader('X-Inertia-Location', OrganizationResource::getUrl('view', ['record' => $this->organization]));
+        $this->assertNull(session(AdminMode::SESSION_KEY));
+    }
+
     public function test_support_and_finance_staff_cannot_run_an_organization(): void
     {
         foreach (['support', 'finance'] as $role) {

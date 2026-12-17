@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Pages;
 
 use App\Filament\Concerns\RestrictedToSupportAdmins;
+use App\Filament\Concerns\TranslatesModelLabels;
 use App\Filament\Resources\Pages\Pages\ManagePages;
 use App\Models\Page;
 use BackedEnum;
@@ -27,6 +28,7 @@ use Filament\Tables\Table;
 class PageResource extends Resource
 {
     use RestrictedToSupportAdmins;
+    use TranslatesModelLabels;
 
     protected static ?string $model = Page::class;
 

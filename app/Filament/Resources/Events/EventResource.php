@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Events;
 
 use App\Enums\EventStatus;
 use App\Filament\Concerns\RestrictedToSupportAdmins;
+use App\Filament\Concerns\TranslatesModelLabels;
 use App\Filament\Resources\Events\Pages\ListEvents;
 use App\Models\Event;
 use App\Support\Audit\AuditTrail;
@@ -26,6 +27,7 @@ use Filament\Tables\Table;
 class EventResource extends Resource
 {
     use RestrictedToSupportAdmins;
+    use TranslatesModelLabels;
 
     protected static ?string $model = Event::class;
 

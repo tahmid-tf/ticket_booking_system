@@ -14,6 +14,9 @@ return [
 
     'organizer_payouts' => (bool) env('FEATURE_ORGANIZER_PAYOUTS', false),
 
+    // Admin panel: Payouts to send and Refunds to send.
+    'admin_money' => (bool) env('FEATURE_ADMIN_MONEY', false),
+
     'organizer_billing' => (bool) env('FEATURE_ORGANIZER_BILLING', false),
 
     'public_pricing' => (bool) env('FEATURE_PUBLIC_PRICING', false),

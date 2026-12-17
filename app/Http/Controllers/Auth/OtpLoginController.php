@@ -6,12 +6,14 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Rules\BangladeshPhone;
 use App\Support\Access\HomeAfterSignIn;
+use App\Support\Http\LeaveInertia;
 use App\Support\PhoneNumber;
 use App\Support\PhoneOtp;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 /**
  * Passwordless sign-in with a code sent by SMS. Accounts with two-factor
@@ -34,7 +36,7 @@ class OtpLoginController extends Controller
         return back()->with('status', 'code-sent');
     }
 
-    public function store(Request $request, PhoneOtp $otp): RedirectResponse
+    public function store(Request $request, PhoneOtp $otp): SymfonyResponse
     {
         $request->validate([
             'phone' => ['required', 'string', new BangladeshPhone],
@@ -62,6 +64,6 @@ class OtpLoginController extends Controller
         Auth::login($user, $request->boolean('remember'));
         $request->session()->regenerate();
 
-        return redirect()->intended(HomeAfterSignIn::url($user));
+        return LeaveInertia::intended($request, HomeAfterSignIn::url($user));
     }
 }

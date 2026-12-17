@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Models\TicketDeletionRequest;
 use App\Support\Admin\AdminMode;
+use App\Support\Http\LeaveInertia;
 use Closure;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -24,7 +25,7 @@ class EnsureOrganizerOnboarded
         if ($adminMode && ! $organization->hasCompletedOnboarding()) {
             app(AdminMode::class)->stop($request->user());
 
-            return redirect()->route('filament.admin.pages.dashboard')->with('error', __('This organization has not finished setting up yet.'));
+            return LeaveInertia::redirectTo($request, route('filament.admin.pages.dashboard'));
         }
 
         if ($organization === null || ! $organization->hasCompletedOnboarding()) {

@@ -8,6 +8,7 @@ use App\Models\Organization;
 use App\Models\User;
 use App\Rules\BangladeshPhone;
 use App\Support\Access\HomeAfterSignIn;
+use App\Support\Http\LeaveInertia;
 use App\Support\PhoneNumber;
 use App\Support\PhoneOtp;
 use Illuminate\Http\RedirectResponse;
@@ -17,15 +18,16 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 class PhoneVerificationController extends Controller
 {
-    public function show(Request $request): Response|RedirectResponse
+    public function show(Request $request): Response|SymfonyResponse
     {
         $user = $request->user();
 
         if ($user->hasVerifiedPhone()) {
-            return redirect()->intended(HomeAfterSignIn::url($user));
+            return LeaveInertia::intended($request, HomeAfterSignIn::url($user));
         }
 
         return Inertia::render('auth/verify-phone', [
@@ -68,7 +70,7 @@ class PhoneVerificationController extends Controller
         return back()->with('status', 'code-sent');
     }
 
-    public function store(Request $request, PhoneOtp $otp): RedirectResponse
+    public function store(Request $request, PhoneOtp $otp): SymfonyResponse
     {
         $request->validate(['code' => ['required', 'digits:6']]);
 
@@ -80,6 +82,8 @@ class PhoneVerificationController extends Controller
 
         $user->markPhoneVerified();
 
-        return redirect()->intended(HomeAfterSignIn::url($user))->with('success', __('Your phone number is verified.'));
+        $request->session()->flash('success', __('Your phone number is verified.'));
+
+        return LeaveInertia::intended($request, HomeAfterSignIn::url($user));
     }
 }

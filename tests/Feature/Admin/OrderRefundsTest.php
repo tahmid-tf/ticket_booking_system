@@ -23,6 +23,7 @@ class OrderRefundsTest extends TestCase
     {
         parent::setUp();
         Mail::fake();
+        config(['features.admin_money' => true]);
 
         $this->order = $this->buyThroughSandbox($this->onSaleEvent(), 2);
         auth()->logout();

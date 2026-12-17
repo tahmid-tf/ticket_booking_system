@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Organizations;
 
 use App\Enums\KycStatus;
+use App\Filament\Concerns\TranslatesModelLabels;
 use App\Filament\Resources\Organizations\Pages\ListOrganizations;
 use App\Filament\Resources\Organizations\Pages\ViewOrganization;
 use App\Filament\Resources\Organizations\Schemas\OrganizationInfolist;
@@ -28,6 +29,8 @@ use Illuminate\Database\Eloquent\SoftDeletingScope;
  */
 class OrganizationResource extends Resource
 {
+    use TranslatesModelLabels;
+
     protected static ?string $model = Organization::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedBuildingOffice2;

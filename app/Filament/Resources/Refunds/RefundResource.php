@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Refunds;
 
 use App\Enums\RefundStatus;
 use App\Filament\Concerns\ChecksStaffRoles;
+use App\Filament\Concerns\TranslatesModelLabels;
 use App\Filament\Resources\Refunds\Pages\ManageRefunds;
 use App\Filament\Support\BillingFields;
 use App\Models\Refund;
@@ -27,11 +28,21 @@ use Filament\Tables\Table;
  */
 class RefundResource extends Resource
 {
+    use TranslatesModelLabels;
+
     protected static ?string $model = Refund::class;
 
     protected static ?int $navigationSort = 2;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedArrowUturnLeft;
+
+    /**
+     * Hidden until the admin money pages are switched on (features.admin_money).
+     */
+    public static function canAccess(): bool
+    {
+        return config('features.admin_money') && parent::canAccess();
+    }
 
     public static function getNavigationGroup(): ?string
     {
