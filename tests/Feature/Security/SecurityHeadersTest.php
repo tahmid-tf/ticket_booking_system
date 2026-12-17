@@ -33,9 +33,9 @@ class SecurityHeadersTest extends TestCase
         $this->assertNotSame($first, $second);
     }
 
-    public function test_only_the_scanner_may_use_the_camera(): void
+    public function test_only_our_own_pages_may_use_the_camera(): void
     {
-        $this->assertStringContainsString('camera=()', $this->get(route('home'))->headers->get('Permissions-Policy'));
+        $this->assertStringContainsString('camera=(self)', $this->get(route('home'))->headers->get('Permissions-Policy'));
         $this->assertStringContainsString('camera=(self)', $this->get(route('scan'))->headers->get('Permissions-Policy'));
     }
 

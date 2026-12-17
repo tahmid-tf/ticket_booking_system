@@ -27,7 +27,7 @@ class SecurityHeaders
             'X-Content-Type-Options' => 'nosniff',
             'X-Frame-Options' => 'DENY',
             'Referrer-Policy' => 'strict-origin-when-cross-origin',
-            'Permissions-Policy' => $this->permissionsPolicy($request),
+            'Permissions-Policy' => $this->permissionsPolicy(),
             'Cross-Origin-Opener-Policy' => 'same-origin',
             'Content-Security-Policy' => $this->contentSecurityPolicy($request, $nonce),
         ];
@@ -45,12 +45,11 @@ class SecurityHeaders
         return $response;
     }
 
-    private function permissionsPolicy(Request $request): string
+    private function permissionsPolicy(): string
     {
-        // The gate scanner needs the camera; the home page asks for location to find nearby events.
-        $camera = $request->is('scan', 'scan/*') ? 'camera=(self)' : 'camera=()';
-
-        return implode(', ', [$camera, 'geolocation=(self)', 'microphone=()', 'payment=()', 'usb=()', 'interest-cohort=()']);
+        // Check-in pages need the camera. Inertia keeps the policy of the first page opened, so it is
+        // allowed on all our own pages; the browser still asks first. Home asks for location to find nearby events.
+        return implode(', ', ['camera=(self)', 'geolocation=(self)', 'microphone=()', 'payment=()', 'usb=()', 'interest-cohort=()']);
     }
 
     private function contentSecurityPolicy(Request $request, string $nonce): string
@@ -67,12 +66,13 @@ class SecurityHeaders
         $directives = [
             'default-src' => ["'self'"],
             'script-src' => [...$scripts, $assets, ...$hot],
-            // React and Leaflet set inline style attributes.
+            // React sets inline style attributes.
             'style-src' => ["'self'", "'unsafe-inline'", 'https://fonts.bunny.net', $assets, ...$hot],
             'font-src' => ["'self'", 'data:', 'https://fonts.bunny.net', $assets],
-            'img-src' => ["'self'", 'data:', 'blob:', 'https://*.tile.openstreetmap.org', $assets, $media],
+            'img-src' => ["'self'", 'data:', 'blob:', $assets, $media],
             'connect-src' => ["'self'", ...$this->realtimeOrigins(), $this->origin(config('services.sentry_browser.dsn')), ...$this->analyticsOrigins(), ...$hot, ...$this->websocketOf($hot)],
-            'frame-src' => ['https://challenges.cloudflare.com'],
+            // Venue maps on event pages and in the event wizard.
+            'frame-src' => ['https://challenges.cloudflare.com', 'https://www.google.com'],
             'worker-src' => ["'self'", 'blob:'],
             'manifest-src' => ["'self'"],
             'object-src' => ["'none'"],

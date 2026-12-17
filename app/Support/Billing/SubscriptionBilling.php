@@ -42,6 +42,12 @@ class SubscriptionBilling
             return ['outcome' => 'current', 'amount_due' => 0, 'credit' => 0, 'effective_at' => null];
         }
 
+        // Without a subscription the organization is already on Starter rates.
+        if ($current === null && $plan->id === $organization->currentPlan()?->id
+            && ! $organization->subscriptions()->where('status', SubscriptionStatus::PastDue)->exists()) {
+            return ['outcome' => 'current', 'amount_due' => 0, 'credit' => 0, 'effective_at' => null];
+        }
+
         if ($this->isDowngrade($current, $plan)) {
             return ['outcome' => PlanChange::SCHEDULED, 'amount_due' => 0, 'credit' => 0, 'effective_at' => $current->current_period_end];
         }

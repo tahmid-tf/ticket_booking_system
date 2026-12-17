@@ -47,7 +47,7 @@ class PromoCodeController extends Controller
                 'is_active' => $code->is_active,
                 'ends_at' => $code->ends_at?->toIso8601String(),
             ]),
-            'canManage' => $request->user()->can('manageEvents', $organization),
+            'canManage' => $request->user()->can('managePromoCodes', $organization),
         ]);
     }
 
@@ -55,7 +55,7 @@ class PromoCodeController extends Controller
     {
         $organization = $this->organization($request);
         abort_unless($promoCode->event->organization_id === $organization->id, 404);
-        Gate::authorize('manageEvents', $organization);
+        Gate::authorize('managePromoCodes', $organization);
 
         $promoCode->update(['is_active' => ! $promoCode->is_active]);
 

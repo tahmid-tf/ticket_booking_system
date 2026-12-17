@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
-#[Fillable(['city_id', 'organization_id', 'slug', 'name', 'address', 'latitude', 'longitude', 'capacity'])]
+#[Fillable(['city_id', 'organization_id', 'slug', 'name', 'address', 'latitude', 'longitude', 'map_place', 'map_url', 'capacity'])]
 class Venue extends Model
 {
     /** @use HasFactory<VenueFactory> */

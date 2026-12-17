@@ -16,7 +16,8 @@ class CreateNewUser implements CreatesNewUsers
 
     /**
      * Register with a Bangladeshi mobile number (verified by SMS code next)
-     * and an optional email address.
+     * and an optional email address. The password is optional too: sign-in
+     * also works by SMS code, and one can be added later in settings.
      *
      * @param  array<string, mixed>  $input
      *
@@ -31,7 +32,7 @@ class CreateNewUser implements CreatesNewUsers
             'name' => ['required', 'string', 'max:255'],
             'phone' => ['required', 'string', new BangladeshPhone, Rule::unique(User::class)],
             'email' => ['nullable', 'string', 'email', 'max:255', Rule::unique(User::class)],
-            'password' => $this->passwordRules(),
+            'password' => $this->optionalPasswordRules(),
         ], [
             'phone.unique' => __('This number already has an account. Sign in instead.'),
         ])->validate();
@@ -41,7 +42,7 @@ class CreateNewUser implements CreatesNewUsers
             'phone' => $input['phone'],
             'email' => $input['email'],
             'locale' => app()->getLocale(),
-            'password' => $input['password'],
+            'password' => $input['password'] ?? null,
         ]);
     }
 }

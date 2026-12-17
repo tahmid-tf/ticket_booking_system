@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Auth;
 
+use App\Models\Organization;
 use App\Models\SmsLog;
 use App\Models\User;
 use App\Support\PhoneOtp;
@@ -23,6 +24,17 @@ class OtpLoginTest extends TestCase
 
         $response->assertRedirect('/');
         $this->assertAuthenticatedAs($user);
+    }
+
+    public function test_organizers_land_on_their_dashboard(): void
+    {
+        $user = User::factory()->create(['phone' => '+8801712345678']);
+        Organization::factory()->withMember(user: $user)->create();
+
+        $this->post(route('otp.send'), ['phone' => '01712345678'])->assertSessionHasNoErrors();
+
+        $this->post(route('otp.login'), ['phone' => '01712345678', 'code' => $this->lastCode()])
+            ->assertRedirect(route('organizer.dashboard'));
     }
 
     public function test_unknown_numbers_get_an_error_and_no_sms(): void

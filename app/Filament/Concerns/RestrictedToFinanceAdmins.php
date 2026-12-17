@@ -14,6 +14,6 @@ trait RestrictedToFinanceAdmins
 
     public static function getNavigationGroup(): ?string
     {
-        return __('Payouts');
+        return __('Money');
     }
 }

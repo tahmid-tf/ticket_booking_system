@@ -2,6 +2,7 @@ import { router } from '@inertiajs/react';
 import { ImagePlus, Trash2 } from 'lucide-react';
 import { useCallback, useRef, useState } from 'react';
 import Cropper, { type Area } from 'react-easy-crop';
+import { EventPoster } from '@/components/event-card';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent } from '@/components/ui/overlay';
 import { useTrans } from '@/hooks/use-trans';
@@ -28,8 +29,9 @@ async function cropToBlob(source: string, area: Area): Promise<Blob> {
 
 /**
  * Pick an image, crop it to 16:9 in the browser and upload a 1600×900 JPEG.
+ * Without one, shows the generated cover buyers will see.
  */
-export function CoverCropper({ eventUlid, coverUrl, error, disabled }: { eventUlid: string; coverUrl: string | null; error?: string; disabled?: boolean }) {
+export function CoverCropper({ eventUlid, coverUrl, title, hue, error, disabled }: { eventUlid: string; coverUrl: string | null; title: string; hue?: number; error?: string; disabled?: boolean }) {
     const { t } = useTrans();
     const input = useRef<HTMLInputElement>(null);
     const [source, setSource] = useState<string | null>(null);
@@ -102,24 +104,22 @@ export function CoverCropper({ eventUlid, coverUrl, error, disabled }: { eventUl
                 {coverUrl ? (
                     <img src={coverUrl} alt={t('Cover image')} className="size-full object-cover" />
                 ) : (
-                    <button type="button" disabled={disabled} onClick={() => input.current?.click()} className="grid size-full place-items-center text-muted-foreground hover:bg-muted/70">
-                        <span className="grid justify-items-center gap-2 text-sm">
-                            <ImagePlus className="size-8" />
-                            {t('Upload a cover image (16:9, at least 1600×900 works best)')}
-                        </span>
-                    </button>
+                    <EventPoster title={title} hue={hue} size="lg" className="size-full" />
                 )}
-                {coverUrl && !disabled && (
-                    <div className="absolute right-2 bottom-2 flex gap-2">
+                {!disabled && (
+                    <div className="absolute top-2 right-2 flex gap-2">
                         <Button type="button" size="sm" variant="secondary" onClick={() => input.current?.click()}>
-                            <ImagePlus /> {t('Replace')}
+                            <ImagePlus /> {coverUrl ? t('Replace') : t('Upload a photo')}
                         </Button>
-                        <Button type="button" size="sm" variant="secondary" onClick={remove} aria-label={t('Remove cover')}>
-                            <Trash2 />
-                        </Button>
+                        {coverUrl && (
+                            <Button type="button" size="sm" variant="secondary" onClick={remove} aria-label={t('Remove cover')}>
+                                <Trash2 />
+                            </Button>
+                        )}
                     </div>
                 )}
             </div>
+            <p className="text-sm text-muted-foreground">{coverUrl ? t('Remove the photo to use a cover made from your event title.') : t('No photo? Buyers see this cover, made from your event title. Photos work best at 1600×900 or larger.')}</p>
             <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(event) => choose(event.target.files?.[0])} aria-label={t('Cover image')} />
             {(problem || error) && <p className="text-sm text-destructive">{problem ?? error}</p>}
 

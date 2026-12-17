@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers\Organizer;
 
+use App\Enums\PayoutAccountType;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Organizer\StorePayoutAccountRequest;
 use App\Models\LedgerEntry;
 use App\Models\Organization;
 use App\Models\Payout;
@@ -12,10 +14,12 @@ use App\Support\Money;
 use App\Support\Payouts\PayoutException;
 use App\Support\Payouts\PayoutLedger;
 use App\Support\Payouts\SettlementStatement;
+use App\Support\PhoneNumber;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Traits\Localizable;
 use Illuminate\Validation\ValidationException;
@@ -37,6 +41,7 @@ class PayoutController extends Controller
         Gate::authorize('managePayouts', $organization);
 
         $plan = $organization->currentPlan();
+        $defaultAccount = $organization->payoutAccounts()->where('is_default', true)->latest('id')->first();
 
         return Inertia::render('organizer/payouts/index', [
             'summary' => $this->ledger->summary($organization),
@@ -50,6 +55,13 @@ class PayoutController extends Controller
                 'id' => $account->id,
                 'label' => trim($account->account_name.' · '.$account->display_hint, ' ·'),
             ]),
+            'defaultAccount' => $defaultAccount ? [
+                'type' => $defaultAccount->type->value,
+                'account_name' => $defaultAccount->account_name,
+                'display_hint' => $defaultAccount->display_hint,
+                'verified' => $defaultAccount->verified_at !== null,
+            ] : null,
+            'accountNameSuggestion' => $organization->legal_name ?? $organization->name,
             'hasOpenRequest' => $organization->payouts()->whereNull('settlement_id')->whereIn('status', ['pending', 'processing'])->exists(),
             'settlements' => $organization->settlements()->with('event:id,title')->latest('id')->limit(50)->get()->map(fn (Settlement $settlement) => [
                 'ulid' => $settlement->ulid,
@@ -103,6 +115,40 @@ class PayoutController extends Controller
         activity('payouts')->causedBy($request->user())->performedOn($payout)->log('payout_requested');
 
         return back()->with('success', __('Payout requested. Our finance team usually sends it within one working day.'));
+    }
+
+    /**
+     * Save a new default payout account. Earlier accounts stay on record for past payouts.
+     */
+    public function storeAccount(StorePayoutAccountRequest $request): RedirectResponse
+    {
+        $organization = $this->organization($request);
+        $type = $request->enum('type', PayoutAccountType::class);
+
+        if ($type === PayoutAccountType::Bank) {
+            $details = $request->safe()->only('bank_name', 'branch', 'account_number', 'routing_number');
+            $hint = "{$details['bank_name']} ••".substr($details['account_number'], -4);
+        } else {
+            $wallet = PhoneNumber::normalize($request->string('wallet_number'));
+            $details = ['wallet_number' => $wallet];
+            $hint = ucfirst($type->value).' ••'.substr($wallet, -3);
+        }
+
+        DB::transaction(function () use ($organization, $request, $type, $details, $hint) {
+            $organization->payoutAccounts()->where('is_default', true)->update(['is_default' => false]);
+            $organization->payoutAccounts()->create([
+                'type' => $type,
+                'account_name' => $request->string('account_name'),
+                'details' => $details,
+                'display_hint' => $hint,
+                'is_default' => true,
+            ]);
+        });
+
+        activity('organizer')->causedBy($request->user())->performedOn($organization)
+            ->withProperties(['account' => $hint])->log('payout_account_added');
+
+        return back()->with('success', __('Payout account saved. We check it before the first payout.'));
     }
 
     public function statement(Request $request, Settlement $settlement): HttpResponse

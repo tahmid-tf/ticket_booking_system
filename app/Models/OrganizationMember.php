@@ -18,6 +18,7 @@ class OrganizationMember extends Pivot
     {
         return [
             'role' => OrganizationRole::class,
+            'permissions' => 'array',
         ];
     }
 }

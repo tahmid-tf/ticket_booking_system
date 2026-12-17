@@ -50,7 +50,7 @@ class LegalPagesSeeder extends Seeder
 
                 ## 3. Your tickets
                 - Each ticket has a unique QR code and barcode. The first valid scan at the gate admits the holder; copies will be refused.
-                - You may transfer a ticket through your account where the organizer allows it. Reselling tickets above face value is not allowed.
+                - Tickets are non-transferable. You may not transfer or resell a ticket to anyone else.
                 - Keep your ticket private. We are not responsible for entry refused because someone else used your code.
 
                 ## 4. Refunds
@@ -81,7 +81,7 @@ class LegalPagesSeeder extends Seeder
 
                 ## ৩. আপনার টিকিট
                 - প্রতিটি টিকিটে আলাদা QR কোড ও বারকোড থাকে। গেটে প্রথম বৈধ স্ক্যানেই প্রবেশ; কপি গ্রহণ করা হবে না।
-                - আয়োজক অনুমতি দিলে আপনার অ্যাকাউন্ট থেকে টিকিট হস্তান্তর করতে পারবেন। মূল দামের বেশিতে টিকিট পুনরায় বিক্রি নিষিদ্ধ।
+                - টিকিট হস্তান্তরযোগ্য নয়। টিকিট অন্য কাউকে হস্তান্তর বা পুনরায় বিক্রি করা যাবে না।
                 - টিকিট গোপন রাখুন। অন্য কেউ আপনার কোড ব্যবহার করলে প্রবেশ না পাওয়ার দায় আমাদের নয়।
 
                 ## ৪. রিফান্ড
@@ -112,7 +112,7 @@ class LegalPagesSeeder extends Seeder
                 - **Technical:** IP address and device information for security, fraud prevention and rate limiting.
 
                 ## How we use it
-                To deliver tickets (email and SMS), check you in at the gate, handle refunds and transfers, prevent fraud and ticket touting, meet legal and tax obligations, and send messages from the organizer about the event you booked.
+                To deliver tickets (email and SMS), check you in at the gate, handle refunds, prevent fraud and ticket touting, meet legal and tax obligations, and send messages from the organizer about the event you booked.
 
                 ## Who we share it with
                 - The **organizer** of the event you booked receives your name, contact details and attendee information to run the event.
@@ -141,7 +141,7 @@ class LegalPagesSeeder extends Seeder
                 - **প্রযুক্তিগত:** নিরাপত্তা, প্রতারণা রোধ ও রেট লিমিটের জন্য আইপি ঠিকানা ও ডিভাইসের তথ্য।
 
                 ## আমরা কীভাবে ব্যবহার করি
-                টিকিট পাঠাতে (ইমেইল ও এসএমএস), গেটে চেক-ইন করতে, রিফান্ড ও হস্তান্তর সম্পন্ন করতে, প্রতারণা ও কালোবাজারি রোধে, আইনি ও কর-সংক্রান্ত দায়িত্ব পালনে এবং আপনার বুক করা ইভেন্ট নিয়ে আয়োজকের বার্তা পাঠাতে।
+                টিকিট পাঠাতে (ইমেইল ও এসএমএস), গেটে চেক-ইন করতে, রিফান্ড সম্পন্ন করতে, প্রতারণা ও কালোবাজারি রোধে, আইনি ও কর-সংক্রান্ত দায়িত্ব পালনে এবং আপনার বুক করা ইভেন্ট নিয়ে আয়োজকের বার্তা পাঠাতে।
 
                 ## কার সাথে শেয়ার করি
                 - আপনার বুক করা ইভেন্টের **আয়োজক** ইভেন্ট পরিচালনার জন্য আপনার নাম, যোগাযোগ ও অংশগ্রহণকারীর তথ্য পান।
@@ -174,7 +174,7 @@ class LegalPagesSeeder extends Seeder
                 Your ticket stays valid for the new date. If you cannot attend, you can ask the organizer for a refund within [N] days of the announcement.
 
                 ## If you cannot attend
-                Each organizer sets whether tickets can be refunded. Where refunds are offered, the ticket price is refunded; the booking fee is not, unless the organizer chooses to include it. You can also transfer your ticket to someone else where the organizer allows it.
+                Each organizer sets whether tickets can be refunded. Where refunds are offered, the ticket price is refunded; the booking fee is not, unless the organizer chooses to include it. Tickets cannot be transferred to someone else.
 
                 ## How refunds are paid
                 - Always to the original payment method (bKash, EPS or card).
@@ -194,7 +194,7 @@ class LegalPagesSeeder extends Seeder
                 নতুন তারিখে আপনার টিকিট বৈধ থাকবে। আসতে না পারলে ঘোষণার [N] দিনের মধ্যে আয়োজকের কাছে রিফান্ড চাইতে পারবেন।
 
                 ## আপনি আসতে না পারলে
-                টিকিট রিফান্ডযোগ্য কি না তা প্রতিটি আয়োজক ঠিক করেন। রিফান্ড দেওয়া হলে টিকিটের দাম ফেরত দেওয়া হয়; আয়োজক না চাইলে বুকিং ফি ফেরত দেওয়া হয় না। আয়োজক অনুমতি দিলে টিকিট অন্য কাউকে হস্তান্তরও করতে পারবেন।
+                টিকিট রিফান্ডযোগ্য কি না তা প্রতিটি আয়োজক ঠিক করেন। রিফান্ড দেওয়া হলে টিকিটের দাম ফেরত দেওয়া হয়; আয়োজক না চাইলে বুকিং ফি ফেরত দেওয়া হয় না। টিকিট অন্য কাউকে হস্তান্তর করা যাবে না।
 
                 ## রিফান্ড কীভাবে দেওয়া হয়
                 - সবসময় মূল পেমেন্ট মাধ্যমে (বিকাশ, ইপিএস বা কার্ড)।

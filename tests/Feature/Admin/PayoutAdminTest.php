@@ -23,6 +23,13 @@ class PayoutAdminTest extends TestCase
 {
     use CreatesStaff, RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        config(['features.admin_money' => true]);
+    }
+
     public function test_the_transfer_export_lists_ready_payouts_and_moves_them_to_processing(): void
     {
         $bank = $this->account(PayoutAccountType::Bank, ['bank_name' => 'City Bank', 'branch' => 'Gulshan', 'account_number' => '1234567890', 'routing_number' => '225261732'], 'Nightjar Live');

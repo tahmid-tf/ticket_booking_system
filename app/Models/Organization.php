@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Casts\EncryptedOrEmpty;
 use App\Enums\KycStatus;
 use App\Enums\OrganizationRole;
 use App\Enums\SubscriptionStatus;
@@ -16,10 +17,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Str;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
 
-#[Fillable(['slug', 'name', 'legal_name', 'bio', 'email', 'phone', 'website', 'trade_licence', 'tin', 'bin', 'kyc_status', 'kyc_submitted_at', 'kyc_notes', 'verified_at'])]
+#[Fillable(['slug', 'name', 'legal_name', 'bio', 'email', 'phone', 'website', 'trade_licence', 'tin', 'bin', 'kyc_status', 'kyc_submitted_at', 'kyc_notes', 'verified_at', 'service_charge', 'gateway_fee_bps'])]
 class Organization extends Model implements HasMedia
 {
     /** @use HasFactory<OrganizationFactory> */
@@ -34,9 +37,9 @@ class Organization extends Model implements HasMedia
     protected function casts(): array
     {
         return [
-            'trade_licence' => 'encrypted',
-            'tin' => 'encrypted',
-            'bin' => 'encrypted',
+            'trade_licence' => EncryptedOrEmpty::class,
+            'tin' => EncryptedOrEmpty::class,
+            'bin' => EncryptedOrEmpty::class,
             'kyc_status' => KycStatus::class,
             'kyc_submitted_at' => 'datetime',
             'verified_at' => 'datetime',
@@ -68,14 +71,65 @@ class Organization extends Model implements HasMedia
     }
 
     /**
+     * Service charge per paid ticket, in paisa: this organization's own, or the platform default.
+     */
+    public function serviceCharge(): int
+    {
+        return $this->service_charge ?? (int) config('fees.service_charge');
+    }
+
+    /**
+     * Gateway fee on the ticket price, in basis points: this organization's own, or the platform default.
+     */
+    public function gatewayFeeBps(): int
+    {
+        return $this->gateway_fee_bps ?? (int) config('fees.gateway_fee_bps');
+    }
+
+    public function hasCustomFees(): bool
+    {
+        return $this->service_charge !== null || $this->gateway_fee_bps !== null;
+    }
+
+    /**
      * @return BelongsToMany<User, $this>
      */
     public function members(): BelongsToMany
     {
         return $this->belongsToMany(User::class)
             ->using(OrganizationMember::class)
-            ->withPivot('role')
+            ->withPivot('role', 'permissions')
             ->withTimestamps();
+    }
+
+    /**
+     * Every login this organization created and manages: scanner and manager accounts.
+     *
+     * @return HasMany<User, $this>
+     */
+    public function staffAccounts(): HasMany
+    {
+        return $this->hasMany(User::class, 'managed_by_organization_id');
+    }
+
+    /**
+     * Shared scanner logins this organization created and manages.
+     *
+     * @return HasMany<User, $this>
+     */
+    public function scannerAccounts(): HasMany
+    {
+        return $this->staffAccounts()->whereHas('organizations', fn ($query) => $query->where('organization_user.role', OrganizationRole::Scanner->value));
+    }
+
+    /**
+     * Manager logins this organization created and manages.
+     *
+     * @return HasMany<User, $this>
+     */
+    public function managerAccounts(): HasMany
+    {
+        return $this->staffAccounts()->whereHas('organizations', fn ($query) => $query->where('organization_user.role', OrganizationRole::Manager->value));
     }
 
     /**
@@ -181,9 +235,84 @@ class Organization extends Model implements HasMedia
         return $this->hasMany(OrganizationInvitation::class);
     }
 
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    public static function createOwnedBy(User $owner, array $attributes): self
+    {
+        $organization = self::create($attributes);
+        $organization->members()->attach($owner, ['role' => OrganizationRole::Owner]);
+        $owner->forceFill(['current_organization_id' => $organization->id])->save();
+        $owner->unsetRelation('organizations');
+
+        activity('organizer')->causedBy($owner)->performedOn($organization)->log('organization_created');
+
+        return $organization;
+    }
+
+    /**
+     * Page address from the name: "nightjar-live", with a random ending when that is taken or too short.
+     */
+    public static function uniqueSlug(string $name): string
+    {
+        $slug = rtrim(Str::limit(Str::slug($name), 50, ''), '-');
+
+        if (strlen($slug) >= 3 && self::withTrashed()->where('slug', $slug)->doesntExist()) {
+            return $slug;
+        }
+
+        return ($slug ?: 'organizer').'-'.Str::lower(Str::random(5));
+    }
+
     public function isVerified(): bool
     {
         return $this->kyc_status === KycStatus::Verified;
+    }
+
+    /**
+     * Business details as shown to the organizer, with the names of the files on record.
+     *
+     * @return array{legal_name: string|null, trade_licence: string|null, tin: string|null, bin: string|null, status: string, notes: string|null, documents: array<string, string|null>}
+     */
+    public function kycDetails(): array
+    {
+        return [
+            ...$this->only('legal_name', 'trade_licence', 'tin', 'bin'),
+            'status' => $this->kyc_status->value,
+            'notes' => $this->kyc_status === KycStatus::Rejected ? $this->kyc_notes : null,
+            'documents' => collect(self::KYC_DOCUMENTS)
+                ->mapWithKeys(fn (string $document) => [$document => $this->getFirstMedia("kyc_{$document}")?->file_name])
+                ->all(),
+        ];
+    }
+
+    /**
+     * Store business details and any newly uploaded documents ("{document}_file"), without sending them to review.
+     *
+     * @param  array<string, mixed>  $validated
+     */
+    public function saveKycDetails(array $validated): void
+    {
+        $this->update(Arr::only($validated, ['legal_name', 'trade_licence', 'tin', 'bin']));
+
+        foreach (self::KYC_DOCUMENTS as $document) {
+            if (isset($validated["{$document}_file"])) {
+                $this->addMedia($validated["{$document}_file"])->toMediaCollection("kyc_{$document}");
+            }
+        }
+    }
+
+    /**
+     * Send the papers to review. Resubmitting after a rejection puts the organization back in the queue.
+     */
+    public function submitKyc(User $submitter): void
+    {
+        $this->update([
+            'kyc_status' => $this->isVerified() ? KycStatus::Verified : KycStatus::Pending,
+            'kyc_submitted_at' => now(),
+        ]);
+
+        activity('organizer')->causedBy($submitter)->performedOn($this)->log('kyc_submitted');
     }
 
     public function approveKyc(User $reviewer): void
@@ -216,24 +345,9 @@ class Organization extends Model implements HasMedia
         return $this->activeSubscription?->plan ?? Plan::where('slug', 'starter')->first();
     }
 
-    /**
-     * Onboarding steps in order, with whether each is done.
-     *
-     * @return array{organization: bool, verification: bool, payout: bool, plan: bool}
-     */
-    public function onboardingProgress(): array
-    {
-        return [
-            'organization' => true,
-            'verification' => $this->hasSubmittedKyc(),
-            'payout' => $this->payoutAccounts()->exists(),
-            'plan' => $this->subscriptions()->exists(),
-        ];
-    }
-
     public function hasCompletedOnboarding(): bool
     {
-        return ! in_array(false, $this->onboardingProgress(), true);
+        return $this->hasSubmittedKyc();
     }
 
     public function logoUrl(): ?string

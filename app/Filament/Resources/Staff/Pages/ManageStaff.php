@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Staff\Pages;
 
 use App\Filament\Resources\Staff\StaffResource;
+use App\Models\PlatformSetting;
 use App\Models\User;
 use App\Support\Admin\StaffRoles;
 use Filament\Actions\Action;
@@ -21,7 +22,9 @@ class ManageStaff extends ManageRecords
             Action::make('add')
                 ->label(__('Add staff member'))
                 ->icon('heroicon-o-user-plus')
-                ->modalDescription(__('They need an account already. They must turn on two-factor authentication before they can open the admin.'))
+                ->modalDescription(fn () => PlatformSetting::adminTwoFactorRequired()
+                    ? __('They need an account already. They must turn on two-factor authentication before they can open the admin.')
+                    : __('They need an account already.'))
                 ->schema([
                     TextInput::make('email')->label(__('Email of an existing account'))->email()->required()->exists('users', 'email'),
                     CheckboxList::make('roles')->label(__('Roles'))->options(StaffRoles::options())->required(),

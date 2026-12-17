@@ -39,7 +39,7 @@ class ScannerController extends Controller
                 'ulid' => $event->ulid,
                 'title' => $event->title,
                 'starts_at' => $event->starts_at->toIso8601String(),
-                'gates' => $event->gates->map(fn (Gate $gate) => ['id' => $gate->id, 'name' => $gate->name])->values(),
+                'gates' => config('features.gates') ? $event->gates->map(fn (Gate $gate) => ['id' => $gate->id, 'name' => $gate->name])->values() : [],
             ]),
         ]);
     }
@@ -56,7 +56,8 @@ class ScannerController extends Controller
         $since = $request->filled('since') ? CarbonImmutable::parse((string) $request->query('since')) : null;
         $serverTime = now();
 
-        $tickets = Ticket::where('event_id', $event->id)
+        // Deleted tickets are included (as void) so offline scanners stop accepting them.
+        $tickets = Ticket::withTrashed()->where('event_id', $event->id)
             ->when($since, fn ($query) => $query->where('updated_at', '>=', $since))
             ->with(['seat:id,label', 'latestValidScan.gate:id,name'])
             ->get(['id', 'ulid', 'short_code', 'ticket_type_id', 'seat_id', 'holder_name', 'status', 'checked_in_at']);
@@ -74,7 +75,7 @@ class ScannerController extends Controller
                 'rotating_qr' => $event->rotating_qr,
                 'requires_id_check' => $event->requires_id_check,
             ],
-            'gates' => $event->gates()->get()->map(fn (Gate $gate) => ['id' => $gate->id, 'name' => $gate->name, 'ticket_type_ids' => $gate->ticket_type_ids]),
+            'gates' => config('features.gates') ? $event->gates()->get()->map(fn (Gate $gate) => ['id' => $gate->id, 'name' => $gate->name, 'ticket_type_ids' => $gate->ticket_type_ids]) : [],
             'ticket_types' => $event->ticketTypes()->get(['id', 'name'])->map(fn (TicketType $type) => ['id' => $type->id, 'name' => $type->name]),
             'tickets' => $tickets->map(fn (Ticket $ticket) => [
                 'u' => $ticket->ulid,

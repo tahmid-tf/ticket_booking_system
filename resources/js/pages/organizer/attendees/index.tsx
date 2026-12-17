@@ -1,16 +1,17 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
-import { Download, Mail, MessageSquare, Search, Send, Users } from 'lucide-react';
+import { Check, Download, FileSpreadsheet, Mail, MessageSquare, Search, Send, Users } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { MoneyStatusBadge, TicketStatusBadge } from '@/components/organizer/status-badges';
 import { Pagination, type Paginated } from '@/components/pagination';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Field, Input, NativeSelect } from '@/components/ui/input';
 import { Dialog, DialogContent } from '@/components/ui/overlay';
-import { Card, EmptyState } from '@/components/ui/primitives';
+import { Badge, Card, EmptyState } from '@/components/ui/primitives';
 import { useTrans } from '@/hooks/use-trans';
 import OrganizerLayout from '@/layouts/organizer-layout';
 import { formatEventDate, formatTime } from '@/lib/dates';
 import { formatMoney } from '@/lib/money';
+import { cn } from '@/lib/utils';
 
 interface TicketRow {
     ulid: string;
@@ -19,7 +20,7 @@ interface TicketRow {
     email: string | null;
     type: string | null;
     seat: string | null;
-    short_code: string;
+    number: string;
     status: string;
     checked_in_at: string | null;
     order: { ulid: string; reference: string } | null;
@@ -56,8 +57,31 @@ interface Props {
     event: { ulid: string; title: string } | null;
     filters: { search: string; status: string; event: string };
     tickets: Paginated<TicketRow> | null;
+    checkIns: { checked_in: number; not_checked_in: number } | null;
     canMessage: boolean;
     messages: MessageRow[];
+}
+
+/** Whether the ticket holder is inside. Void and transferred tickets cannot check in, so they keep their own status. */
+function CheckInStatus({ ticket }: { ticket: TicketRow }) {
+    const { t, locale } = useTrans();
+
+    if (ticket.status === 'used') {
+        return (
+            <>
+                <Badge variant="success">
+                    <Check aria-hidden /> {t('Checked in')}
+                </Badge>
+                {ticket.checked_in_at && (
+                    <span className="mt-1 block text-xs text-muted-foreground">
+                        {formatEventDate(ticket.checked_in_at, locale)} · {formatTime(ticket.checked_in_at, locale)}
+                    </span>
+                )}
+            </>
+        );
+    }
+
+    return ticket.status === 'valid' ? <Badge variant="outline">{t('Not checked in')}</Badge> : <TicketStatusBadge status={ticket.status} />;
 }
 
 type Channel = 'email' | 'sms';
@@ -178,7 +202,7 @@ function MessageDialog({ event, open, onOpenChange }: { event: NonNullable<Props
                                         <dd className="tabular-nums">{money(quote.vat)}</dd>
                                     </div>
                                     <div className="flex justify-between border-t pt-1 font-semibold">
-                                        <dt>{t('Taken from your payout')}</dt>
+                                        <dt>{t('Taken from your earnings')}</dt>
                                         <dd className="tabular-nums">{money(quote.total)}</dd>
                                     </div>
                                 </dl>
@@ -195,7 +219,7 @@ function MessageDialog({ event, open, onOpenChange }: { event: NonNullable<Props
     );
 }
 
-export default function AttendeesIndex({ events, event, filters, tickets, canMessage, messages }: Props) {
+export default function AttendeesIndex({ events, event, filters, tickets, checkIns, canMessage, messages }: Props) {
     const { t, locale } = useTrans();
     const [search, setSearch] = useState(filters.search);
     const [messaging, setMessaging] = useState(false);
@@ -224,7 +248,10 @@ export default function AttendeesIndex({ events, event, filters, tickets, canMes
                                 </option>
                             ))}
                         </NativeSelect>
-                        <div className="ml-auto flex gap-2">
+                        <div className="ml-auto flex flex-wrap gap-2">
+                            <a href={route('organizer.attendees.export-excel', { event: event.ulid, ...exportQuery })} className={buttonVariants({ variant: 'outline' })}>
+                                <FileSpreadsheet /> {t('Export Excel')}
+                            </a>
                             <a href={route('organizer.attendees.export', { event: event.ulid, ...exportQuery })} className={buttonVariants({ variant: 'outline' })}>
                                 <Download /> {t('Export CSV')}
                             </a>
@@ -236,6 +263,27 @@ export default function AttendeesIndex({ events, event, filters, tickets, canMes
                         </div>
                     </div>
 
+                    {checkIns && (
+                        <div className="grid grid-cols-3 gap-2" role="group" aria-label={t('Check-in')}>
+                            {[
+                                { status: 'active', label: t('Total'), count: checkIns.checked_in + checkIns.not_checked_in },
+                                { status: 'used', label: t('Checked in'), count: checkIns.checked_in },
+                                { status: 'valid', label: t('Not checked in'), count: checkIns.not_checked_in },
+                            ].map(({ status, label, count }) => (
+                                <button
+                                    key={status}
+                                    type="button"
+                                    aria-pressed={filters.status === status}
+                                    onClick={() => apply({ status: filters.status === status ? '' : status })}
+                                    className={cn('rounded-xl border bg-card p-3 text-left transition-colors sm:p-4', filters.status === status ? 'border-primary bg-primary/5' : 'hover:bg-muted/50')}
+                                >
+                                    <span className="block text-sm text-muted-foreground">{label}</span>
+                                    <span className="text-2xl font-bold tabular-nums">{count.toLocaleString()}</span>
+                                </button>
+                            ))}
+                        </div>
+                    )}
+
                     <div className="flex flex-wrap gap-2">
                         <form
                             className="flex min-w-[16rem] flex-1 gap-2"
@@ -244,7 +292,7 @@ export default function AttendeesIndex({ events, event, filters, tickets, canMes
                                 apply({});
                             }}
                         >
-                            <Input aria-label={t('Search attendees')} placeholder={t('Name, phone, email or ticket code')} value={search} onChange={(e) => setSearch(e.target.value)} />
+                            <Input aria-label={t('Search attendees')} placeholder={t('Name, phone, email or ticket number')} value={search} onChange={(e) => setSearch(e.target.value)} />
                             <Button type="submit" variant="outline" aria-label={t('Search')}>
                                 <Search />
                             </Button>
@@ -255,7 +303,6 @@ export default function AttendeesIndex({ events, event, filters, tickets, canMes
                             <option value="valid">{t('Not checked in')}</option>
                             <option value="used">{t('Checked in')}</option>
                             <option value="void">{t('Void')}</option>
-                            <option value="transferred">{t('Transferred')}</option>
                         </NativeSelect>
                     </div>
 
@@ -268,8 +315,8 @@ export default function AttendeesIndex({ events, event, filters, tickets, canMes
                                             <th scope="col" className="px-4 py-2.5 font-medium">{t('Name')}</th>
                                             <th scope="col" className="px-4 py-2.5 font-medium">{t('Contact')}</th>
                                             <th scope="col" className="px-4 py-2.5 font-medium">{t('Ticket')}</th>
-                                            <th scope="col" className="px-4 py-2.5 font-medium">{t('Code')}</th>
-                                            <th scope="col" className="px-4 py-2.5 font-medium">{t('Status')}</th>
+                                            <th scope="col" className="px-4 py-2.5 font-medium">{t('Ticket number')}</th>
+                                            <th scope="col" className="px-4 py-2.5 font-medium">{t('Check-in')}</th>
                                             <th scope="col" className="px-4 py-2.5 font-medium">{t('Order')}</th>
                                         </tr>
                                     </thead>
@@ -285,10 +332,9 @@ export default function AttendeesIndex({ events, event, filters, tickets, canMes
                                                     {ticket.type}
                                                     {ticket.seat && <span className="block text-xs text-muted-foreground">{t('Seat :seat', { seat: ticket.seat })}</span>}
                                                 </td>
-                                                <td className="px-4 py-3 font-mono text-xs">{ticket.short_code}</td>
+                                                <td className="px-4 py-3 font-mono text-xs font-semibold">{ticket.number}</td>
                                                 <td className="px-4 py-3">
-                                                    <TicketStatusBadge status={ticket.status} />
-                                                    {ticket.checked_in_at && <span className="block text-xs text-muted-foreground">{formatTime(ticket.checked_in_at, locale)}</span>}
+                                                    <CheckInStatus ticket={ticket} />
                                                 </td>
                                                 <td className="px-4 py-3">
                                                     {ticket.order && (

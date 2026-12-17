@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\BackOffice;
 
+use App\Enums\ManagerPermission;
 use App\Enums\OrderStatus;
 use App\Enums\OrganizationRole;
 use App\Enums\RefundStatus;
@@ -46,6 +47,19 @@ class OrdersTest extends TestCase
                 ->where('orders.data.0.tickets', 2));
     }
 
+    public function test_orders_list_filters_by_status(): void
+    {
+        $this->actingAs($this->member(OrganizationRole::Manager))
+            ->get(route('organizer.orders.index', ['status' => 'paid']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->has('orders.data', 1)->where('filters.status', 'paid'));
+
+        $this->actingAs($this->member(OrganizationRole::Manager))
+            ->get(route('organizer.orders.index', ['status' => 'refunded']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->has('orders.data', 0));
+    }
+
     public function test_orders_list_hides_other_organizers_orders(): void
     {
         $other = $this->buyThroughSandbox($this->onSaleEvent());
@@ -62,18 +76,18 @@ class OrdersTest extends TestCase
         $this->actingAs($this->member(OrganizationRole::Scanner))->get(route('organizer.orders.index'))->assertForbidden();
     }
 
-    public function test_a_manager_refunds_the_whole_order(): void
+    public function test_an_owner_refunds_the_whole_order(): void
     {
-        $manager = $this->member(OrganizationRole::Manager);
+        $owner = $this->member(OrganizationRole::Owner);
 
-        $this->actingAs($manager)
+        $this->actingAs($owner)
             ->post(route('organizer.orders.refund', $this->order->ulid), ['type' => 'full', 'include_fees' => true, 'reason' => 'Buyer cannot attend'])
             ->assertSessionHasNoErrors();
 
         $order = $this->order->fresh();
         $this->assertSame(OrderStatus::Refunded, $order->status);
         $this->assertSame([TicketStatus::Void, TicketStatus::Void], $order->tickets()->pluck('status')->all());
-        $this->assertSame($manager->id, $order->refunds()->sole()->requested_by);
+        $this->assertSame($owner->id, $order->refunds()->sole()->requested_by);
         $this->assertSame(RefundStatus::Succeeded, $order->refunds()->sole()->status);
     }
 
@@ -100,6 +114,19 @@ class OrdersTest extends TestCase
         $organization->update(['kyc_submitted_at' => now()]);
         PayoutAccount::factory()->for($organization)->create();
         Subscription::factory()->for($organization)->for(Plan::factory())->create();
+    }
+
+    public function test_a_manager_allowed_to_refund_refunds_the_whole_order(): void
+    {
+        $manager = $this->member(OrganizationRole::Manager);
+        $this->order->organization->members()->updateExistingPivot($manager->id, ['permissions' => [ManagerPermission::Refunds->value]]);
+
+        $this->actingAs($manager)
+            ->post(route('organizer.orders.refund', $this->order->ulid), ['type' => 'full', 'include_fees' => true, 'reason' => 'Buyer cannot attend'])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(OrderStatus::Refunded, $this->order->fresh()->status);
+        $this->assertSame($manager->id, $this->order->refunds()->sole()->requested_by);
     }
 
     private function member(OrganizationRole $role): User

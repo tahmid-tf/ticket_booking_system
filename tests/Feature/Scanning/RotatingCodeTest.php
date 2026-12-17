@@ -42,6 +42,14 @@ class RotatingCodeTest extends TestCase
         $this->assertSame(TicketStatus::Used, $this->ticket->fresh()->status);
     }
 
+    public function test_a_live_code_still_works_after_the_event_switches_to_printable_codes(): void
+    {
+        $liveCode = RotatingCode::payload($this->ticket, now()->subMinutes(5));
+        $this->ticket->event->update(['rotating_qr' => false]);
+
+        $this->sync($liveCode)->assertJsonPath('results.0.result', 'valid');
+    }
+
     public function test_a_code_from_a_minute_ago_still_works_for_clock_drift(): void
     {
         $this->sync(RotatingCode::payload($this->ticket, now()->subSeconds(60)))->assertJsonPath('results.0.result', 'valid');

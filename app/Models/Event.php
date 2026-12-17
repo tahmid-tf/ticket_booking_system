@@ -160,11 +160,28 @@ class Event extends Model implements HasMedia
     }
 
     /**
+     * @return HasMany<TicketDeletion, $this>
+     */
+    public function ticketDeletions(): HasMany
+    {
+        return $this->hasMany(TicketDeletion::class);
+    }
+
+    /**
      * @return HasMany<EventSession, $this>
      */
     public function sessions(): HasMany
     {
         return $this->hasMany(EventSession::class)->orderBy('starts_at');
+    }
+
+    /**
+     * The plan whose rates apply: pay-per-event if this event is on it, otherwise the
+     * organization's current plan.
+     */
+    public function sellingPlan(): ?Plan
+    {
+        return $this->plan?->per_event_price !== null ? $this->plan : ($this->organization->currentPlan() ?? $this->plan);
     }
 
     /**
@@ -215,6 +232,24 @@ class Event extends Model implements HasMedia
     public function tickets(): HasMany
     {
         return $this->hasMany(Ticket::class);
+    }
+
+    /**
+     * @return HasMany<ScanLog, $this>
+     */
+    public function scanLogs(): HasMany
+    {
+        return $this->hasMany(ScanLog::class);
+    }
+
+    /**
+     * Scanner staff assigned to work this event's gate.
+     *
+     * @return BelongsToMany<User, $this>
+     */
+    public function scanners(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'event_scanner')->withTimestamps();
     }
 
     /**
@@ -288,6 +323,20 @@ class Event extends Model implements HasMedia
         return in_array($this->status, [EventStatus::InReview, EventStatus::Published], true);
     }
 
+    /**
+     * Over once its end time has passed. Without an end time, it runs until the end of its start day.
+     */
+    public function hasEnded(?CarbonInterface $at = null): bool
+    {
+        if ($this->status === EventStatus::Ended) {
+            return true;
+        }
+
+        $endsAt = $this->ends_at ?? $this->starts_at?->timezone(config('brand.display_timezone'))->endOfDay();
+
+        return $endsAt !== null && ($at ?? now())->greaterThan($endsAt);
+    }
+
     public function hasSales(): bool
     {
         return $this->ticketTypes()->where('quantity_sold', '>', 0)->exists();
@@ -299,6 +348,17 @@ class Event extends Model implements HasMedia
     public function needsAttendeeNames(): bool
     {
         return $this->requires_attendee_names || $this->requires_id_check;
+    }
+
+    /**
+     * Organizers can add custom entries until the event ends, so a multi-day
+     * event still takes them while it is running.
+     */
+    public function acceptsCustomEntries(?CarbonInterface $at = null): bool
+    {
+        return $this->status === EventStatus::Published
+            && $this->starts_at !== null
+            && ! $this->hasEnded($at);
     }
 
     public function isOnSale(?CarbonInterface $at = null): bool
@@ -358,5 +418,18 @@ class Event extends Model implements HasMedia
     protected function search(Builder $query, string $term): void
     {
         $query->whereFullText(['title', 'description'], $term);
+    }
+
+    /**
+     * Start and end in Bangladesh time, for tickets and emails. The end repeats the date only when it is on another day.
+     */
+    public function dateRange(string $dateFormat): string
+    {
+        $timezone = config('brand.display_timezone');
+        $startsAt = $this->starts_at->timezone($timezone);
+        $endsAt = $this->ends_at?->timezone($timezone);
+        $range = $startsAt->format("{$dateFormat} · g:i A");
+
+        return $endsAt === null ? $range : $range.' – '.$endsAt->format($endsAt->isSameDay($startsAt) ? 'g:i A' : "{$dateFormat} · g:i A");
     }
 }

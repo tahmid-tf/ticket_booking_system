@@ -15,6 +15,7 @@ export type EventCardData = {
     slug: string;
     title: string;
     starts_at: string | null;
+    ends_at: string | null;
     venue: string | null;
     city: { slug: string; name: string } | null;
     is_online: boolean;

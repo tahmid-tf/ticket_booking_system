@@ -1,14 +1,15 @@
-import { Head, Link } from '@inertiajs/react';
-import { Banknote, CalendarDays, Plus, ScanLine, Ticket, TrendingUp } from 'lucide-react';
+import { Head, Link, usePage } from '@inertiajs/react';
+import { Banknote, CalendarDays, Plus, ScanLine, Ticket, TrendingUp, UserPlus } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { BarChart } from '@/components/organizer/bar-chart';
-import { OrderStatusBadge } from '@/components/organizer/status-badges';
+import { CustomEntryLabel, OrderStatusBadge } from '@/components/organizer/status-badges';
 import { buttonVariants } from '@/components/ui/button';
 import { Card, EmptyState, StatCard } from '@/components/ui/primitives';
 import { useTrans } from '@/hooks/use-trans';
 import OrganizerLayout from '@/layouts/organizer-layout';
 import { formatEventDate, formatTime } from '@/lib/dates';
 import { formatMoney } from '@/lib/money';
+import type { SharedProps } from '@/types';
 
 interface Props {
     kpis: {
@@ -24,15 +25,17 @@ interface Props {
     daily: { date: string; total: number; tickets: number }[];
     ticketTypes: { name: string; event: string; sold: number; total: number }[];
     upcoming: { ulid: string; title: string; status: string; starts_at: string; sold: number; capacity: number }[];
-    recentOrders: { ulid: string; reference: string; buyer: string | null; event: string; tickets: number; total: number; gateway: string | null; status: string; paid_at: string }[];
+    canAddCustomEntries: boolean;
+    recentOrders: { ulid: string; reference: string; buyer: string | null; event: string; tickets: number; total: number; gateway: string | null; custom_entry: boolean; entered_by: string | null; status: string; paid_at: string }[];
 }
 
 function shortDate(date: string, locale: 'en' | 'bn'): string {
     return new Intl.DateTimeFormat(locale === 'bn' ? 'bn-BD' : 'en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`));
 }
 
-export default function OrganizerDashboard({ kpis, daily, ticketTypes, upcoming, recentOrders }: Props) {
+export default function OrganizerDashboard({ kpis, daily, ticketTypes, upcoming, recentOrders, canAddCustomEntries }: Props) {
     const { t, locale } = useTrans();
+    const showPayouts = usePage<SharedProps>().props.organization?.features.payouts;
     const change = kpis.sales_yesterday > 0 ? Math.round(((kpis.sales_today - kpis.sales_yesterday) / kpis.sales_yesterday) * 100) : null;
     const thirtyDayTickets = daily.reduce((sum, day) => sum + day.tickets, 0);
 
@@ -54,12 +57,16 @@ export default function OrganizerDashboard({ kpis, daily, ticketTypes, upcoming,
                         delta={{ value: t(':percent% of capacity', { percent: kpis.upcoming_capacity ? Math.round((kpis.upcoming_sold / kpis.upcoming_capacity) * 100) : 0 }), positive: true }}
                         icon={<Ticket />}
                     />
-                    <StatCard label={t('Available to pay out')} value={formatMoney(kpis.available_payout, { locale })} delta={{ value: t('Your earnings, 30 days: :amount', { amount: formatMoney(kpis.revenue_30_days, { locale }) }), positive: true }} icon={<Banknote />} />
+                    {showPayouts ? (
+                        <StatCard label={t('Available to pay out')} value={formatMoney(kpis.available_payout, { locale })} delta={{ value: t('Your earnings, 30 days: :amount', { amount: formatMoney(kpis.revenue_30_days, { locale }) }), positive: true }} icon={<Banknote />} />
+                    ) : (
+                        <StatCard label={t('Your earnings, 30 days')} value={formatMoney(kpis.revenue_30_days, { locale })} icon={<Banknote />} />
+                    )}
                     <StatCard label={t('Checked in today')} value={kpis.checked_in_today.toLocaleString()} icon={<ScanLine />} />
                 </div>
 
                 <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
-                    <Card className="p-5">
+                    <Card className="p-6">
                         <h2 className="font-semibold">{t('Sales')}</h2>
                         <p className="mb-6 text-sm text-muted-foreground">{t('Last 30 days · :count tickets', { count: thirtyDayTickets.toLocaleString() })}</p>
                         <BarChart
@@ -74,7 +81,7 @@ export default function OrganizerDashboard({ kpis, daily, ticketTypes, upcoming,
                         />
                     </Card>
 
-                    <Card className="p-5">
+                    <Card className="p-6">
                         <h2 className="font-semibold">{t('By ticket type')}</h2>
                         <p className="text-sm text-muted-foreground">{t('Upcoming events')}</p>
                         {ticketTypes.length === 0 ? (
@@ -102,17 +109,26 @@ export default function OrganizerDashboard({ kpis, daily, ticketTypes, upcoming,
                     </Card>
                 </div>
 
-                <Card className="p-5">
-                    <div className="flex items-center justify-between gap-3">
+                <Card className="p-6">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
                         <h2 className="font-semibold">{t('Upcoming events')}</h2>
-                        <Link href={route('organizer.events.create')} className={buttonVariants({ size: 'sm' })}>
-                            <Plus /> {t('Create event')}
-                        </Link>
+                        <div className="flex flex-wrap gap-2">
+                            {canAddCustomEntries && (
+                                <Link href={route('organizer.orders.custom')} className={buttonVariants({ size: 'sm', variant: 'outline' })}>
+                                    <UserPlus /> {t('Add custom entry')}
+                                </Link>
+                            )}
+                            <Link href={route('organizer.events.create')} className={buttonVariants({ size: 'sm' })}>
+                                <Plus /> {t('Create event')}
+                            </Link>
+                        </div>
                     </div>
                     {upcoming.length === 0 ? (
-                        <EmptyState icon={<CalendarDays />} title={t('No upcoming events')} body={t('Create an event and start selling in minutes.')} />
+                        <div className="mt-5">
+                            <EmptyState icon={<CalendarDays />} title={t('No upcoming events')} body={t('Create an event and start selling in minutes.')} />
+                        </div>
                     ) : (
-                        <ul className="mt-4 divide-y">
+                        <ul className="mt-5 divide-y">
                             {upcoming.map((event) => (
                                 <li key={event.ulid} className="flex flex-wrap items-center gap-4 py-3">
                                     <div className="min-w-0 flex-1">
@@ -173,7 +189,7 @@ export default function OrganizerDashboard({ kpis, daily, ticketTypes, upcoming,
                                                 <span className="block text-xs text-muted-foreground">{t(':count tickets', { count: order.tickets })}</span>
                                             </td>
                                             <td className="max-w-[14rem] truncate px-5 py-3">{order.event}</td>
-                                            <td className="px-5 py-3">{order.gateway ?? '—'}</td>
+                                            <td className="px-5 py-3">{order.custom_entry ? <CustomEntryLabel by={order.entered_by} /> : (order.gateway ?? '—')}</td>
                                             <td className="px-5 py-3 text-right tabular-nums">{formatMoney(order.total, { locale })}</td>
                                             <td className="px-5 py-3">
                                                 <OrderStatusBadge status={order.status} />

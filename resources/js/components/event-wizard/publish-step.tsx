@@ -1,6 +1,7 @@
 import { Link, router } from '@inertiajs/react';
 import { AlertTriangle, CalendarDays, Check, Circle, Globe, MapPin, Rocket } from 'lucide-react';
 import { useState } from 'react';
+import { EventPoster } from '@/components/event-card';
 import { Button } from '@/components/ui/button';
 import { Badge, Card } from '@/components/ui/primitives';
 import { useTrans } from '@/hooks/use-trans';
@@ -10,15 +11,14 @@ import { formatMoney } from '@/lib/money';
 import { SectionCard, StepFooter } from './shared';
 
 /** How the event page will look to buyers (all-in prices). */
-function BuyerPreview({ event, fees, venues, categories }: EditorProps & { event: EditorEvent }) {
+function BuyerPreview({ event, venues, categories }: EditorProps & { event: EditorEvent }) {
     const { t, locale } = useTrans();
     const venue = venues.find((item) => item.id === event.venue_id);
     const category = categories.find((item) => item.id === event.category_id);
-    const buyerPrices = fees?.breakdown.lines.map((line) => line.buyer_price) ?? [];
 
     return (
         <Card className="overflow-hidden">
-            <div className="aspect-video bg-muted">{event.cover_url && <img src={event.cover_url} alt="" className="size-full object-cover" />}</div>
+            <div className="aspect-video bg-muted">{event.cover_url ? <img src={event.cover_url} alt="" className="size-full object-cover" /> : <EventPoster title={event.title} hue={category?.hue} size="lg" className="size-full" />}</div>
             <div className="grid gap-4 p-5 sm:p-6">
                 {category && <Badge variant="secondary" className="justify-self-start">{category.name}</Badge>}
                 <h2 className="text-2xl font-bold">{event.title}</h2>
@@ -27,7 +27,6 @@ function BuyerPreview({ event, fees, venues, categories }: EditorProps & { event
                         <p className="flex items-center gap-2">
                             <CalendarDays className="size-4" />
                             {formatLongDate(`${event.starts_at}:00+06:00`, locale)}, {formatTime(`${event.starts_at}:00+06:00`, locale)}
-                            {event.sessions.length > 1 && ` · ${t(':count sessions', { count: event.sessions.length })}`}
                         </p>
                     )}
                     <p className="flex items-center gap-2">
@@ -38,16 +37,19 @@ function BuyerPreview({ event, fees, venues, categories }: EditorProps & { event
                 {event.summary && <p className="font-medium">{event.summary}</p>}
                 {event.description && <div className="rich-text" dangerouslySetInnerHTML={{ __html: event.description }} />}
                 <div className="grid gap-2">
-                    <h3 className="font-semibold">{t('Tickets')}</h3>
+                    <h3 className="font-semibold">{t('Seats')}</h3>
                     {event.ticket_types
-                        .filter((ticket) => !ticket.is_hidden)
+                        .filter((ticket) => !ticket.is_hidden && ticket.quantity > 0)
                         .map((ticket, index) => (
                             <div key={ticket.id ?? index} className="flex items-center justify-between gap-4 rounded-lg border p-3">
                                 <div>
                                     <p className="font-medium">{ticket.name}</p>
-                                    {ticket.description && <p className="text-sm text-muted-foreground">{ticket.description}</p>}
+                                    <p className="text-sm text-muted-foreground">
+                                        {t(':count seats', { count: ticket.quantity.toLocaleString() })}
+                                        {ticket.description && ` · ${ticket.description}`}
+                                    </p>
                                 </div>
-                                <p className="font-semibold tabular-nums">{ticket.price === 0 ? t('Free') : formatMoney(buyerPrices[index] ?? ticket.price, { locale })}</p>
+                                <p className="font-semibold tabular-nums">{ticket.price === 0 ? t('Free') : formatMoney(ticket.buyer_price ?? ticket.price, { locale })}</p>
                             </div>
                         ))}
                     <p className="text-xs text-muted-foreground">{t('Prices include all fees.')}</p>
@@ -69,7 +71,7 @@ export function PublishStep(props: EditorProps & { event: EditorEvent }) {
     };
 
     return (
-        <div className="grid min-w-0 gap-6 lg:grid-cols-[1fr_22rem] lg:items-start">
+        <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-[1fr_22rem] lg:items-start">
             <div className="grid min-w-0 gap-3">
                 <p className="text-sm text-muted-foreground">{t('Preview: this is what buyers will see.')}</p>
                 <BuyerPreview {...props} />

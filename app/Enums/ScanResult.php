@@ -13,6 +13,9 @@ enum ScanResult: string
     /** A stale rotating code, or a static code for an event that rotates them. */
     case Expired = 'expired';
 
+    /** Scanned after the event finished; check-in is closed. */
+    case EventEnded = 'event_ended';
+
     /**
      * @return list<string>
      */

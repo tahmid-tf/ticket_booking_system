@@ -125,7 +125,7 @@ function PasswordLogin() {
     );
 }
 
-export default function Login({ status }: { status?: string | null }) {
+export default function Login({ status, forOrganizer }: { status?: string | null; forOrganizer: boolean }) {
     const { t } = useTrans();
 
     return (
@@ -135,20 +135,20 @@ export default function Login({ status }: { status?: string | null }) {
             footer={
                 <>
                     {t('New here?')}{' '}
-                    <Link href={route('register')} className="font-semibold text-primary hover:underline">
-                        {t('Create an account')}
+                    <Link href={route(forOrganizer ? 'organizer.register' : 'register')} className="font-semibold text-primary hover:underline">
+                        {forOrganizer ? t('Create an organizer account') : t('Create an account')}
                     </Link>
                 </>
             }
         >
             {status && <p className="mb-4 rounded-lg bg-success/10 p-3 text-sm text-success">{status}</p>}
-            <Tabs defaultValue="code">
+            <Tabs defaultValue="password">
                 <TabsList className="mb-6 grid w-full grid-cols-2">
                     <TabsTrigger value="code">
-                        <Smartphone className="size-4" /> {t('Phone code')}
+                        <Smartphone className="size-4" /> {t('Use SMS code')}
                     </TabsTrigger>
                     <TabsTrigger value="password">
-                        <KeyRound className="size-4" /> {t('Password')}
+                        <KeyRound className="size-4" /> {t('Use password')}
                     </TabsTrigger>
                 </TabsList>
                 <TabsContent value="code">

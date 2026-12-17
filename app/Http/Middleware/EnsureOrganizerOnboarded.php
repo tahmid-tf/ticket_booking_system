@@ -2,6 +2,9 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\TicketDeletionRequest;
+use App\Support\Admin\AdminMode;
+use App\Support\Http\LeaveInertia;
 use Closure;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -17,12 +20,20 @@ class EnsureOrganizerOnboarded
     public function handle(Request $request, Closure $next): Response
     {
         $organization = $request->user()->resolveCurrentOrganization();
+        $adminMode = app(AdminMode::class)->isActive($request->user());
+
+        if ($adminMode && ! $organization->hasCompletedOnboarding()) {
+            app(AdminMode::class)->stop($request->user());
+
+            return LeaveInertia::redirectTo($request, route('filament.admin.pages.dashboard'));
+        }
 
         if ($organization === null || ! $organization->hasCompletedOnboarding()) {
             return redirect()->route('organizer.onboarding');
         }
 
         $request->attributes->set('organization', $organization);
+        Inertia::share('adminMode', $adminMode ? ['organization' => $organization->name] : null);
 
         Inertia::share('organization', fn () => [
             'ulid' => $organization->ulid,
@@ -31,6 +42,11 @@ class EnsureOrganizerOnboarded
             'kyc_status' => $organization->kyc_status->value,
             'role' => $request->user()->roleIn($organization)?->value,
             'plan' => $organization->currentPlan()?->name,
+            'features' => ['payouts' => config('features.organizer_payouts'), 'billing' => config('features.organizer_billing')],
+            'permissions' => array_map(fn ($permission) => $permission->value, $request->user()->organizationPermissions($organization)),
+            'pending_deletion_requests' => $request->user()->can('viewOperations', $organization)
+                ? TicketDeletionRequest::where('organization_id', $organization->id)->pending()->count()
+                : 0,
         ]);
 
         return $next($request);

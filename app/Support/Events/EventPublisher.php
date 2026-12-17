@@ -6,10 +6,10 @@ use App\Enums\EventStatus;
 use App\Enums\KycStatus;
 use App\Events\EventCancelled;
 use App\Models\Event;
-use App\Models\GatewayFeeRule;
 use App\Models\Plan;
 use App\Models\TaxRule;
 use App\Models\User;
+use App\Support\Billing\OrganizationFees;
 use App\Support\Discovery\EventCatalog;
 use App\Support\RichText;
 use App\Support\SeatMaps\SeatMapLayout;
@@ -25,6 +25,8 @@ use Illuminate\Validation\ValidationException;
  */
 class EventPublisher
 {
+    private const MIN_DESCRIPTION_LENGTH = 20;
+
     /**
      * What still blocks publishing, by wizard step.
      *
@@ -36,12 +38,16 @@ class EventPublisher
         $ticketTypes = $event->ticketTypes;
         $seated = $ticketTypes->where('is_seated', true);
 
+        $startLabel = $event->starts_at?->isPast()
+            ? __('Choose a later start: :time has already passed', ['time' => $event->starts_at->timezone(config('brand.display_timezone'))->translatedFormat('j M Y, g:i a')])
+            : __('Set a start time in the future');
+
         $items = [
-            ['basics', 'basics', __('Add a title, category and description'), filled($event->title) && $event->category_id !== null && mb_strlen(RichText::toText($event->description)) >= 20],
-            ['cover', 'basics', __('Upload a cover image'), $event->hasMedia('cover')],
-            ['schedule', 'schedule', __('Set a start time in the future'), $event->starts_at?->isFuture() === true && ($event->ends_at === null || $event->ends_at->gt($event->starts_at))],
-            ['location', 'schedule', __('Choose a venue or mark the event as online'), $event->is_online || $event->venue_id !== null],
-            ['tickets', 'tickets', __('Add at least one ticket type'), $ticketTypes->where('quantity', '>', 0)->isNotEmpty()],
+            ['basics', 'basics', __('Add a title and category'), filled($event->title) && $event->category_id !== null],
+            ['description', 'basics', __('Write a full description of at least :count characters', ['count' => self::MIN_DESCRIPTION_LENGTH]), mb_strlen(RichText::toText($event->description)) >= self::MIN_DESCRIPTION_LENGTH],
+            ['schedule', 'schedule', $startLabel, $this->hasValidSchedule($event)],
+            ['location', 'schedule', __('Write the address or mark the event as online'), $event->is_online || $event->venue_id !== null],
+            ['tickets', 'tickets', __('Add the number of seats'), $ticketTypes->where('quantity', '>', 0)->isNotEmpty()],
         ];
 
         if ($seated->isNotEmpty()) {
@@ -54,6 +60,20 @@ class EventPublisher
         }
 
         return array_map(fn (array $item) => ['key' => $item[0], 'step' => $item[1], 'label' => $item[2], 'done' => $item[3]], $items);
+    }
+
+    /**
+     * An event waiting to go live needs a start in the future. Once it is live,
+     * a start in the past just means it is running, so only the order of the
+     * times matters.
+     */
+    private function hasValidSchedule(Event $event): bool
+    {
+        if ($event->starts_at === null || ($event->ends_at !== null && $event->ends_at->lte($event->starts_at))) {
+            return false;
+        }
+
+        return in_array($event->status, [EventStatus::Draft, EventStatus::InReview], true) ? $event->starts_at->isFuture() : true;
     }
 
     public function isReady(Event $event): bool
@@ -121,21 +141,23 @@ class EventPublisher
 
     /**
      * Copy an event, its ticket types, questions and promo codes into a new draft.
+     * Sale dates stay behind: they belong to the old dates and the wizard does not show them.
      */
     public function duplicate(Event $event, User $actor): Event
     {
         return DB::transaction(function () use ($event, $actor) {
             $event->loadMissing(['ticketTypes', 'questions', 'promoCodes', 'sessions', 'addons']);
 
-            $copy = $event->replicate(['ulid', 'slug', 'ticket_secret', 'status', 'published_at', 'submitted_at', 'cancelled_at', 'cancellation_reason', 'review_notes', 'fee_snapshot', 'is_featured']);
+            $copy = $event->replicate(['ulid', 'slug', 'ticket_secret', 'ticket_prefix', 'last_ticket_number', 'status', 'published_at', 'submitted_at', 'cancelled_at', 'cancellation_reason', 'review_notes', 'fee_snapshot', 'is_featured', 'sales_start_at', 'sales_end_at']);
             $copy->fill([
                 'title' => __(':title (copy)', ['title' => $event->title]),
                 'slug' => self::uniqueSlug($event->title),
                 'status' => EventStatus::Draft,
+                'rotating_qr' => false,
             ])->save();
 
             foreach ($event->ticketTypes as $ticketType) {
-                $copy->ticketTypes()->create(self::copyable($ticketType->replicate(['event_id', 'event_session_id', 'quantity_sold', 'quantity_held'])));
+                $copy->ticketTypes()->create(self::copyable($ticketType->replicate(['event_id', 'event_session_id', 'quantity_sold', 'quantity_held', 'sales_start_at', 'sales_end_at', 'is_hidden'])));
             }
 
             foreach ($event->questions as $question) {
@@ -200,8 +222,7 @@ class EventPublisher
 
     private function goLive(Event $event, User $actor): Event
     {
-        $organization = $event->organization;
-        $plan = $event->plan?->per_event_price !== null ? $event->plan : ($organization->currentPlan() ?? $event->plan);
+        $plan = $event->sellingPlan();
         $plan->loadMissing('commissionTiers');
 
         $event->update([
@@ -210,7 +231,7 @@ class EventPublisher
             'submitted_at' => $event->submitted_at ?? now(),
             'review_notes' => null,
             'plan_id' => $plan->id,
-            'fee_snapshot' => $this->feeSnapshot($plan),
+            'fee_snapshot' => $this->feeSnapshot($event, $plan),
         ]);
 
         $this->log($event, $actor, 'event_published', ['plan' => $plan->slug]);
@@ -223,20 +244,14 @@ class EventPublisher
      *
      * @return array<string, mixed>
      */
-    private function feeSnapshot(Plan $plan): array
+    private function feeSnapshot(Event $event, Plan $plan): array
     {
         return [
             'plan' => $plan->slug,
-            'commission_bps' => $plan->commission_bps,
-            'per_ticket_fixed' => $plan->per_ticket_fixed,
-            'per_ticket_cap' => $plan->per_ticket_cap,
             'per_event_price' => $plan->per_event_price,
             'payout_delay_days' => $plan->payout_delay_days,
-            'tiers' => $plan->commissionTiers->map->only(['min_attendees', 'max_attendees', 'commission_bps'])->values()->all(),
+            ...OrganizationFees::snapshot($event->organization),
             'vat_bps' => TaxRule::inForce('vat')?->rate_bps ?? 0,
-            'gateway_rules' => GatewayFeeRule::where('is_active', true)->get(['gateway', 'method', 'percent_bps', 'fixed'])->map(fn ($rule) => [
-                'gateway' => $rule->gateway->value, 'method' => $rule->method, 'percent_bps' => $rule->percent_bps, 'fixed' => $rule->fixed,
-            ])->all(),
             'captured_at' => now()->toIso8601String(),
         ];
     }

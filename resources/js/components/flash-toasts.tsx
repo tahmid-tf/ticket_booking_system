@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import type { SharedProps } from '@/types';
 
 /**
- * Shows session flash messages (success / error) as toasts after each visit.
+ * Shows session flash messages (success / error / info) as toasts after each visit.
  */
 export function FlashToasts() {
     const { flash } = usePage<SharedProps>().props;
@@ -17,7 +17,11 @@ export function FlashToasts() {
         if (flash.error) {
             toast.error(flash.error);
         }
-    }, [flash.success, flash.error]);
+
+        if (flash.info) {
+            toast.info(flash.info);
+        }
+    }, [flash.success, flash.error, flash.info]);
 
     return null;
 }

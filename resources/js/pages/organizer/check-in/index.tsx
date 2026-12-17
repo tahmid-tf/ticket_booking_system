@@ -22,7 +22,7 @@ interface Device {
     revoked: boolean;
 }
 
-export default function CheckInIndex({ events, devices, canManage, scanUrl }: { events: EventRow[]; devices: Device[]; canManage: boolean; scanUrl: string }) {
+export default function CheckInIndex({ events, devices, canManage, scanUrl }: { events: EventRow[]; devices: Device[] | null; canManage: boolean; scanUrl: string | null }) {
     const { t, locale } = useTrans();
 
     return (
@@ -30,16 +30,18 @@ export default function CheckInIndex({ events, devices, canManage, scanUrl }: { 
             <Head title={t('Check-in')} />
 
             <div className="grid gap-6">
-                <Card className="flex flex-wrap items-center justify-between gap-4 p-6">
-                    <div>
-                        <h2 className="text-lg font-semibold">{t('Gate scanner')}</h2>
-                        <p className="text-sm text-muted-foreground">{t('Open this link on each gate phone, sign in once and register it. It keeps scanning without internet.')}</p>
-                        <p className="mt-2 font-mono text-sm">{scanUrl}</p>
-                    </div>
-                    <a href={scanUrl} className={buttonVariants()}>
-                        <ScanLine /> {t('Open scanner')}
-                    </a>
-                </Card>
+                {scanUrl && (
+                    <Card className="flex flex-wrap items-center justify-between gap-4 p-6">
+                        <div>
+                            <h2 className="text-lg font-semibold">{t('Gate scanner')}</h2>
+                            <p className="text-sm text-muted-foreground">{t('Open this link on each gate phone, sign in once and register it. It keeps scanning without internet.')}</p>
+                            <p className="mt-2 font-mono text-sm">{scanUrl}</p>
+                        </div>
+                        <a href={scanUrl} className={buttonVariants()}>
+                            <ScanLine /> {t('Open scanner')}
+                        </a>
+                    </Card>
+                )}
 
                 <section aria-labelledby="events-heading" className="grid gap-3">
                     <h2 id="events-heading" className="text-lg font-semibold">
@@ -75,42 +77,44 @@ export default function CheckInIndex({ events, devices, canManage, scanUrl }: { 
                     )}
                 </section>
 
-                <section aria-labelledby="devices-heading" className="grid gap-3">
-                    <h2 id="devices-heading" className="text-lg font-semibold">
-                        {t('Scanner devices')}
-                    </h2>
-                    {devices.length === 0 ? (
-                        <EmptyState icon={<Smartphone />} title={t('No scanners registered yet')} />
-                    ) : (
-                        <Card className="divide-y divide-border">
-                            {devices.map((device) => (
-                                <div key={device.ulid} className="flex flex-wrap items-center gap-3 p-4">
-                                    <Smartphone className="size-5 text-muted-foreground" aria-hidden />
-                                    <div className="min-w-0 flex-1">
-                                        <p className="font-medium">{device.name}</p>
-                                        <p className="text-sm text-muted-foreground">
-                                            {device.registered_by && t('Registered by :name', { name: device.registered_by })}
-                                            {device.last_seen_at && ` · ${t('Last seen :time', { time: `${formatEventDate(device.last_seen_at, locale)} ${formatTime(device.last_seen_at, locale)}` })}`}
-                                        </p>
+                {devices && (
+                    <section aria-labelledby="devices-heading" className="grid gap-3">
+                        <h2 id="devices-heading" className="text-lg font-semibold">
+                            {t('Scanner devices')}
+                        </h2>
+                        {devices.length === 0 ? (
+                            <EmptyState icon={<Smartphone />} title={t('No scanners registered yet')} />
+                        ) : (
+                            <Card className="divide-y divide-border">
+                                {devices.map((device) => (
+                                    <div key={device.ulid} className="flex flex-wrap items-center gap-3 p-4">
+                                        <Smartphone className="size-5 text-muted-foreground" aria-hidden />
+                                        <div className="min-w-0 flex-1">
+                                            <p className="font-medium">{device.name}</p>
+                                            <p className="text-sm text-muted-foreground">
+                                                {device.registered_by && t('Registered by :name', { name: device.registered_by })}
+                                                {device.last_seen_at && ` · ${t('Last seen :time', { time: `${formatEventDate(device.last_seen_at, locale)} ${formatTime(device.last_seen_at, locale)}` })}`}
+                                            </p>
+                                        </div>
+                                        {device.revoked ? (
+                                            <Badge variant="destructive">{t('Revoked')}</Badge>
+                                        ) : (
+                                            canManage && (
+                                                <Button
+                                                    variant="outline"
+                                                    size="sm"
+                                                    onClick={() => confirm(t('Revoke ":name"? It will stop scanning right away.', { name: device.name })) && router.delete(route('organizer.scanner-devices.revoke', device.ulid), { preserveScroll: true })}
+                                                >
+                                                    {t('Revoke')}
+                                                </Button>
+                                            )
+                                        )}
                                     </div>
-                                    {device.revoked ? (
-                                        <Badge variant="destructive">{t('Revoked')}</Badge>
-                                    ) : (
-                                        canManage && (
-                                            <Button
-                                                variant="outline"
-                                                size="sm"
-                                                onClick={() => confirm(t('Revoke ":name"? It will stop scanning right away.', { name: device.name })) && router.delete(route('organizer.scanner-devices.revoke', device.ulid), { preserveScroll: true })}
-                                            >
-                                                {t('Revoke')}
-                                            </Button>
-                                        )
-                                    )}
-                                </div>
-                            ))}
-                        </Card>
-                    )}
-                </section>
+                                ))}
+                            </Card>
+                        )}
+                    </section>
+                )}
             </div>
         </OrganizerLayout>
     );

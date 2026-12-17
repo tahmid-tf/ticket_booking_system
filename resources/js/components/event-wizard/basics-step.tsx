@@ -82,7 +82,7 @@ export function BasicsStep({ event, categories, canManage = true }: EditorProps)
     const create = () => form.post(route('organizer.events.store'));
 
     return (
-        <fieldset disabled={!canManage} className="grid min-w-0 gap-6">
+        <fieldset disabled={!canManage} className="grid min-w-0 grid-cols-1 gap-6">
             <SectionCard title={t('The basics')} description={t('What is it, and why should people come?')}>
                 <Field label={t('Event title')} htmlFor="title" error={errors.title}>
                     <Input id="title" value={data.title} onChange={(e) => setData('title', e.target.value)} maxLength={120} placeholder={t('e.g. Dhaka Jazz Night 2027')} aria-invalid={!!errors.title} autoFocus={!event} />
@@ -117,15 +117,15 @@ export function BasicsStep({ event, categories, canManage = true }: EditorProps)
 
             {event && (
                 <>
-                    <SectionCard title={t('Cover image')} description={t('Shown on the event page, in search and when shared.')}>
-                        <CoverCropper eventUlid={event.ulid} coverUrl={event.cover_url} error={errors['cover' as keyof BasicsForm]} disabled={!canManage} />
+                    <SectionCard title={t('Cover image (optional)')} description={t('Shown on the event page, in search and when shared.')}>
+                        <CoverCropper eventUlid={event.ulid} coverUrl={event.cover_url} title={data.title} hue={categories.find((item) => item.id === Number(data.category_id))?.hue} error={errors['cover' as keyof BasicsForm]} disabled={!canManage} />
                     </SectionCard>
 
                     <SectionCard title={t('Description')}>
                         <Field label={t('Short summary')} htmlFor="summary" hint={t(':count characters left. Shown on event cards.', { count: 300 - data.summary.length })} error={errors.summary}>
                             <Input id="summary" value={data.summary} onChange={(e) => setData('summary', e.target.value)} maxLength={300} />
                         </Field>
-                        <Field label={t('Full description')} htmlFor="description" error={errors.description}>
+                        <Field label={t('Full description')} htmlFor="description" hint={t('At least 20 characters. Shown on the event page.')} error={errors.description}>
                             <RichTextEditor id="description" value={data.description} onChange={(html) => setData('description', html)} placeholder={t('Tell buyers what to expect: line-up, schedule, age limits, what to bring…')} invalid={!!errors.description} />
                         </Field>
                         <div className="grid gap-5 sm:grid-cols-2">

@@ -5,6 +5,7 @@ namespace Tests\Feature\Tickets;
 use App\Enums\MessageStatus;
 use App\Mail\TicketsMail;
 use App\Models\EmailLog;
+use App\Models\Event;
 use App\Models\SmsLog;
 use App\Support\Sms\SmsManager;
 use App\Support\Tickets\TicketDelivery;
@@ -45,6 +46,20 @@ class TicketDeliveryTest extends TestCase
         $mail->assertSeeInHtml($order->event->title);
         $mail->assertSeeInHtml($order->tickets()->first()->short_code);
         $this->assertStringStartsWith('%PDF', $mail->attachments()[0]->attachWith(fn ($path) => '', fn ($data) => $data()));
+    }
+
+    public function test_tickets_say_when_the_event_ends(): void
+    {
+        $event = new Event(['starts_at' => '2027-01-10 13:00:00', 'ends_at' => '2027-01-10 17:00:00']);
+
+        $this->assertSame('Sun, 10 Jan 2027 · 7:00 PM – 11:00 PM', $event->dateRange('D, j M Y'));
+
+        // 19:00 UTC is already the next day in Bangladesh.
+        $event->ends_at = '2027-01-10 19:00:00';
+        $this->assertSame('Sun, 10 Jan 2027 · 7:00 PM – Mon, 11 Jan 2027 · 1:00 AM', $event->dateRange('D, j M Y'));
+
+        $event->ends_at = null;
+        $this->assertSame('Sun, 10 Jan 2027 · 7:00 PM', $event->dateRange('D, j M Y'));
     }
 
     public function test_failed_sms_is_logged_and_retried(): void

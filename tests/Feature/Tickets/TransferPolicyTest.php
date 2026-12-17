@@ -34,6 +34,20 @@ class TransferPolicyTest extends TestCase
             ->where('tickets.0.transfer_blocked', 'The organizer has turned off transfers for this event.'));
     }
 
+    public function test_tickets_cannot_be_transferred_while_the_feature_is_off(): void
+    {
+        config(['features.ticket_transfers' => false]);
+        $ticket = $this->paidOrder()->tickets()->sole();
+        $this->provePhone();
+
+        $this->post(route('tickets.transfer', $ticket), ['name' => 'Salma Begum', 'phone' => '01812345678'])->assertNotFound();
+
+        $this->assertSame(TicketStatus::Valid, $ticket->fresh()->status);
+        $this->get(route('tickets.index'))->assertInertia(fn (Assert $page) => $page
+            ->where('tickets.0.can_transfer', false)
+            ->where('tickets.0.transfer_blocked', null));
+    }
+
     public function test_a_once_policy_allows_one_transfer_and_no_more(): void
     {
         $ticket = $this->paidOrder(eventAttributes: ['transfer_policy' => TransferPolicy::Once])->tickets()->sole();

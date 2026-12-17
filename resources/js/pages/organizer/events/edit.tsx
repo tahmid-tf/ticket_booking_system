@@ -1,8 +1,7 @@
 import { Head, Link } from '@inertiajs/react';
 import { Check } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { BasicsStep } from '@/components/event-wizard/basics-step';
-import { FeesStep } from '@/components/event-wizard/fees-step';
 import { PublishStep } from '@/components/event-wizard/publish-step';
 import { ScheduleStep } from '@/components/event-wizard/schedule-step';
 import { TicketsStep } from '@/components/event-wizard/tickets-step';
@@ -15,8 +14,7 @@ import { cn } from '@/lib/utils';
 const STEP_LABELS: Record<WizardStep, string> = {
     basics: 'Basics',
     schedule: 'When & where',
-    tickets: 'Tickets',
-    fees: 'Fees & payout',
+    tickets: 'Seats & prices',
     publish: 'Review & publish',
 };
 
@@ -24,11 +22,21 @@ function StepNav({ props }: { props: EditorProps }) {
     const { t } = useTrans();
     const { event, step, checklist } = props;
     const current = WIZARD_STEPS.indexOf(step);
+    const listRef = useRef<HTMLOListElement>(null);
+
+    useEffect(() => {
+        const list = listRef.current;
+        const active = list?.querySelector<HTMLElement>('[aria-current="step"]');
+
+        if (list && active) {
+            list.scrollLeft = active.offsetLeft - (list.clientWidth - active.offsetWidth) / 2;
+        }
+    }, [step]);
     const stepDone = (name: WizardStep) => event !== null && checklist.filter((item) => item.step === name).every((item) => item.done) && checklist.some((item) => item.step === name);
 
     return (
-        <nav aria-label={t('Event setup steps')}>
-            <ol className="flex gap-1 overflow-x-auto">
+        <nav aria-label={t('Event setup steps')} className="min-w-0">
+            <ol ref={listRef} className="relative flex gap-1 overflow-x-auto">
                 {WIZARD_STEPS.map((name, index) => {
                     const active = index === current;
                     const content = (
@@ -67,7 +75,7 @@ export default function EventEditor(props: EditorProps) {
     return (
         <>
             <Head title={event ? event.title : t('Create event')} />
-            <div className="mx-auto grid max-w-5xl gap-6">
+            <div className="mx-auto grid max-w-5xl grid-cols-1 gap-6">
                 <div className="flex flex-wrap items-center gap-3">
                     <h2 className="text-xl font-bold">{event ? event.title : t('Create an event')}</h2>
                     {event && <Badge variant={STATUS_BADGE[event.status]}>{t(STATUS_LABEL[event.status])}</Badge>}
@@ -81,7 +89,6 @@ export default function EventEditor(props: EditorProps) {
                 {step === 'basics' && <BasicsStep key={event?.ulid ?? 'new'} {...props} />}
                 {event && step === 'schedule' && <ScheduleStep {...props} event={event} />}
                 {event && step === 'tickets' && <TicketsStep {...props} event={event} />}
-                {event && step === 'fees' && <FeesStep {...props} event={event} />}
                 {event && step === 'publish' && <PublishStep {...props} event={event} />}
             </div>
         </>

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Organizer;
 
 use App\Enums\EventStatus;
 use App\Enums\OrderStatus;
+use App\Enums\OrganizationRole;
 use App\Enums\TicketStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Event;
@@ -32,6 +33,10 @@ class DashboardController extends Controller
     public function __invoke(Request $request, PayoutLedger $ledger): Response|RedirectResponse
     {
         $organization = $this->organization($request);
+
+        if ($request->user()->roleIn($organization) === OrganizationRole::Scanner) {
+            return redirect()->route('organizer.scanner-dashboard');
+        }
 
         if (! $request->user()->can('viewSales', $organization)) {
             return redirect()->route('organizer.check-in.index');
@@ -88,9 +93,10 @@ class DashboardController extends Controller
                 'sold' => (int) $event->sold,
                 'capacity' => (int) $event->capacity,
             ]),
+            'canAddCustomEntries' => $request->user()->can('addCustomEntries', $organization),
             'recentOrders' => Order::where('organization_id', $organization->id)
                 ->whereNotNull('paid_at')
-                ->with('event:id,title')
+                ->with(['event:id,title', 'enteredBy:id,name'])
                 ->withSum('items', 'quantity')
                 ->latest('paid_at')
                 ->limit(8)
@@ -102,7 +108,9 @@ class DashboardController extends Controller
                     'event' => $order->event->title,
                     'tickets' => (int) $order->items_sum_quantity,
                     'total' => $order->total,
-                    'gateway' => $order->gateway?->getLabel(),
+                    'gateway' => $order->paymentLabel(),
+                    'custom_entry' => $order->isCustomEntry(),
+                    'entered_by' => $order->enteredBy?->name,
                     'status' => $order->status->value,
                     'paid_at' => $order->paid_at->toIso8601String(),
                 ]),

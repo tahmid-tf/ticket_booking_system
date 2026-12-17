@@ -4,9 +4,12 @@ namespace App\Filament\Resources\Payouts;
 
 use App\Enums\PayoutStatus;
 use App\Filament\Concerns\RestrictedToFinanceAdmins;
+use App\Filament\Concerns\TranslatesModelLabels;
 use App\Filament\Resources\Payouts\Pages\ListPayouts;
 use App\Filament\Support\BillingFields;
 use App\Models\Payout;
+use App\Support\Audit\AuditTrail;
+use App\Support\Money;
 use App\Support\Payouts\PayoutException;
 use App\Support\Payouts\PayoutLedger;
 use BackedEnum;
@@ -26,13 +29,29 @@ use Filament\Tables\Table;
  */
 class PayoutResource extends Resource
 {
-    use RestrictedToFinanceAdmins;
+    use RestrictedToFinanceAdmins {
+        canAccess as financeCanAccess;
+    }
+    use TranslatesModelLabels;
+
+    /**
+     * Hidden until the admin money pages are switched on (features.admin_money).
+     */
+    public static function canAccess(): bool
+    {
+        return config('features.admin_money') && static::financeCanAccess();
+    }
 
     protected static ?string $model = Payout::class;
 
     protected static ?int $navigationSort = 1;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedBanknotes;
+
+    public static function getNavigationLabel(): string
+    {
+        return __('Payouts to send');
+    }
 
     public static function getNavigationBadge(): ?string
     {
@@ -87,6 +106,7 @@ class PayoutResource extends Resource
                         }
 
                         activity('payouts')->causedBy(auth()->user())->performedOn($record)->withProperties(['reference' => $data['reference']])->log('payout_paid');
+                        AuditTrail::record($record->organization, auth()->user(), 'admin.payout.paid', $record, ['amount' => Money::format($record->amount), 'reference' => $data['reference']], byAdmin: true);
                         Notification::make()->title(__('Payout recorded.'))->success()->send();
                     }),
                 Action::make('failed')
@@ -98,6 +118,7 @@ class PayoutResource extends Resource
                     ->action(function (Payout $record, array $data) {
                         app(PayoutLedger::class)->markFailed($record, $data['reason'], auth()->user());
                         activity('payouts')->causedBy(auth()->user())->performedOn($record)->withProperties(['reason' => $data['reason']])->log('payout_failed');
+                        AuditTrail::record($record->organization, auth()->user(), 'admin.payout.failed', $record, ['amount' => Money::format($record->amount), 'reason' => $data['reason']], byAdmin: true);
 
                         Notification::make()->title(__('Payout marked as failed. The money is available to the organizer again.'))->warning()->send();
                     }),

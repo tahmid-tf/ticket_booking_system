@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Organizer;
 
 use App\Enums\EventStatus;
+use App\Enums\OrganizationRole;
 use App\Enums\ScanResult;
 use App\Enums\TicketStatus;
 use App\Http\Controllers\Controller;
@@ -13,7 +14,9 @@ use App\Models\ScanLog;
 use App\Models\ScannerDevice;
 use App\Models\Ticket;
 use App\Models\TicketType;
+use App\Support\Scanning\CheckInDesk;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -35,6 +38,7 @@ class CheckInController extends Controller
         Gate::authorize('scanTickets', $organization);
 
         $events = $organization->events()
+            ->when($request->user()->roleIn($organization) === OrganizationRole::Scanner, fn ($query) => $query->whereHas('scanners', fn ($scanners) => $scanners->whereKey($request->user()->id)))
             ->whereIn('status', [EventStatus::Published, EventStatus::Ended])
             ->where('starts_at', '>=', now()->subDays(7))
             ->withCount([
@@ -52,35 +56,100 @@ class CheckInController extends Controller
                 'tickets_total' => (int) $event->tickets_total,
                 'checked_in' => (int) $event->checked_in,
             ]),
-            'devices' => $organization->scannerDevices()->with('user:id,name')->latest()->get()->map(fn (ScannerDevice $device) => [
+            'devices' => ! config('features.device_scanner') ? null : $organization->scannerDevices()->with('user:id,name')->latest()->get()->map(fn (ScannerDevice $device) => [
                 'ulid' => $device->ulid,
                 'name' => $device->name,
                 'registered_by' => $device->user?->name,
                 'last_seen_at' => $device->last_seen_at?->toIso8601String(),
                 'revoked' => $device->isRevoked(),
             ]),
-            'canManage' => $request->user()->can('manageEvents', $organization),
-            'scanUrl' => route('scan'),
+            'canManage' => $request->user()->can('manageGates', $organization),
+            'scanUrl' => config('features.device_scanner') && $request->user()->can('useScanner', $organization) ? route('scan') : null,
         ]);
     }
 
     public function show(Request $request, Event $event): Response
     {
-        $organization = $this->authorizeEvent($request, $event, 'scanTickets');
+        // Managers watch check-in without scanning anyone in.
+        $watchesOnly = $request->user()->can('viewOperations', $this->organization($request)) && ! $request->user()->can('scan', $event);
+        $organization = $this->authorizeEvent($request, $event, $watchesOnly ? 'viewOperations' : 'scanTickets');
 
         return Inertia::render('organizer/check-in/show', [
             'event' => ['ulid' => $event->ulid, 'title' => $event->title, 'starts_at' => $event->starts_at?->toIso8601String()],
-            'gates' => $event->gates()->orderBy('name')->get()->map(fn (EntryGate $gate) => ['id' => $gate->id, 'name' => $gate->name, 'ticket_type_ids' => $gate->ticket_type_ids]),
+            'gates' => config('features.gates') ? $event->gates()->orderBy('name')->get()->map(fn (EntryGate $gate) => ['id' => $gate->id, 'name' => $gate->name, 'ticket_type_ids' => $gate->ticket_type_ids]) : null,
             'ticketTypes' => $event->ticketTypes()->get(['id', 'name'])->map(fn (TicketType $type) => ['id' => $type->id, 'name' => $type->name]),
             'stats' => fn () => $this->stats($event),
-            'canManage' => $request->user()->can('manageEvents', $organization),
-            'scanUrl' => route('scan'),
+            'canManage' => $request->user()->can('manageGates', $organization),
+            'canScan' => ! $watchesOnly && $this->acceptsScans($event) && ! $event->hasEnded(),
+            'hasEnded' => $event->hasEnded(),
+            'watchesOnly' => $watchesOnly,
+            'scanUrl' => config('features.device_scanner') && ! $watchesOnly ? route('scan') : null,
         ]);
+    }
+
+    /**
+     * Check one person in, from a scanned code or a typed ticket number.
+     * A typed number first returns the ticket, for staff to confirm the person.
+     */
+    public function scan(Request $request, Event $event, CheckInDesk $desk): JsonResponse
+    {
+        $this->authorizeEvent($request, $event, 'scanTickets');
+        abort_unless($this->acceptsScans($event), 409);
+
+        $validated = $request->validate([
+            'code' => ['required', 'string', 'max:255'],
+            'confirmed' => ['boolean'],
+        ]);
+
+        $ticket = $event->hasEnded() ? null : $desk->findByNumber($event, $validated['code']);
+
+        if ($ticket !== null && ! ($validated['confirmed'] ?? false)) {
+            return response()->json([
+                'result' => 'confirm',
+                'ticket' => $this->scannedTicket($ticket, withContact: true),
+                'check_id' => $event->requires_id_check,
+            ]);
+        }
+
+        $log = $ticket !== null
+            ? $desk->confirm($event, $request->user(), $ticket)
+            : $desk->scan($event, $request->user(), $validated['code']);
+
+        return response()->json([
+            'result' => $log->result->value,
+            'ticket' => $log->ticket !== null && ! in_array($log->result, [ScanResult::WrongEvent, ScanResult::EventEnded], true) ? $this->scannedTicket($log->ticket, withContact: $log->result === ScanResult::AlreadyUsed) : null,
+            'check_id' => $event->requires_id_check,
+        ]);
+    }
+
+    private function acceptsScans(Event $event): bool
+    {
+        return in_array($event->status, [EventStatus::Published, EventStatus::Ended], true);
+    }
+
+    /**
+     * The holder's phone and email are only sent when staff have to work out who they are talking to.
+     *
+     * @return array{number: string|null, holder: string|null, type: string|null, seat: string|null, checked_in_at: string|null, phone: string|null, email: string|null}
+     */
+    private function scannedTicket(Ticket $ticket, bool $withContact): array
+    {
+        $ticket->loadMissing(['ticketType:id,name', 'seat:id,label']);
+
+        return [
+            'number' => $ticket->number,
+            'holder' => $ticket->holder_name,
+            'type' => $ticket->ticketType?->name,
+            'seat' => $ticket->seat?->label,
+            'checked_in_at' => $ticket->checked_in_at?->toIso8601String(),
+            'phone' => $withContact ? $ticket->holder_phone : null,
+            'email' => $withContact ? $ticket->holder_email : null,
+        ];
     }
 
     public function storeGate(Request $request, Event $event): RedirectResponse
     {
-        $this->authorizeEvent($request, $event, 'manageEvents');
+        $this->authorizeEvent($request, $event, 'manageGates');
 
         $event->gates()->create($this->gateAttributes($request, $event));
 
@@ -89,7 +158,7 @@ class CheckInController extends Controller
 
     public function updateGate(Request $request, Event $event, EntryGate $gate): RedirectResponse
     {
-        $this->authorizeEvent($request, $event, 'manageEvents');
+        $this->authorizeEvent($request, $event, 'manageGates');
         abort_unless($gate->event_id === $event->id, 404);
 
         $gate->update($this->gateAttributes($request, $event));
@@ -99,7 +168,7 @@ class CheckInController extends Controller
 
     public function destroyGate(Request $request, Event $event, EntryGate $gate): RedirectResponse
     {
-        $this->authorizeEvent($request, $event, 'manageEvents');
+        $this->authorizeEvent($request, $event, 'manageGates');
         abort_unless($gate->event_id === $event->id, 404);
 
         $gate->delete();
@@ -111,7 +180,7 @@ class CheckInController extends Controller
     {
         $organization = $this->organization($request);
         abort_unless($device->organization_id === $organization->id, 404);
-        Gate::authorize('manageEvents', $organization);
+        Gate::authorize('manageGates', $organization);
 
         $device->forceFill(['revoked_at' => now()])->save();
         $device->tokens()->delete();
@@ -152,14 +221,15 @@ class CheckInController extends Controller
             'by_gate' => $byGate->map(fn ($total, $gateId) => ['name' => $gateNames[$gateId] ?? __('Any gate'), 'count' => (int) $total])->sortByDesc('count')->values()->all(),
             'rate' => $this->entryRate($event),
             'recent' => ScanLog::where('event_id', $event->id)
-                ->with(['ticket:id,holder_name', 'gate:id,name', 'device:id,name'])
+                ->with(['ticket:id,number,holder_name', 'gate:id,name', 'device:id,name', 'user:id,name'])
                 ->latest('scanned_at')->latest('id')->limit(12)->get()
                 ->map(fn (ScanLog $log) => [
                     'ulid' => $log->ulid,
                     'result' => $log->result->value,
-                    'holder' => $log->ticket?->holder_name,
+                    'number' => $log->result === ScanResult::WrongEvent ? null : $log->ticket?->number,
+                    'holder' => $log->result === ScanResult::WrongEvent ? null : $log->ticket?->holder_name,
                     'gate' => $log->gate?->name,
-                    'device' => $log->device?->name,
+                    'device' => $log->device?->name ?? $log->user?->name,
                     'was_offline' => $log->was_offline,
                     'scanned_at' => $log->scanned_at->toIso8601String(),
                 ])->all(),
@@ -215,6 +285,10 @@ class CheckInController extends Controller
         $organization = $this->organization($request);
         abort_unless($event->organization_id === $organization->id, 404);
         Gate::authorize($ability, $organization);
+
+        if ($ability === 'scanTickets') {
+            Gate::authorize('scan', $event);
+        }
 
         return $organization;
     }

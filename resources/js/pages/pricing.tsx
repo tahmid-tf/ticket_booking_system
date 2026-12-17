@@ -7,7 +7,7 @@ import { Input, Label } from '@/components/ui/input';
 import { Badge, Card, Separator } from '@/components/ui/primitives';
 import { useTrans } from '@/hooks/use-trans';
 import PublicLayout from '@/layouts/public-layout';
-import { formatBps, planHighlights, type FeeInput, type FeeMode, type FeeResult, type PricingAddon, type PricingPlan, type TicketLine } from '@/lib/fees';
+import { formatBps, planHighlights, planRate, type FeeInput, type FeeMode, type FeeResult, type PricingAddon, type PricingPlan, type TicketLine } from '@/lib/fees';
 import { formatMoney } from '@/lib/money';
 import { cn } from '@/lib/utils';
 
@@ -82,6 +82,9 @@ export default function Pricing({ plans, addons, defaults, initial }: PricingPro
     const passOn = breakdown?.fee_mode === 'pass_on';
     const paidLines = breakdown?.lines.filter((line) => line.price > 0 && line.quantity > 0) ?? [];
 
+    const currentRate = breakdown ? planRate(t, { commission_bps: breakdown.rate_bps, per_ticket_fixed: breakdown.per_ticket_fixed }, money) : '';
+    const hasVolumeDiscounts = plans.some((p) => p.tiers.some((tier) => tier.commission_bps < p.commission_bps));
+
     const setPlanId = (slug: string) => setData('plan', slug);
     const setFeeMode = (mode: FeeMode) => setData('fee_mode', mode);
     const setTickets = (update: (current: TicketLine[]) => TicketLine[]) => setData('tickets', update(data.tickets));
@@ -114,7 +117,7 @@ export default function Pricing({ plans, addons, defaults, initial }: PricingPro
                                 {p.monthly_price > 0 && <span className="text-muted-foreground"> / {t('month')}</span>}
                             </p>
                             <p className="mt-1 text-sm text-muted-foreground">
-                                {t(':rate + :fixed per paid ticket', { rate: formatBps(p.commission_bps), fixed: money(p.per_ticket_fixed) })}
+                                {planRate(t, p, money)}
                             </p>
                             <ul className="mt-6 mb-6 flex-1 space-y-2.5 text-sm">
                                 {planHighlights(p, cardPlans[index - 1]).map(([key, replacements]) => (
@@ -135,11 +138,10 @@ export default function Pricing({ plans, addons, defaults, initial }: PricingPro
                         <div>
                             <p className="font-semibold">{t('Running a single event?')}</p>
                             <p className="text-sm text-muted-foreground">
-                                {t(':plan: :price once, then :rate + :fixed per paid ticket. No subscription.', {
+                                {t(':plan: :price once, then :rate. No subscription.', {
                                     plan: t(perEventPlan.name),
                                     price: money(perEventPlan.per_event_price ?? 0),
-                                    rate: formatBps(perEventPlan.commission_bps),
-                                    fixed: money(perEventPlan.per_ticket_fixed),
+                                    rate: planRate(t, perEventPlan, money),
                                 })}
                             </p>
                         </div>
@@ -152,7 +154,7 @@ export default function Pricing({ plans, addons, defaults, initial }: PricingPro
                 <section id="calculator" aria-labelledby="calc-heading" className="grid gap-8 lg:grid-cols-[1fr_24rem]">
                     <div>
                         <h2 id="calc-heading" className="text-2xl font-bold tracking-tight">{t('Fee calculator')}</h2>
-                        <p className="mt-1 text-muted-foreground">{t('Volume discounts apply automatically as your audience grows.')}</p>
+                        {hasVolumeDiscounts && <p className="mt-1 text-muted-foreground">{t('Volume discounts apply automatically as your audience grows.')}</p>}
 
                         <div className="mt-6 grid gap-2 sm:grid-cols-2 xl:grid-cols-4" role="radiogroup" aria-label={t('Plan')}>
                             {plans.map((p) => (
@@ -165,7 +167,7 @@ export default function Pricing({ plans, addons, defaults, initial }: PricingPro
                                     className={cn('rounded-xl border p-3 text-left text-sm', p.slug === planId ? 'border-primary bg-accent/50 ring-1 ring-primary' : 'hover:border-foreground/30')}
                                 >
                                     <span className="block font-semibold">{t(p.name)}</span>
-                                    <span className="text-muted-foreground">{formatBps(p.commission_bps)} + {money(p.per_ticket_fixed)}</span>
+                                    <span className="text-muted-foreground">{planRate(t, p, money)}</span>
                                 </button>
                             ))}
                         </div>
@@ -292,8 +294,8 @@ export default function Pricing({ plans, addons, defaults, initial }: PricingPro
                                             negative={!passOn}
                                             hint={
                                                 passOn
-                                                    ? t(':rate of the ticket price + :fixed per ticket, rounded so buyers pay whole taka. Paid by buyers.', { rate: formatBps(breakdown.rate_bps), fixed: money(breakdown.per_ticket_fixed) })
-                                                    : t(':rate of the ticket price + :fixed per ticket. Taken from your sales.', { rate: formatBps(breakdown.rate_bps), fixed: money(breakdown.per_ticket_fixed) })
+                                                    ? t(':rate, rounded so buyers pay whole taka. Paid by buyers.', { rate: currentRate })
+                                                    : t(':rate. Taken from your sales.', { rate: currentRate })
                                             }
                                             details={paidLines.map((line) => ({ label: line.name, working: `${money(line.commission_per_ticket)} × ${line.quantity.toLocaleString()} = ${money(line.commission_per_ticket * line.quantity)}` }))}
                                         />
@@ -301,7 +303,7 @@ export default function Pricing({ plans, addons, defaults, initial }: PricingPro
                                             label={t('Payment gateway fee')}
                                             value={money(breakdown.gateway_fee)}
                                             negative={!passOn}
-                                            hint={passOn ? t('Charged by bKash, EPS or card networks on what the buyer pays. Paid by buyers.') : t('Charged by bKash, EPS or card networks. Taken from your sales.')}
+                                            hint={passOn ? t('Charged by bKash, EPS or card networks on the ticket price. Paid by buyers.') : t('Charged by bKash, EPS or card networks. Taken from your sales.')}
                                             details={paidLines.map((line) => ({ label: line.name, working: `${money(line.gateway_per_ticket)} × ${line.quantity.toLocaleString()} = ${money(line.gateway_per_ticket * line.quantity)}` }))}
                                         />
                                         {breakdown.addons > 0 && (
@@ -399,7 +401,7 @@ export default function Pricing({ plans, addons, defaults, initial }: PricingPro
                             )}
                         </Card>
                         <p className="mt-3 px-1 text-xs text-muted-foreground">{t('Estimate only. Gateway fees depend on how buyers pay. Final fees are shown before you publish.')}</p>
-                        <Link href={route('organizer.dashboard')} className="mt-4 block">
+                        <Link href={route('organizer.register')} className="mt-4 block">
                             <Button className="w-full">{t('Start selling with :plan', { plan: t(plan?.name ?? '') })}</Button>
                         </Link>
                     </aside>

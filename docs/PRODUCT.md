@@ -36,11 +36,11 @@ Event types: concerts, comedy, festivals, workshops, conferences, university fes
 ## Plans & commission (seed values, editable in admin)
 | Plan | Monthly | Commission | Per ticket | Highlights |
 |---|---|---|---|---|
-| Free / Starter | ৳0 | 6% | ৳10 | Free events 0%, GA tickets, PWA scanner, payout T+5 |
-| Growth | ৳2,999 | 4% | ৳8 | Seat maps, promo codes, 500 SMS, 3 team members, T+3 |
-| Pro | ৳9,999 | 2.5% | ৳5 | Wallet passes, branding, waiting room, weekly payouts, API |
-| Enterprise | Custom | Negotiated | Negotiated | Managed service, on-site scanners & staff |
-| Pay-per-event | One-off by attendee band | Pro rate | — | One-time organizers |
+| Free / Starter | ৳0 | 0% | ৳50 | Free events 0%, GA tickets, PWA scanner, payout T+5 |
+| Growth | ৳2,999 | 0% | ৳50 | Seat maps, promo codes, 500 SMS, 3 team members, T+3 |
+| Pro | ৳9,999 | 0% | ৳50 | Wallet passes, branding, waiting room, weekly payouts, API |
+| Enterprise | Custom | 0% | ৳50 | Managed service, on-site scanners & staff |
+| Pay-per-event | ৳4,999 per event | 0% | ৳50 | One-time organizers |
 
 Levers: attendee-volume tiers, per-ticket fee cap, fee mode per event (**pass to buyer** or **absorb**).
 Add-ons: seat map, SMS, wallet passes, featured listing, printed tickets, scanner rental, on-site staff, waiting room.
@@ -49,10 +49,11 @@ Add-ons: seat map, SMS, wallet passes, featured listing, printed tickets, scanne
 ```
 gross            = Σ ticket_price × qty
 commission       = Σ min(price × tier_rate + per_ticket_fixed, per_ticket_cap) × qty
-gateway_fee      = by payment mix (bKash / EPS / Stripe rules)
+gateway_fee      = Σ ticket_price × 2.5% × qty   (same rate for every payment method; editable per method in admin)
 addons           = Σ add-on costs
 vat              = vat_rate (15%) × (commission + addons)
-buyer_pays       = price + per-ticket share of (commission + gateway_fee)   when fee_mode = pass_on
+buyer_pays       = price + gateway_fee + commission, rounded up to whole taka   when fee_mode = pass_on
+                   e.g. 500 + 12.50 + 50 = 562.50 → 563
 organizer_payout = gross − (absorb ? commission + gateway_fee : 0) − addons − vat
 ```
 

@@ -32,8 +32,9 @@ class FeeCalculator
     /**
      * @param  iterable<GatewayFeeRule>  $gatewayRules
      * @param  iterable<Addon>  $addons
+     * @param  bool  $gatewayOnTicketPrice  false for events published while buyers paid the gateway rate on the service charge too
      */
-    public function __construct(iterable $gatewayRules, iterable $addons, private int $vatBps)
+    public function __construct(iterable $gatewayRules, iterable $addons, private int $vatBps, private bool $gatewayOnTicketPrice = true)
     {
         $this->gatewayRules = collect($gatewayRules)->keyBy('method');
         $this->addons = collect($addons)->keyBy('slug');
@@ -138,13 +139,13 @@ class FeeCalculator
         }
 
         $charged = $ticket->price + $commission;
-        $gateway = $this->gatewayFee($charged, $paymentMix);
+        $gateway = $this->gatewayFee($this->gatewayOnTicketPrice ? $ticket->price : $charged, $paymentMix);
         $buyerPrice = $charged + $gateway;
 
         // Buyers see whole-taka prices; the rounding (under ৳1) goes to the platform fee.
         $rounded = (int) ceil($buyerPrice / 100) * 100;
 
-        return new TicketFees($ticket, $commission + ($rounded - $buyerPrice), $gateway, $rounded);
+        return new TicketFees($ticket, $commission + ($rounded - $buyerPrice), $gateway, $rounded, $rounded - $buyerPrice, $this->gatewayBps($paymentMix));
     }
 
     /**
@@ -162,6 +163,21 @@ class FeeCalculator
         }
 
         return intdiv($weighted * 2 + $totalShare, $totalShare * 2);
+    }
+
+    /**
+     * The gateway rate as one share of the ticket price, or null when it is not that
+     * simple: methods with different rates, fixed fees, or a fee on the service charge.
+     *
+     * @param  array<string, int>  $paymentMix
+     */
+    private function gatewayBps(array $paymentMix): ?int
+    {
+        $rules = $this->gatewayRules->only(array_keys($paymentMix));
+
+        return $this->gatewayOnTicketPrice && $rules->every(fn (GatewayFeeRule $rule) => $rule->fixed === 0 && $rule->percent_bps === $rules->first()->percent_bps)
+            ? $rules->first()->percent_bps
+            : null;
     }
 
     /**

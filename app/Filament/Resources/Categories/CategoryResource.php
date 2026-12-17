@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Categories;
 
 use App\Filament\Concerns\RestrictedToSupportAdmins;
+use App\Filament\Concerns\TranslatesModelLabels;
 use App\Filament\Resources\Categories\Pages\ManageCategories;
 use App\Models\Category;
 use BackedEnum;
@@ -19,6 +20,7 @@ use Filament\Tables\Table;
 class CategoryResource extends Resource
 {
     use RestrictedToSupportAdmins;
+    use TranslatesModelLabels;
 
     protected static ?string $model = Category::class;
 
@@ -28,7 +30,7 @@ class CategoryResource extends Resource
 
     public static function getNavigationGroup(): ?string
     {
-        return __('Catalogue');
+        return __('Site content');
     }
 
     public static function form(Schema $schema): Schema

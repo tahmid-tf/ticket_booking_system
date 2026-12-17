@@ -25,6 +25,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Inertia\Testing\AssertableInertia as Assert;
+use OpenSpout\Reader\XLSX\Reader;
 use Tests\TestCase;
 
 class AttendeesTest extends TestCase
@@ -35,7 +36,7 @@ class AttendeesTest extends TestCase
 
     private Event $event;
 
-    private User $manager;
+    private User $organizer;
 
     protected function setUp(): void
     {
@@ -43,8 +44,8 @@ class AttendeesTest extends TestCase
 
         $this->organization = Organization::factory()->onboarded()->verified()->create();
         $this->event = Event::factory()->published()->for($this->organization)->create(['title' => 'Jazz Night']);
-        $this->manager = User::factory()->create();
-        $this->organization->members()->attach($this->manager, ['role' => OrganizationRole::Manager]);
+        $this->organizer = User::factory()->create();
+        $this->organization->members()->attach($this->organizer, ['role' => OrganizationRole::Owner]);
 
         Addon::create(['slug' => 'sms', 'name' => 'SMS', 'pricing' => 'per_unit', 'price' => 50, 'unit_label' => 'message', 'is_active' => true]);
         TaxRule::create(['code' => 'vat', 'name' => 'VAT', 'rate_bps' => 1_500, 'effective_from' => now()->subYear()]);
@@ -55,10 +56,28 @@ class AttendeesTest extends TestCase
         $this->ticket(['holder_name' => 'Nusrat Jahan']);
         $this->ticket(['holder_name' => 'Karim Ahmed']);
 
-        $this->actingAs($this->manager)
+        $this->actingAs($this->organizer)
             ->get(route('organizer.attendees.index', ['event' => $this->event->ulid, 'search' => 'nusrat']))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page->has('tickets.data', 1)->where('tickets.data.0.holder', 'Nusrat Jahan'));
+    }
+
+    public function test_the_list_shows_who_is_checked_in_and_who_is_not(): void
+    {
+        $this->ticket(['holder_name' => 'Inside', 'status' => TicketStatus::Used, 'checked_in_at' => now()]);
+        $this->ticket(['holder_name' => 'Waiting']);
+        $this->ticket(['holder_name' => 'Waiting too']);
+        $this->ticket(['holder_name' => 'Refunded', 'status' => TicketStatus::Void]);
+
+        $this->actingAs($this->organizer)
+            ->get(route('organizer.attendees.index', ['status' => 'valid']))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('checkIns', ['checked_in' => 1, 'not_checked_in' => 2])
+                ->has('tickets.data', 2)
+                ->where('tickets.data.0.holder', 'Waiting'));
+
+        $this->get(route('organizer.attendees.index', ['status' => 'used']))
+            ->assertInertia(fn (Assert $page) => $page->has('tickets.data', 1)->where('tickets.data.0.holder', 'Inside'));
     }
 
     public function test_the_csv_export_includes_answers_and_neutralises_formulas(): void
@@ -67,11 +86,44 @@ class AttendeesTest extends TestCase
         $question = $this->event->questions()->create(['label' => 'T-shirt size', 'type' => 'text', 'is_required' => false, 'per_attendee' => true, 'sort_order' => 0]);
         AttendeeAnswer::create(['order_id' => $ticket->order_id, 'ticket_id' => $ticket->id, 'event_question_id' => $question->id, 'answer' => 'XL']);
 
-        $csv = $this->actingAs($this->manager)->get(route('organizer.attendees.export', $this->event->ulid))->assertOk()->streamedContent();
+        $csv = $this->actingAs($this->organizer)->get(route('organizer.attendees.export', $this->event->ulid))->assertOk()->streamedContent();
 
         $this->assertStringContainsString('T-shirt size', $csv);
         $this->assertStringContainsString('XL', $csv);
         $this->assertStringContainsString("'=HYPERLINK", $csv);
+    }
+
+    public function test_the_excel_export_follows_the_filter_and_keeps_every_cell_as_text(): void
+    {
+        $this->ticket(['holder_name' => '=HYPERLINK("http://evil")', 'holder_phone' => '+8801711111111']);
+        $this->ticket(['holder_name' => 'Inside', 'status' => TicketStatus::Used, 'checked_in_at' => now()]);
+
+        $content = $this->actingAs($this->organizer)
+            ->get(route('organizer.attendees.export-excel', ['event' => $this->event->ulid, 'status' => 'valid']))
+            ->assertOk()
+            ->assertDownload()
+            ->streamedContent();
+
+        $path = tempnam(sys_get_temp_dir(), 'attendees');
+        file_put_contents($path, $content);
+        $reader = new Reader;
+        $reader->open($path);
+        $rows = [];
+        foreach ($reader->getSheetIterator() as $sheet) {
+            foreach ($sheet->getRowIterator() as $row) {
+                $rows[] = $row;
+            }
+        }
+        $reader->close();
+        $sheetXml = file_get_contents('zip://'.$path.'#xl/worksheets/sheet1.xml');
+        unlink($path);
+
+        $this->assertCount(2, $rows);
+        $this->assertStringContainsString('HYPERLINK', $sheetXml);
+        $this->assertStringNotContainsString('<f>', $sheetXml);
+        $this->assertSame('=HYPERLINK("http://evil")', $rows[1]->toArray()[0]);
+        $this->assertSame('+8801711111111', $rows[1]->toArray()[1]);
+        $this->assertSame('Not checked in', $rows[1]->toArray()[7]);
     }
 
     public function test_gate_staff_cannot_export_attendees(): void
@@ -80,6 +132,7 @@ class AttendeesTest extends TestCase
         $this->organization->members()->attach($scanner, ['role' => OrganizationRole::Scanner]);
 
         $this->actingAs($scanner)->get(route('organizer.attendees.export', $this->event->ulid))->assertForbidden();
+        $this->get(route('organizer.attendees.export-excel', $this->event->ulid))->assertForbidden();
     }
 
     public function test_an_sms_quote_counts_unique_phones_parts_allowance_and_vat(): void
@@ -90,7 +143,7 @@ class AttendeesTest extends TestCase
         $this->ticket(['holder_phone' => '+8801722222222']);
         $this->ticket(['holder_phone' => '+8801733333333', 'status' => TicketStatus::Void]);
 
-        $this->actingAs($this->manager)
+        $this->actingAs($this->organizer)
             ->postJson(route('organizer.attendees.quote', $this->event->ulid), ['channel' => 'sms', 'audience' => 'all', 'body' => str_repeat('a', 161)])
             ->assertOk()
             ->assertJson(['recipients' => 2, 'segments' => 2, 'messages' => 4, 'free_messages' => 1, 'cost' => 150, 'vat' => 23, 'total' => 173]);
@@ -102,7 +155,7 @@ class AttendeesTest extends TestCase
         $this->ticket(['holder_phone' => '+8801722222222']);
         $this->settledMoney(100_000);
 
-        $this->actingAs($this->manager)
+        $this->actingAs($this->organizer)
             ->post(route('organizer.attendees.message', $this->event->ulid), ['channel' => 'sms', 'audience' => 'all', 'body' => 'Gates open at 6pm'])
             ->assertSessionHasNoErrors();
 
@@ -117,7 +170,7 @@ class AttendeesTest extends TestCase
     {
         $this->ticket(['holder_phone' => '+8801711111111']);
 
-        $this->actingAs($this->manager)
+        $this->actingAs($this->organizer)
             ->post(route('organizer.attendees.message', $this->event->ulid), ['channel' => 'sms', 'audience' => 'all', 'body' => 'Hello'])
             ->assertSessionHasErrors('body');
 
@@ -131,7 +184,7 @@ class AttendeesTest extends TestCase
         $this->ticket(['holder_email' => 'waiting@example.com']);
         $this->ticket(['holder_email' => 'inside@example.com', 'status' => TicketStatus::Used]);
 
-        $this->actingAs($this->manager)
+        $this->actingAs($this->organizer)
             ->post(route('organizer.attendees.message', $this->event->ulid), ['channel' => 'email', 'audience' => 'not_checked_in', 'subject' => 'Parking', 'body' => 'Use gate B'])
             ->assertSessionHasNoErrors();
 

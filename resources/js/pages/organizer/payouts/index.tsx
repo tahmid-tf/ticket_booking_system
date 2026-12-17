@@ -1,6 +1,7 @@
 import { Head, useForm } from '@inertiajs/react';
 import { Banknote, Clock, Download, Landmark, Wallet } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
+import { PayoutAccountDialog, type DefaultPayoutAccount } from '@/components/organizer/payout-account-dialog';
 import { MoneyStatusBadge } from '@/components/organizer/status-badges';
 import { Button } from '@/components/ui/button';
 import { Field, Input, NativeSelect } from '@/components/ui/input';
@@ -16,6 +17,8 @@ interface Props {
     summary: { balance: number; held: number; in_payout: number; available: number };
     schedule: { delay_days: number; weekly: boolean; reserve_percent: number; minimum: number };
     accounts: { id: number; label: string }[];
+    defaultAccount: DefaultPayoutAccount | null;
+    accountNameSuggestion: string;
     hasOpenRequest: boolean;
     settlements: { ulid: string; event: string | null; period_end: string; gross: number; deductions: number; net: number; status: string }[];
     payouts: { ulid: string; amount: number; account: string | null; status: string; reference: string | null; failure_reason: string | null; requested: boolean; created_at: string; paid_at: string | null }[];
@@ -56,9 +59,10 @@ function RequestPayoutDialog({ summary, schedule, accounts, open, onOpenChange }
     );
 }
 
-export default function PayoutsIndex({ summary, schedule, accounts, hasOpenRequest, settlements, payouts, ledger }: Props) {
+export default function PayoutsIndex({ summary, schedule, accounts, defaultAccount, accountNameSuggestion, hasOpenRequest, settlements, payouts, ledger }: Props) {
     const { t, locale } = useTrans();
     const [requesting, setRequesting] = useState(false);
+    const [editingAccount, setEditingAccount] = useState(false);
     const money = (paisa: number) => formatMoney(paisa, { locale });
     const canRequest = accounts.length > 0 && !hasOpenRequest && summary.available >= schedule.minimum;
     const ledgerLabel: Record<string, string> = {
@@ -92,16 +96,25 @@ export default function PayoutsIndex({ summary, schedule, accounts, hasOpenReque
                                 : t('Each event settles :days days after it ends. We send the payout once our finance team approves it.', { days: schedule.delay_days })}
                         </p>
                         <p className="mt-1 text-muted-foreground">
-                            {accounts.length === 0
-                                ? t('Add and verify a payout account in onboarding to receive money.')
+                            {defaultAccount === null
+                                ? t('Add a payout account to receive money.')
                                 : hasOpenRequest
                                   ? t('Your payout request is being processed.')
-                                  : t('Payouts go to your verified bank account or bKash.')}
+                                  : defaultAccount.verified
+                                    ? t('Payouts go to :account.', { account: defaultAccount.display_hint })
+                                    : t('We are checking your payout account :account.', { account: defaultAccount.display_hint })}
                         </p>
                     </div>
-                    <Button disabled={!canRequest} onClick={() => setRequesting(true)}>
-                        <Banknote /> {t('Request payout')}
-                    </Button>
+                    <div className="flex flex-wrap gap-2">
+                        <Button variant={defaultAccount ? 'outline' : 'default'} onClick={() => setEditingAccount(true)}>
+                            <Landmark /> {defaultAccount ? t('Change payout account') : t('Add payout account')}
+                        </Button>
+                        {defaultAccount && (
+                            <Button disabled={!canRequest} onClick={() => setRequesting(true)}>
+                                <Banknote /> {t('Request payout')}
+                            </Button>
+                        )}
+                    </div>
                 </Card>
 
                 <Card className="overflow-hidden">
@@ -199,6 +212,7 @@ export default function PayoutsIndex({ summary, schedule, accounts, hasOpenReque
                 </div>
             </div>
 
+            <PayoutAccountDialog account={defaultAccount} accountNameSuggestion={accountNameSuggestion} open={editingAccount} onOpenChange={setEditingAccount} />
             {canRequest && <RequestPayoutDialog summary={summary} schedule={schedule} accounts={accounts} open={requesting} onOpenChange={setRequesting} />}
         </OrganizerLayout>
     );

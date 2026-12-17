@@ -1,5 +1,4 @@
 @php
-    $tz = config('brand.display_timezone');
     $primary = config('brand.colors.primary');
 @endphp
 <!DOCTYPE html>
@@ -22,7 +21,7 @@
                         </h1>
                         <div style="font-size:15px;">{{ $event->title }}</div>
                         <div style="font-size:14px;opacity:.9;margin-top:4px;">
-                            {{ $event->starts_at->timezone($tz)->format('D, j M Y · g:i A') }}
+                            {{ $event->dateRange('D, j M Y') }}
                             @if (! $event->is_online && $event->venue) · {{ $event->venue->name }} @endif
                         </div>
                     </td>
@@ -33,7 +32,7 @@
                             @foreach ($tickets as $ticket)
                                 <tr>
                                     <td style="padding:10px 0;border-bottom:1px solid #f4f4f5;font-size:14px;">
-                                        <strong>{{ $ticket->ticketType->name }}</strong>
+                                        <strong>{{ $ticket->number }}</strong> · {{ $ticket->ticketType->name }}
                                         @if ($ticket->seat) · {{ __('Seat') }} {{ $ticket->seat->label }} @endif
                                         <div style="color:#71717a;font-size:13px;">{{ $ticket->holder_name }}</div>
                                     </td>
@@ -50,7 +49,7 @@
                 </tr>
                 <tr>
                     <td style="padding:16px 28px 28px;font-size:13px;color:#52525b;line-height:1.6;">
-                        {{ __('Your printable tickets are attached as a PDF. Show the QR code or barcode on your phone or on paper at the gate. Each code works once, so please do not share it.') }}
+                        {{ $event->rotating_qr ? __('Open your tickets on your phone at the gate: the QR code there changes every 30 seconds, so printouts and screenshots will not work. Please do not share your ticket link.') : __('Your printable tickets are attached as a PDF. Show the QR code or barcode on your phone or on paper at the gate. Each code works once, so please do not share it.') }}
                         <div style="margin-top:12px;color:#a1a1aa;font-size:12px;">{{ __('Order :reference', ['reference' => $reference]) }} · {{ config('brand.support.email') }}</div>
                     </td>
                 </tr>

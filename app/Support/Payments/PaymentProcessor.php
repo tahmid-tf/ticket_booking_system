@@ -11,6 +11,7 @@ use App\Support\Checkout\CheckoutException;
 use App\Support\Checkout\Inventory;
 use App\Support\Checkout\OrderFulfiller;
 use App\Support\Checkout\Refunds;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -35,6 +36,7 @@ class PaymentProcessor
             throw new CheckoutException(__('Your tickets are no longer held. Please choose them again.'));
         }
 
+        $this->ensureTicketsCanBeIssued($order);
         $this->inventory->extendForPayment($order);
 
         $payment = Payment::create([
@@ -59,6 +61,24 @@ class PaymentProcessor
         $order->update(['gateway' => $gateway]);
 
         return $session;
+    }
+
+    /**
+     * Never take money for an event whose tickets cannot be signed, e.g. when its
+     * secret was saved with another APP_KEY.
+     */
+    private function ensureTicketsCanBeIssued(Order $order): void
+    {
+        try {
+            $secret = $order->event->ticket_secret;
+        } catch (DecryptException $exception) {
+            report($exception);
+            $secret = null;
+        }
+
+        if (blank($secret)) {
+            throw new CheckoutException(__('This event cannot sell tickets right now. You have not been charged. Please contact the organizer.'));
+        }
     }
 
     /**

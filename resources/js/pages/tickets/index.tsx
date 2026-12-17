@@ -1,11 +1,12 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
-import { Download, Phone, Send, Smartphone, Ticket, Wallet, WifiOff } from 'lucide-react';
-import { useState, type FormEvent, type ReactNode } from 'react';
-import { TicketPass, type TicketPassData } from '@/components/ticket-pass';
+import { Download, Phone, RotateCcw, Send, Smartphone, Ticket, Wallet } from 'lucide-react';
+import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { type TicketPassData } from '@/components/ticket-pass';
+import { TicketPager } from '@/components/ticket-pager';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/input';
 import { Dialog, DialogContent, Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/overlay';
-import { Card, EmptyState } from '@/components/ui/primitives';
+import { Badge, Card, EmptyState } from '@/components/ui/primitives';
 import { useTrans } from '@/hooks/use-trans';
 import PublicLayout from '@/layouts/public-layout';
 import { formatEventDate } from '@/lib/dates';
@@ -140,7 +141,7 @@ function TicketActions({ ticket }: { ticket: TicketPassData }) {
     const actionClass = cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'h-auto flex-col gap-1 py-3 text-xs');
 
     return (
-        <div className="mx-auto mt-4 grid max-w-sm grid-cols-3 gap-2">
+        <div className={cn('mx-auto mt-4 grid max-w-sm gap-2', ticket.links.apple || ticket.links.google || ticket.can_transfer ? 'grid-cols-3' : 'grid-cols-2')}>
             {ticket.links.apple && (
                 <a href={ticket.links.apple} className={actionClass}>
                     <Wallet /> {t('Apple Wallet')}
@@ -170,35 +171,51 @@ function TicketActions({ ticket }: { ticket: TicketPassData }) {
     );
 }
 
+/**
+ * One card per event on the left; that event's tickets one at a time on the right.
+ */
 function TicketList({ tickets }: { tickets: TicketPassData[] }) {
     const { t, locale } = useTrans();
-    const [activeUlid, setActiveUlid] = useState(tickets[0]?.ulid);
-    const active = tickets.find((ticket) => ticket.ulid === activeUlid) ?? tickets[0];
+    const events = useMemo(() => {
+        const grouped = new Map<string, TicketPassData[]>();
+        tickets.forEach((ticket) => grouped.set(ticket.event_slug, [...(grouped.get(ticket.event_slug) ?? []), ticket]));
+
+        return [...grouped.entries()].map(([slug, items]) => ({ slug, tickets: items }));
+    }, [tickets]);
+    const [activeSlug, setActiveSlug] = useState(events[0]?.slug);
+    const active = events.find((event) => event.slug === activeSlug) ?? events[0];
 
     return (
-        <div className="grid gap-8 lg:grid-cols-[18rem_1fr]">
-            <ul className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] lg:mx-0 lg:flex-col lg:px-0">
-                {tickets.map((ticket) => (
-                    <li key={ticket.ulid} className="w-64 shrink-0 lg:w-auto">
-                        <button
-                            type="button"
-                            onClick={() => setActiveUlid(ticket.ulid)}
-                            className={cn('w-full rounded-xl border p-4 text-left transition-colors', ticket.ulid === active.ulid ? 'border-primary bg-accent/50' : 'hover:bg-muted/50')}
-                            aria-pressed={ticket.ulid === active.ulid}
-                        >
-                            <p className="line-clamp-1 font-semibold">{ticket.event_title}</p>
-                            <p className="text-sm text-muted-foreground">
-                                {formatEventDate(ticket.starts_at, locale)} · {ticket.ticket_type}
-                                {ticket.seat ? ` · ${t('Seat')} ${ticket.seat}` : ''}
-                            </p>
-                        </button>
-                    </li>
-                ))}
-            </ul>
+        <div className="grid gap-6 lg:grid-cols-[18rem_1fr] lg:gap-8">
+            {events.length > 1 && (
+                <ul className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] lg:mx-0 lg:flex-col lg:px-0">
+                    {events.map((event) => {
+                        const first = event.tickets[0];
+                        const used = event.tickets.filter((ticket) => ticket.status === 'used').length;
 
-            <div>
-                <TicketPass ticket={active} />
-                {!active.is_past && <TicketActions ticket={active} />}
+                        return (
+                            <li key={event.slug} className="w-64 shrink-0 lg:w-auto">
+                                <button
+                                    type="button"
+                                    onClick={() => setActiveSlug(event.slug)}
+                                    className={cn('w-full rounded-xl border p-4 text-left transition-colors', event.slug === active.slug ? 'border-primary bg-accent/50' : 'hover:bg-muted/50')}
+                                    aria-pressed={event.slug === active.slug}
+                                >
+                                    <p className="line-clamp-1 font-semibold">{first.event_title}</p>
+                                    <p className="text-sm text-muted-foreground">{formatEventDate(first.starts_at, locale)}</p>
+                                    <div className="mt-2 flex flex-wrap gap-1.5">
+                                        <Badge variant="outline">{t(':count tickets', { count: event.tickets.length })}</Badge>
+                                        {used > 0 && <Badge variant="success">{t(':count checked in', { count: used })}</Badge>}
+                                    </div>
+                                </button>
+                            </li>
+                        );
+                    })}
+                </ul>
+            )}
+
+            <div className={cn(events.length === 1 && 'lg:col-span-2')}>
+                <TicketPager tickets={active.tickets} renderBelow={(ticket) => !ticket.is_past && <TicketActions ticket={ticket} />} />
             </div>
         </div>
     );
@@ -214,10 +231,14 @@ export default function TicketsIndex({ tickets, phones, lookupPhone }: TicketsPr
             <Head title={t('My tickets')} />
 
             <div className="mx-auto max-w-5xl px-4 py-8">
-                <h1 className="text-2xl font-bold tracking-tight">{t('My tickets')}</h1>
-                <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
-                    <WifiOff className="size-4" aria-hidden /> {t('Open this page once online and your tickets keep working without internet.')}
-                </p>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                    <h1 className="text-2xl font-bold tracking-tight">{t('My tickets')}</h1>
+                    {(tickets.length > 0 || phones.length > 0) && (
+                        <Button variant="outline" size="sm" onClick={() => router.delete(route('tickets.clear'))} title={t('Hide these tickets and look up a number again')}>
+                            <RotateCcw /> {t('Refresh')}
+                        </Button>
+                    )}
+                </div>
 
                 {tickets.length === 0 && phones.length === 0 ? (
                     <div className="mt-8">

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\DeletionRequestStatus;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentGateway;
 use App\Models\Concerns\HasPublicUlid;
@@ -17,7 +18,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Str;
 
 #[Fillable([
-    'reference', 'event_id', 'organization_id', 'user_id', 'buyer_name', 'buyer_email', 'buyer_phone', 'status',
+    'reference', 'event_id', 'organization_id', 'user_id', 'entered_by_id', 'remarks', 'entered_at', 'buyer_name', 'buyer_email', 'buyer_phone', 'status',
     'subtotal', 'discount', 'platform_fee', 'gateway_fee', 'vat', 'total', 'organizer_net', 'fee_snapshot', 'checkout_data', 'failure_reason',
     'promo_code_id', 'gateway', 'idempotency_key', 'locale', 'ip_address', 'paid_at', 'expires_at',
 ])]
@@ -69,6 +70,7 @@ class Order extends Model
             'checkout_data' => 'array',
             'paid_at' => 'datetime',
             'expires_at' => 'datetime',
+            'entered_at' => 'datetime',
         ];
     }
 
@@ -97,6 +99,30 @@ class Order extends Model
     }
 
     /**
+     * The organizer team member who added this order as a custom entry.
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function enteredBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'entered_by_id');
+    }
+
+    public function isCustomEntry(): bool
+    {
+        return $this->entered_at !== null;
+    }
+
+    /**
+     * How the order was paid, as organizers see it: "Custom entry" for orders
+     * added by hand, otherwise the payment gateway.
+     */
+    public function paymentLabel(): ?string
+    {
+        return $this->isCustomEntry() ? __('Custom entry') : $this->gateway?->getLabel();
+    }
+
+    /**
      * @return BelongsTo<PromoCode, $this>
      */
     public function promoCode(): BelongsTo
@@ -118,6 +144,24 @@ class Order extends Model
     public function tickets(): HasMany
     {
         return $this->hasMany(Ticket::class);
+    }
+
+    /**
+     * Deletion requests from managers that no owner has answered yet.
+     *
+     * @return HasMany<TicketDeletionRequest, $this>
+     */
+    public function pendingDeletionRequests(): HasMany
+    {
+        return $this->hasMany(TicketDeletionRequest::class)->where('status', DeletionRequestStatus::Pending);
+    }
+
+    /**
+     * @return HasMany<TicketDeletion, $this>
+     */
+    public function ticketDeletions(): HasMany
+    {
+        return $this->hasMany(TicketDeletion::class);
     }
 
     /**

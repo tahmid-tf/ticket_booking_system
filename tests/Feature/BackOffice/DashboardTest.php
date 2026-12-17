@@ -48,9 +48,23 @@ class DashboardTest extends TestCase
                 ->has('recentOrders', 3));
     }
 
+    public function test_payouts_and_billing_are_hidden_when_switched_off(): void
+    {
+        config(['features.organizer_payouts' => false, 'features.organizer_billing' => false]);
+        $this->actingAs($this->member(OrganizationRole::Owner));
+
+        $this->get(route('organizer.dashboard'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('organization.features', ['payouts' => false, 'billing' => false]));
+        $this->get(route('organizer.payouts.index'))->assertNotFound();
+        $this->post(route('organizer.payouts.store'))->assertNotFound();
+        $this->get(route('organizer.billing'))->assertNotFound();
+        $this->post(route('organizer.billing.plan'), ['plan' => 'growth'])->assertNotFound();
+    }
+
     public function test_gate_staff_land_on_check_in(): void
     {
-        $this->actingAs($this->member(OrganizationRole::Scanner))->get(route('organizer.dashboard'))->assertRedirect(route('organizer.check-in.index'));
+        $this->actingAs($this->member(OrganizationRole::Scanner))->get(route('organizer.dashboard'))->assertRedirect(route('organizer.scanner-dashboard'));
     }
 
     private function paidOrder(Event $event, int $total, int $quantity, string $paidAt, OrderStatus $status = OrderStatus::Paid): void

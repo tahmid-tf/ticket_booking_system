@@ -12,7 +12,9 @@ use App\Models\Organization;
 use App\Models\Ticket;
 use App\Support\Messaging\AttendeeMessenger;
 use App\Support\Payouts\PayoutException;
+use Generator;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -22,10 +24,16 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use OpenSpout\Common\Entity\Cell\StringCell;
+use OpenSpout\Common\Entity\Row;
+use OpenSpout\Common\Entity\Style\Style;
+use OpenSpout\Writer\XLSX\Entity\SheetView;
+use OpenSpout\Writer\XLSX\Options;
+use OpenSpout\Writer\XLSX\Writer;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * Ticket holders per event: search, CSV export and messaging.
+ * Ticket holders per event: search, CSV and Excel export, and messaging.
  */
 class AttendeeController extends Controller
 {
@@ -56,7 +64,7 @@ class AttendeeController extends Controller
                     'email' => $ticket->holder_email,
                     'type' => $ticket->ticketType?->name,
                     'seat' => $ticket->seat?->label,
-                    'short_code' => $ticket->short_code,
+                    'number' => $ticket->number,
                     'status' => $ticket->status->value,
                     'checked_in_at' => $ticket->checked_in_at?->toIso8601String(),
                     'order' => $ticket->order ? ['ulid' => $ticket->order->ulid, 'reference' => $ticket->order->reference] : null,
@@ -68,7 +76,8 @@ class AttendeeController extends Controller
             'event' => $event ? ['ulid' => $event->ulid, 'title' => $event->title] : null,
             'filters' => ['search' => $filters['search'], 'status' => $filters['status'], 'event' => $event?->ulid ?? ''],
             'tickets' => $tickets,
-            'canMessage' => $event !== null && $request->user()->can('manageEvents', $organization),
+            'checkIns' => $event ? $this->checkIns($event) : null,
+            'canMessage' => $event !== null && $request->user()->can('messageAttendees', $organization),
             'messages' => $event ? AttendeeMessage::where('event_id', $event->id)->with('user:id,name')->latest('id')->limit(10)->get()->map(fn (AttendeeMessage $message) => [
                 'ulid' => $message->ulid,
                 'channel' => $message->channel,
@@ -85,13 +94,23 @@ class AttendeeController extends Controller
         ]);
     }
 
+    /**
+     * How many of the event's usable tickets are inside and how many are still to come.
+     *
+     * @return array{checked_in: int, not_checked_in: int}
+     */
+    private function checkIns(Event $event): array
+    {
+        $counts = Ticket::where('event_id', $event->id)->toBase()->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status');
+
+        return ['checked_in' => (int) ($counts[TicketStatus::Used->value] ?? 0), 'not_checked_in' => (int) ($counts[TicketStatus::Valid->value] ?? 0)];
+    }
+
     public function export(Request $request, Event $event): StreamedResponse
     {
         $this->authorizeEvent($request, $event, 'viewSales');
         $filters = $this->filters($request);
-
-        $questions = $event->questions()->orderBy('sort_order')->get(['id', 'label']);
-        $filename = Str::slug($event->title).'-attendees-'.now(config('brand.display_timezone'))->format('Y-m-d').'.csv';
+        $questions = $this->exportQuestions($event);
 
         activity('attendees')->causedBy($request->user())->performedOn($event)->log('attendees_exported');
 
@@ -99,40 +118,111 @@ class AttendeeController extends Controller
             $out = fopen('php://output', 'w');
             // Excel needs the BOM to read Bangla names as UTF-8.
             fwrite($out, "\xEF\xBB\xBF");
-            fputcsv($out, [__('Name'), __('Phone'), __('Email'), __('Ticket type'), __('Seat'), __('Ticket code'), __('Status'), __('Checked in at'), __('Order'), ...$questions->pluck('label')->all()]);
+            fputcsv($out, $this->exportHeadings($questions));
 
-            $this->query($event, $filters)
-                ->with(['ticketType:id,name', 'seat:id,label', 'order:id,reference'])
-                ->orderBy('id')
-                ->chunk(500, function ($tickets) use ($out, $questions) {
-                    $answers = AttendeeAnswer::whereIn('order_id', $tickets->pluck('order_id')->unique())->get();
-
-                    foreach ($tickets as $ticket) {
-                        fputcsv($out, [
-                            self::safeCell($ticket->holder_name),
-                            self::safeCell($ticket->holder_phone),
-                            self::safeCell($ticket->holder_email),
-                            self::safeCell($ticket->ticketType?->name),
-                            self::safeCell($ticket->seat?->label),
-                            $ticket->short_code,
-                            $ticket->status->value,
-                            $ticket->checked_in_at?->timezone(config('brand.display_timezone'))->format('Y-m-d H:i'),
-                            $ticket->order?->reference,
-                            ...$questions->map(fn (EventQuestion $question) => self::safeCell(
-                                $answers->first(fn (AttendeeAnswer $answer) => $answer->event_question_id === $question->id && $answer->ticket_id === $ticket->id)?->answer
-                                    ?? $answers->first(fn (AttendeeAnswer $answer) => $answer->event_question_id === $question->id && $answer->order_id === $ticket->order_id && $answer->ticket_id === null)?->answer,
-                            ))->all(),
-                        ]);
-                    }
-                });
+            foreach ($this->exportRows($event, $filters, $questions) as $row) {
+                fputcsv($out, array_map(self::safeCell(...), $row));
+            }
 
             fclose($out);
-        }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
+        }, $this->exportFilename($event, 'csv'), ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    public function exportExcel(Request $request, Event $event): StreamedResponse
+    {
+        $this->authorizeEvent($request, $event, 'viewSales');
+        $filters = $this->filters($request);
+        $questions = $this->exportQuestions($event);
+
+        activity('attendees')->causedBy($request->user())->performedOn($event)->log('attendees_exported');
+
+        return response()->streamDownload(function () use ($event, $filters, $questions) {
+            $headings = $this->exportHeadings($questions);
+            $options = new Options;
+            $options->setColumnWidth(22, ...range(1, count($headings)));
+
+            $writer = new Writer($options);
+            $writer->openToFile('php://output');
+            $writer->getCurrentSheet()->setSheetView((new SheetView)->setFreezeRow(2));
+            $writer->addRow(self::excelRow($headings, (new Style)->setFontBold()));
+
+            foreach ($this->exportRows($event, $filters, $questions) as $row) {
+                $writer->addRow(self::excelRow($row));
+            }
+
+            $writer->close();
+        }, $this->exportFilename($event, 'xlsx'), ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
+    }
+
+    /**
+     * Every cell is plain text, so phone numbers and codes keep all their digits and nothing runs as a formula.
+     *
+     * @param  list<string|null>  $values
+     */
+    private static function excelRow(array $values, ?Style $style = null): Row
+    {
+        return new Row(array_map(fn (?string $value) => new StringCell((string) $value, null), $values), $style);
+    }
+
+    private function exportFilename(Event $event, string $extension): string
+    {
+        return Str::slug($event->title).'-attendees-'.now(config('brand.display_timezone'))->format('Y-m-d').'.'.$extension;
+    }
+
+    /**
+     * @return Collection<int, EventQuestion>
+     */
+    private function exportQuestions(Event $event): Collection
+    {
+        return $event->questions()->orderBy('sort_order')->get(['id', 'label']);
+    }
+
+    /**
+     * @param  Collection<int, EventQuestion>  $questions
+     * @return list<string>
+     */
+    private function exportHeadings(Collection $questions): array
+    {
+        return [__('Name'), __('Phone'), __('Email'), __('Ticket type'), __('Seat'), __('Ticket number'), __('Ticket code'), __('Check-in'), __('Checked in at'), __('Order'), ...$questions->pluck('label')->all()];
+    }
+
+    /**
+     * @param  array{search: string, status: string, event: string}  $filters
+     * @param  Collection<int, EventQuestion>  $questions
+     * @return Generator<int, list<string|null>>
+     */
+    private function exportRows(Event $event, array $filters, Collection $questions): Generator
+    {
+        $chunks = $this->query($event, $filters)
+            ->with(['ticketType:id,name', 'seat:id,label', 'order:id,reference'])
+            ->lazyById(500)
+            ->chunk(500);
+
+        foreach ($chunks as $tickets) {
+            $answers = AttendeeAnswer::whereIn('order_id', $tickets->pluck('order_id')->unique())->get();
+
+            foreach ($tickets as $ticket) {
+                yield [
+                    $ticket->holder_name,
+                    $ticket->holder_phone,
+                    $ticket->holder_email,
+                    $ticket->ticketType?->name,
+                    $ticket->seat?->label,
+                    $ticket->number,
+                    $ticket->short_code,
+                    $ticket->status === TicketStatus::Valid ? __('Not checked in') : $ticket->status->getLabel(),
+                    $ticket->checked_in_at?->timezone(config('brand.display_timezone'))->format('Y-m-d H:i'),
+                    $ticket->order?->reference,
+                    ...$questions->map(fn (EventQuestion $question) => $answers->first(fn (AttendeeAnswer $answer) => $answer->event_question_id === $question->id && $answer->ticket_id === $ticket->id)?->answer
+                        ?? $answers->first(fn (AttendeeAnswer $answer) => $answer->event_question_id === $question->id && $answer->order_id === $ticket->order_id && $answer->ticket_id === null)?->answer)->all(),
+                ];
+            }
+        }
     }
 
     public function quote(Request $request, Event $event): JsonResponse
     {
-        $organization = $this->authorizeEvent($request, $event, 'manageEvents');
+        $organization = $this->authorizeEvent($request, $event, 'messageAttendees');
         $validated = $this->validateMessage($request, forQuote: true);
 
         return response()->json($this->messenger->quote($organization, $event, $validated['channel'], $validated['audience'], (string) ($validated['body'] ?? '')));
@@ -140,7 +230,7 @@ class AttendeeController extends Controller
 
     public function message(Request $request, Event $event): RedirectResponse
     {
-        $organization = $this->authorizeEvent($request, $event, 'manageEvents');
+        $organization = $this->authorizeEvent($request, $event, 'messageAttendees');
         $validated = $this->validateMessage($request);
 
         try {
@@ -190,6 +280,7 @@ class AttendeeController extends Controller
             ->when($filters['search'] !== '', fn (Builder $query) => $query->where(fn (Builder $query) => $query
                 ->where('holder_name', 'like', $like)
                 ->orWhere('holder_email', 'like', $like)
+                ->orWhere('number', $filters['search'])
                 ->orWhere('short_code', $filters['search'])
                 ->when(strlen((string) preg_replace('/\D/', '', $filters['search'])) >= 6, fn (Builder $query) => $query->orWhere('holder_phone', 'like', '%'.substr((string) preg_replace('/\D/', '', $filters['search']), -10)))));
     }

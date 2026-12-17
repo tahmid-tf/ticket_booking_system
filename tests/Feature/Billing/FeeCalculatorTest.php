@@ -29,11 +29,44 @@ class FeeCalculatorTest extends TestCase
         $breakdown = $this->calculator()->calculate($this->quote([new TicketLine('General', 100000, 1)]));
 
         $line = $breakdown->lines[0];
-        $this->assertSame(1605, $line->gatewayPerTicket);
-        $this->assertSame(108700, $line->buyerPrice);
-        $this->assertSame(7095, $line->commissionPerTicket, '৳70 fee plus the 95 paisa rounding');
-        $this->assertSame(1064, $breakdown->vat);
-        $this->assertSame(98936, $breakdown->payout);
+        $this->assertSame(1500, $line->gatewayPerTicket);
+        $this->assertSame(108500, $line->buyerPrice);
+        $this->assertSame(7000, $line->commissionPerTicket);
+        $this->assertSame(1050, $breakdown->vat);
+        $this->assertSame(98950, $breakdown->payout);
+    }
+
+    /**
+     * @return array<string, array{int, int, int, int}>
+     */
+    public static function flatRatePrices(): array
+    {
+        return [
+            '৳500 rounds 562.50 up' => [50000, 1250, 50, 56300],
+            '৳1,000 needs no rounding' => [100000, 2500, 0, 107500],
+        ];
+    }
+
+    #[DataProvider('flatRatePrices')]
+    public function test_buyers_pay_the_gateway_rate_on_the_price_plus_a_flat_service_charge(int $price, int $gateway, int $rounding, int $buyerPrice): void
+    {
+        $rule = new GatewayFeeRule(['gateway' => PaymentGateway::Eps, 'method' => 'bkash', 'percent_bps' => 250, 'fixed' => 0]);
+        $plan = $this->pro(['commission_bps' => 0, 'per_ticket_fixed' => 5000, 'per_ticket_cap' => null]);
+
+        $line = (new FeeCalculator([$rule], [], 1500))->calculate(new FeeQuote($plan, [new TicketLine('Normal', $price, 1)], paymentMix: self::BKASH_ONLY))->lines[0];
+
+        $this->assertSame($gateway, $line->gatewayPerTicket);
+        $this->assertSame(250, $line->gatewayBps);
+        $this->assertSame($rounding, $line->roundingPerTicket);
+        $this->assertSame(5000 + $rounding, $line->commissionPerTicket);
+        $this->assertSame($buyerPrice, $line->buyerPrice);
+    }
+
+    public function test_one_gateway_rate_is_not_claimed_when_methods_differ(): void
+    {
+        $quote = $this->quote([new TicketLine('General', 100000, 1)], paymentMix: ['bkash' => 1, 'card_international' => 1]);
+
+        $this->assertNull($this->calculator()->calculate($quote)->lines[0]->gatewayBps);
     }
 
     public function test_absorb_keeps_the_face_value_and_deducts_fees_from_the_payout(): void
@@ -183,8 +216,8 @@ class FeeCalculatorTest extends TestCase
         $breakdown = $this->calculator()->calculate($quote);
 
         $this->assertSame(200000, $breakdown->addons);
-        $this->assertSame(31064, $breakdown->vat, 'VAT on ৳70.95 fee plus ৳2,000 add-ons');
-        $this->assertSame(100000 - 200000 - 31064, $breakdown->payout);
+        $this->assertSame(31050, $breakdown->vat, 'VAT on ৳70 fee plus ৳2,000 add-ons');
+        $this->assertSame(100000 - 200000 - 31050, $breakdown->payout);
     }
 
     public function test_add_ons_with_zero_quantity_are_left_out(): void

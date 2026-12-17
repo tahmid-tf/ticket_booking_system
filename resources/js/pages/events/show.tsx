@@ -3,7 +3,7 @@ import { AlertTriangle, Armchair, BadgeCheck, CalendarDays, Eye, Info, MapPin, S
 import { useMemo, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { EventCard, EventPoster } from '@/components/event-card';
-import { ClientMap } from '@/components/event-wizard/shared';
+import { GoogleMap } from '@/components/google-map';
 import { FollowButton } from '@/components/follow-button';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { QuantityStepper } from '@/components/ui/controls';
@@ -60,7 +60,6 @@ type PublicEvent = {
 export default function EventShow({ event, isPreview, related }: { event: PublicEvent; isPreview: boolean; related: EventCardData[] }) {
     const { t, locale } = useTrans();
     const [quantities, setQuantities] = useState<Record<number, number>>({});
-    const [showMap, setShowMap] = useState(false);
 
     const selected = useMemo(
         () => event.ticket_types.map((type) => ({ type, quantity: quantities[type.id] ?? 0 })).filter((line) => line.quantity > 0),
@@ -169,12 +168,21 @@ export default function EventShow({ event, isPreview, related }: { event: Public
                             <li className="flex gap-3">
                                 <CalendarDays className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden />
                                 <div>
-                                    <p className="font-medium">{formatEventDate(event.starts_at, locale)}</p>
-                                    <p className="text-sm text-muted-foreground">
-                                        {formatTime(event.starts_at, locale)}
-                                        {event.ends_at && ` – ${formatTime(event.ends_at, locale)}`}
-                                        {event.doors_at && ` · ${t('Doors :time', { time: formatTime(event.doors_at, locale) })}`}
-                                    </p>
+                                    <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+                                        <dt className="text-muted-foreground">{t('Starts')}</dt>
+                                        <dd className="font-medium">
+                                            {formatEventDate(event.starts_at, locale)} · {formatTime(event.starts_at, locale)}
+                                        </dd>
+                                        {event.ends_at && (
+                                            <>
+                                                <dt className="text-muted-foreground">{t('Ends')}</dt>
+                                                <dd className="font-medium">
+                                                    {formatEventDate(event.ends_at, locale)} · {formatTime(event.ends_at, locale)}
+                                                </dd>
+                                            </>
+                                        )}
+                                    </dl>
+                                    {event.doors_at && <p className="mt-1 text-sm text-muted-foreground">{t('Doors :time', { time: formatTime(event.doors_at, locale) })}</p>}
                                 </div>
                             </li>
                         )}
@@ -244,25 +252,11 @@ export default function EventShow({ event, isPreview, related }: { event: Public
                         </section>
                     )}
 
-                    {event.venue?.latitude && event.venue.longitude && (
+                    {event.venue && event.venue.latitude !== null && event.venue.longitude !== null && (
                         <section className="mt-10">
                             <h2 className="text-xl font-bold">{t('Venue')}</h2>
-                            {showMap ? (
-                                <ClientMap
-                                    center={{ lat: event.venue.latitude, lng: event.venue.longitude }}
-                                    pin={{ lat: event.venue.latitude, lng: event.venue.longitude }}
-                                    className="mt-3 h-64 overflow-hidden rounded-2xl border"
-                                />
-                            ) : (
-                                <button
-                                    type="button"
-                                    onClick={() => setShowMap(true)}
-                                    className="mt-3 flex h-40 w-full flex-col items-center justify-center gap-2 rounded-2xl border border-dashed bg-muted/40 text-sm font-medium hover:bg-muted"
-                                >
-                                    <MapPin className="size-5 text-primary" aria-hidden />
-                                    {t('Show map')}
-                                </button>
-                            )}
+                            <p className="mt-1 text-sm text-muted-foreground">{place}</p>
+                            <GoogleMap latitude={event.venue.latitude} longitude={event.venue.longitude} title={t('Map of :venue', { venue: event.venue.name })} className="mt-3 block h-72 w-full rounded-2xl border bg-muted" />
                         </section>
                     )}
 

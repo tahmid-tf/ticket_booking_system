@@ -1,170 +1,113 @@
-import { useForm, usePage } from '@inertiajs/react';
-import { Globe, MapPin, Plus, Search, Trash2 } from 'lucide-react';
-import { useMemo, useState } from 'react';
-import { Button } from '@/components/ui/button';
+import { useForm } from '@inertiajs/react';
+import { Globe, MapPin } from 'lucide-react';
+import { useMemo } from 'react';
 import { Field, Input, NativeSelect } from '@/components/ui/input';
-import { Dialog, DialogContent } from '@/components/ui/overlay';
 import { useAutosave } from '@/hooks/use-autosave';
 import { useTrans } from '@/hooks/use-trans';
-import { fieldError, type EditorEvent, type EditorProps, type SessionForm, type VenueOption } from '@/lib/events';
+import { nowForInput } from '@/lib/dates';
+import type { EditorEvent, EditorProps, VenueOption } from '@/lib/events';
 import { cn } from '@/lib/utils';
-import { CheckboxRow, ClientMap, InlineError, SectionCard, StepFooter } from './shared';
-
-const DHAKA = { lat: 23.8103, lng: 90.4125 };
+import { MapLink, type MapLocation } from './map-link';
+import { InlineError, SectionCard, StepFooter } from './shared';
 
 type ScheduleForm = {
     is_online: boolean;
     venue_id: number | null;
+    venue_name: string;
+    address: string;
+    city_id: number | null;
+    latitude: number | null;
+    longitude: number | null;
+    map_place: string | null;
+    map_url: string | null;
     starts_at: string;
     ends_at: string;
     doors_at: string;
-    sessions: SessionForm[];
 };
-
-function NewVenueDialog({ open, onOpenChange, onCreated }: { open: boolean; onOpenChange: (open: boolean) => void; onCreated: (venue: VenueOption) => void }) {
-    const { t } = useTrans();
-    const { cities, venues } = usePage<EditorProps & Record<string, unknown>>().props;
-    const form = useForm({ name: '', address: '', city_id: cities[0]?.id ?? '', capacity: '', latitude: null as number | null, longitude: null as number | null });
-    const city = cities.find((item) => item.id === Number(form.data.city_id));
-    const center = city?.latitude && city.longitude ? { lat: city.latitude, lng: city.longitude } : DHAKA;
-
-    const submit = () => {
-        const before = new Set(venues.map((venue) => venue.id));
-
-        form.post(route('organizer.venues.store'), {
-            preserveScroll: true,
-            preserveState: true,
-            only: ['venues', 'flash', 'errors'],
-            onSuccess: (page) => {
-                const created = (page.props.venues as VenueOption[]).find((venue) => !before.has(venue.id));
-                form.reset();
-                onOpenChange(false);
-
-                if (created) {
-                    onCreated(created);
-                }
-            },
-        });
-    };
-
-    return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent title={t('Add a venue')} description={t('Saved to your venues so you can reuse it.')} className="max-w-xl">
-                <div className="grid gap-4">
-                    <Field label={t('Venue name')} htmlFor="venue-name" error={form.errors.name}>
-                        <Input id="venue-name" value={form.data.name} onChange={(e) => form.setData('name', e.target.value)} />
-                    </Field>
-                    <Field label={t('Address')} htmlFor="venue-address" error={form.errors.address}>
-                        <Input id="venue-address" value={form.data.address} onChange={(e) => form.setData('address', e.target.value)} placeholder={t('Road, area')} />
-                    </Field>
-                    <div className="grid gap-4 sm:grid-cols-2">
-                        <Field label={t('City')} htmlFor="venue-city" error={form.errors.city_id}>
-                            <NativeSelect id="venue-city" value={form.data.city_id} onChange={(e) => form.setData('city_id', Number(e.target.value))}>
-                                {cities.map((item) => (
-                                    <option key={item.id} value={item.id}>
-                                        {item.name}
-                                    </option>
-                                ))}
-                            </NativeSelect>
-                        </Field>
-                        <Field label={t('Capacity (optional)')} htmlFor="venue-capacity" error={form.errors.capacity}>
-                            <Input id="venue-capacity" type="number" min={1} value={form.data.capacity} onChange={(e) => form.setData('capacity', e.target.value)} />
-                        </Field>
-                    </div>
-                    <div className="grid gap-2">
-                        <p className="text-sm font-medium">{t('Pin on the map')}</p>
-                        <p className="text-sm text-muted-foreground">{t('Click the map where the entrance is.')}</p>
-                        <ClientMap
-                            center={center}
-                            pin={form.data.latitude !== null && form.data.longitude !== null ? { lat: form.data.latitude, lng: form.data.longitude } : null}
-                            onPick={({ lat, lng }) => form.setData((data) => ({ ...data, latitude: lat, longitude: lng }))}
-                            className="h-64 rounded-lg border"
-                        />
-                        <InlineError message={form.errors.latitude ?? form.errors.longitude} />
-                    </div>
-                    <div className="flex justify-end gap-2">
-                        <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-                            {t('Cancel')}
-                        </Button>
-                        <Button type="button" onClick={submit} disabled={form.processing}>
-                            {t('Save venue')}
-                        </Button>
-                    </div>
-                </div>
-            </DialogContent>
-        </Dialog>
-    );
-}
 
 export function ScheduleStep({ event, venues, cities, canManage = true }: EditorProps & { event: EditorEvent }) {
     const { t } = useTrans();
+    const saved = venues.find((item) => item.id === event.venue_id);
     const form = useForm<ScheduleForm>({
         is_online: event.is_online,
         venue_id: event.venue_id,
+        venue_name: saved?.name ?? '',
+        address: saved?.address ?? '',
+        city_id: saved?.city_id ?? event.city_id,
+        latitude: saved?.latitude ?? null,
+        longitude: saved?.longitude ?? null,
+        map_place: saved?.map_place ?? null,
+        map_url: saved?.map_url ?? null,
         starts_at: event.starts_at ?? '',
         ends_at: event.ends_at ?? '',
         doors_at: event.doors_at ?? '',
-        sessions: event.sessions,
     });
     const { status } = useAutosave(form, route('organizer.events.schedule', event.ulid), { enabled: canManage });
     const { data, setData, errors } = form;
-    const [query, setQuery] = useState('');
-    const [adding, setAdding] = useState(false);
-    const multiDay = data.sessions.length > 0;
 
-    const venue = venues.find((item) => item.id === data.venue_id) ?? null;
-    const matches = useMemo(() => {
-        const needle = query.trim().toLowerCase();
+    const startHasPassed = event.status === 'draft' && data.starts_at !== '' && data.starts_at <= nowForInput();
 
-        return venues.filter((item) => !needle || `${item.name} ${item.address}`.toLowerCase().includes(needle)).slice(0, 8);
-    }, [venues, query]);
-    const cityName = (id: number) => cities.find((city) => city.id === id)?.name ?? '';
+    const { latitude, longitude, map_place, map_url } = data;
+    const mapLocation = latitude !== null && longitude !== null ? { latitude, longitude, map_place, map_url } : null;
+    const hasSeatMap = venues.some((item) => item.id === data.venue_id && item.seat_maps.length > 0);
+    const cityName = (id: number) => cities.find((item) => item.id === id)?.name ?? '';
+    const written = [data.venue_name.trim() !== '', data.address.trim() !== '', data.city_id !== null];
+    const incomplete = (written.slice(0, 2).some(Boolean) || mapLocation !== null) && !written.every(Boolean);
 
-    const toggleMultiDay = (enabled: boolean) => {
-        setData('sessions', enabled ? [{ name: t('Day 1'), starts_at: data.starts_at, ends_at: data.ends_at || null }, { name: t('Day 2'), starts_at: '', ends_at: null }] : []);
+    // The organizer's own places first; shared venues once they start typing a name.
+    const suggestions = useMemo(() => {
+        const needle = data.venue_name.trim().toLowerCase();
+
+        if (data.venue_id !== null || (needle !== '' && data.address.trim() !== '')) {
+            return [];
+        }
+
+        return venues.filter((item) => (needle === '' ? item.is_own : `${item.name} ${item.address}`.toLowerCase().includes(needle))).slice(0, 5);
+    }, [venues, data.venue_id, data.venue_name, data.address]);
+
+    /** Typing over a saved place turns it into a written address. */
+    const writePlace = (patch: Partial<ScheduleForm>) => setData((current) => ({ ...current, venue_id: null, ...patch }));
+
+    const choosePlace = (place: VenueOption) => {
+        setData((current) => ({
+            ...current,
+            venue_id: place.id,
+            venue_name: place.name,
+            address: place.address,
+            city_id: place.city_id,
+            latitude: place.latitude,
+            longitude: place.longitude,
+            map_place: place.map_place,
+            map_url: place.map_url,
+        }));
     };
 
-    const updateSession = (index: number, patch: Partial<SessionForm>) => setData('sessions', data.sessions.map((session, i) => (i === index ? { ...session, ...patch } : session)));
+    /** The place on the map also names the venue while that is still empty. */
+    const changeMapLocation = (location: MapLocation | null) =>
+        setData((current) => ({
+            ...current,
+            venue_id: null,
+            venue_name: current.venue_name.trim() || location?.map_place?.split(',')[0].slice(0, 120) || '',
+            latitude: location?.latitude ?? null,
+            longitude: location?.longitude ?? null,
+            map_place: location?.map_place ?? null,
+            map_url: location?.map_url ?? null,
+        }));
 
     return (
-        <fieldset disabled={!canManage} className="grid min-w-0 gap-6">
+        <fieldset disabled={!canManage} className="grid min-w-0 grid-cols-1 gap-6">
             <SectionCard title={t('When')} description={t('Times are Bangladesh time (GMT+6).')}>
-                <CheckboxRow checked={multiDay} onChange={toggleMultiDay} label={t('This event runs over several days or sessions')} hint={t('One ticket covers all sessions unless you create a ticket per day.')} />
-                {!multiDay ? (
-                    <div className="grid gap-5 sm:grid-cols-3">
-                        <Field label={t('Starts')} htmlFor="starts_at" error={errors.starts_at}>
-                            <Input id="starts_at" type="datetime-local" value={data.starts_at} onChange={(e) => setData('starts_at', e.target.value)} />
-                        </Field>
-                        <Field label={t('Ends')} htmlFor="ends_at" error={errors.ends_at}>
-                            <Input id="ends_at" type="datetime-local" value={data.ends_at} min={data.starts_at || undefined} onChange={(e) => setData('ends_at', e.target.value)} />
-                        </Field>
-                        <Field label={t('Doors open (optional)')} htmlFor="doors_at" error={errors.doors_at}>
-                            <Input id="doors_at" type="datetime-local" value={data.doors_at} max={data.starts_at || undefined} onChange={(e) => setData('doors_at', e.target.value)} />
-                        </Field>
-                    </div>
-                ) : (
-                    <div className="grid gap-3">
-                        {data.sessions.map((session, index) => (
-                            <div key={index} className="grid items-end gap-3 rounded-lg border p-3 sm:grid-cols-[1fr_1fr_1fr_auto]">
-                                <Field label={t('Name')} htmlFor={`session-${index}-name`}>
-                                    <Input id={`session-${index}-name`} value={session.name ?? ''} onChange={(e) => updateSession(index, { name: e.target.value })} />
-                                </Field>
-                                <Field label={t('Starts')} htmlFor={`session-${index}-start`} error={fieldError(errors, `sessions.${index}.starts_at`)}>
-                                    <Input id={`session-${index}-start`} type="datetime-local" value={session.starts_at} onChange={(e) => updateSession(index, { starts_at: e.target.value })} />
-                                </Field>
-                                <Field label={t('Ends')} htmlFor={`session-${index}-end`} error={fieldError(errors, `sessions.${index}.ends_at`)}>
-                                    <Input id={`session-${index}-end`} type="datetime-local" value={session.ends_at ?? ''} onChange={(e) => updateSession(index, { ends_at: e.target.value || null })} />
-                                </Field>
-                                <Button type="button" variant="ghost" size="icon" onClick={() => setData('sessions', data.sessions.filter((_, i) => i !== index))} disabled={data.sessions.length <= 2} aria-label={t('Remove session')}>
-                                    <Trash2 />
-                                </Button>
-                            </div>
-                        ))}
-                        <Button type="button" variant="outline" className="justify-self-start" onClick={() => setData('sessions', [...data.sessions, { name: t('Day :number', { number: data.sessions.length + 1 }), starts_at: '', ends_at: null }])} disabled={data.sessions.length >= 31}>
-                            <Plus /> {t('Add session')}
-                        </Button>
-                    </div>
-                )}
+                <div className="grid gap-5 sm:grid-cols-3">
+                    <Field label={t('Starts')} htmlFor="starts_at" error={errors.starts_at ?? (startHasPassed ? t('This time has already passed. Choose a later start.') : undefined)}>
+                        <Input id="starts_at" type="datetime-local" value={data.starts_at} onChange={(e) => setData('starts_at', e.target.value)} />
+                    </Field>
+                    <Field label={t('Ends')} htmlFor="ends_at" error={errors.ends_at}>
+                        <Input id="ends_at" type="datetime-local" value={data.ends_at} min={data.starts_at || undefined} onChange={(e) => setData('ends_at', e.target.value)} />
+                    </Field>
+                    <Field label={t('Doors open (optional)')} htmlFor="doors_at" error={errors.doors_at}>
+                        <Input id="doors_at" type="datetime-local" value={data.doors_at} max={data.starts_at || undefined} onChange={(e) => setData('doors_at', e.target.value)} />
+                    </Field>
+                </div>
             </SectionCard>
 
             <SectionCard title={t('Where')}>
@@ -189,35 +132,19 @@ export function ScheduleStep({ event, venues, cities, canManage = true }: Editor
                 {data.is_online ? (
                     <p className="text-sm text-muted-foreground">{t('Buyers get the joining link with their ticket. You can add it before the event from the attendee tools.')}</p>
                 ) : (
-                    <div className="grid gap-4">
-                        {venue ? (
-                            <div className="grid gap-3 rounded-lg border p-4">
-                                <div className="flex items-start justify-between gap-3">
-                                    <div>
-                                        <p className="font-semibold">{venue.name}</p>
-                                        <p className="text-sm text-muted-foreground">
-                                            {venue.address}, {cityName(venue.city_id)}
-                                            {venue.capacity ? ` · ${t('Capacity :count', { count: venue.capacity.toLocaleString() })}` : ''}
-                                        </p>
-                                    </div>
-                                    <Button type="button" variant="outline" size="sm" onClick={() => setData('venue_id', null)}>
-                                        {t('Change')}
-                                    </Button>
-                                </div>
-                                {venue.latitude !== null && venue.longitude !== null && <ClientMap center={{ lat: venue.latitude, lng: venue.longitude }} pin={{ lat: venue.latitude, lng: venue.longitude }} className="h-56 rounded-lg" />}
-                            </div>
-                        ) : (
-                            <div className="grid gap-3">
-                                <div className="relative">
-                                    <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-                                    <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('Search venues by name or area')} className="pl-9" aria-label={t('Search venues')} />
-                                </div>
-                                <ul className="grid gap-1" aria-label={t('Venues')}>
-                                    {matches.map((item) => (
+                    <div className="grid min-w-0 grid-cols-1 gap-5">
+                        <Field label={t('Venue name')} htmlFor="venue_name" error={errors.venue_name}>
+                            <Input id="venue_name" value={data.venue_name} onChange={(e) => writePlace({ venue_name: e.target.value })} maxLength={120} placeholder={t('e.g. Army Stadium')} autoComplete="off" />
+                        </Field>
+                        {suggestions.length > 0 && (
+                            <div className="grid gap-1 rounded-lg border p-2">
+                                <p className="px-2 pt-1 text-xs font-medium text-muted-foreground">{t('Or choose a saved place')}</p>
+                                <ul aria-label={t('Saved places')}>
+                                    {suggestions.map((item) => (
                                         <li key={item.id}>
-                                            <button type="button" onClick={() => setData('venue_id', item.id)} className="flex w-full items-start gap-3 rounded-lg p-3 text-left hover:bg-muted">
+                                            <button type="button" onClick={() => choosePlace(item)} className="flex w-full items-start gap-3 rounded-lg p-2 text-left hover:bg-muted">
                                                 <MapPin className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-                                                <span>
+                                                <span className="min-w-0">
                                                     <span className="block text-sm font-medium">{item.name}</span>
                                                     <span className="block text-xs text-muted-foreground">
                                                         {item.address}, {cityName(item.city_id)}
@@ -227,20 +154,33 @@ export function ScheduleStep({ event, venues, cities, canManage = true }: Editor
                                             </button>
                                         </li>
                                     ))}
-                                    {matches.length === 0 && <li className="p-3 text-sm text-muted-foreground">{t('No venues match. Add it below.')}</li>}
                                 </ul>
-                                <Button type="button" variant="outline" className="justify-self-start" onClick={() => setAdding(true)}>
-                                    <Plus /> {t('Add a new venue')}
-                                </Button>
                             </div>
                         )}
+                        <div className="grid items-start gap-5 sm:grid-cols-[2fr_1fr]">
+                            <Field label={t('Address')} htmlFor="address" error={errors.address}>
+                                <Input id="address" value={data.address} onChange={(e) => writePlace({ address: e.target.value })} maxLength={255} placeholder={t('House, road, area')} autoComplete="off" />
+                            </Field>
+                            <Field label={t('City')} htmlFor="city_id" error={errors.city_id}>
+                                <NativeSelect id="city_id" value={data.city_id ?? ''} onChange={(e) => writePlace({ city_id: e.target.value ? Number(e.target.value) : null })}>
+                                    <option value="">{t('Choose a city')}</option>
+                                    {cities.map((item) => (
+                                        <option key={item.id} value={item.id}>
+                                            {item.name}
+                                        </option>
+                                    ))}
+                                </NativeSelect>
+                            </Field>
+                        </div>
+                        {incomplete && <p className="text-sm text-muted-foreground">{t('Fill in the venue name, address and city to save the location.')}</p>}
+                        <MapLink value={mapLocation} onChange={changeMapLocation} error={errors.latitude ?? errors.longitude ?? errors.map_place ?? errors.map_url} readOnly={!canManage} />
+                        {hasSeatMap && <p className="text-sm text-muted-foreground">{t('Changing the map link saves your own copy of this place, without its seat map.')}</p>}
                         <InlineError message={errors.venue_id} />
                     </div>
                 )}
-                <NewVenueDialog open={adding} onOpenChange={setAdding} onCreated={(created) => setData('venue_id', created.id)} />
             </SectionCard>
 
-            <StepFooter step="schedule" ulid={event.ulid} status={status} />
+            <StepFooter step="schedule" ulid={event.ulid} status={incomplete && !data.is_online && status === 'saved' ? 'idle' : status} />
         </fieldset>
     );
 }

@@ -5,8 +5,9 @@ import { FlashToasts } from '@/components/flash-toasts';
 import { LocaleSwitcher } from '@/components/locale-switcher';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { Logo } from '@/layouts/public-layout';
+import { cn } from '@/lib/utils';
 
-export default function AuthLayout({ title, description, children, footer }: { title: string; description?: string; children: ReactNode; footer?: ReactNode }) {
+export default function AuthLayout({ title, description, children, footer, wide = false }: { title: string; description?: string; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
     return (
         <div className="flex min-h-dvh flex-col bg-muted/30">
             <Head title={title} />
@@ -17,8 +18,8 @@ export default function AuthLayout({ title, description, children, footer }: { t
                     <ThemeToggle />
                 </div>
             </header>
-            <main className="flex flex-1 items-start justify-center px-4 pt-6 pb-16 sm:items-center sm:pt-0">
-                <div className="w-full max-w-md">
+            <main className="flex flex-1 items-start justify-center px-4 pt-6 pb-16 sm:items-center">
+                <div className={cn('w-full', wide ? 'max-w-2xl' : 'max-w-md')}>
                     <div className="rounded-2xl border bg-card p-6 shadow-sm sm:p-8">
                         <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
                         {description && <p className="mt-2 text-sm text-muted-foreground">{description}</p>}

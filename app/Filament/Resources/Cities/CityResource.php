@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Cities;
 
 use App\Filament\Concerns\RestrictedToSupportAdmins;
+use App\Filament\Concerns\TranslatesModelLabels;
 use App\Filament\Resources\Cities\Pages\ManageCities;
 use App\Models\City;
 use BackedEnum;
@@ -19,6 +20,7 @@ use Filament\Tables\Table;
 class CityResource extends Resource
 {
     use RestrictedToSupportAdmins;
+    use TranslatesModelLabels;
 
     protected static ?string $model = City::class;
 
@@ -28,7 +30,7 @@ class CityResource extends Resource
 
     public static function getNavigationGroup(): ?string
     {
-        return __('Catalogue');
+        return __('Site content');
     }
 
     public static function form(Schema $schema): Schema

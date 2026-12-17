@@ -1,8 +1,9 @@
 import { Moon, Sun } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTrans } from '@/hooks/use-trans';
+import { cn } from '@/lib/utils';
 
-export function ThemeToggle() {
+export function ThemeToggle({ className }: { className?: string }) {
     const { t } = useTrans();
     const [dark, setDark] = useState(false);
 
@@ -24,7 +25,7 @@ export function ThemeToggle() {
         <button
             type="button"
             onClick={toggle}
-            className="grid size-9 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
+            className={cn('grid size-9 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground', className)}
             aria-label={dark ? t('Switch to light mode') : t('Switch to dark mode')}
         >
             {dark ? <Sun className="size-4" /> : <Moon className="size-4" />}

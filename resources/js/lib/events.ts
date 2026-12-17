@@ -2,13 +2,12 @@
  * Types for the organizer event wizard (App\Support\Events\EventEditorProps).
  * Money is paisa; local times are "YYYY-MM-DDTHH:mm" in Asia/Dhaka.
  */
-import type { FeeBreakdown, FeeMode } from '@/lib/fees';
 
 export type EventStatus = 'draft' | 'in_review' | 'published' | 'cancelled' | 'ended';
 
-export type WizardStep = 'basics' | 'schedule' | 'tickets' | 'fees' | 'publish';
+export type WizardStep = 'basics' | 'schedule' | 'tickets' | 'publish';
 
-export const WIZARD_STEPS: WizardStep[] = ['basics', 'schedule', 'tickets', 'fees', 'publish'];
+export const WIZARD_STEPS: WizardStep[] = ['basics', 'schedule', 'tickets', 'publish'];
 
 export interface SeatZone {
     key: string;
@@ -31,6 +30,8 @@ export interface VenueOption {
     city_id: number;
     latitude: number | null;
     longitude: number | null;
+    map_place: string | null;
+    map_url: string | null;
     capacity: number | null;
     is_own: boolean;
     seat_maps: SeatMapSummary[];
@@ -43,60 +44,36 @@ export interface CityOption {
     longitude: number | null;
 }
 
-export type TransferPolicy = 'allowed' | 'once' | 'disabled';
-
-export interface AddonOption {
-    slug: string;
-    name: string;
-    description: string | null;
-    pricing: 'per_event' | 'per_unit';
-    price: number;
-    unit_label: string | null;
-    included: boolean;
-}
-
 export interface TicketTypeForm {
     id: number | null;
+    /** React key of a row added in this visit. */
+    key?: string;
     name: string;
     description: string | null;
     price: number;
+    /** What a buyer pays for the saved price, booking fee included. */
+    buyer_price?: number;
+    /** What is added to the saved price to reach buyer_price. All zero when the organizer absorbs the fees. */
+    fees?: { gateway: number; gateway_bps: number | null; service: number; rounding: number };
     quantity: number;
     quantity_sold?: number;
     min_per_order: number;
     max_per_order: number;
-    sales_start_at: string | null;
-    sales_end_at: string | null;
     is_seated: boolean;
     price_zone: string | null;
-    is_hidden: boolean;
+    /** Not editable here: buyers never see a hidden type. */
+    is_hidden?: boolean;
 }
 
 export interface PromoCodeForm {
     id: number | null;
+    /** React key of a row added in this visit. */
+    key?: string;
     code: string;
     discount_type: 'percent' | 'fixed';
     discount_value: number;
     max_uses: number | null;
     uses?: number;
-    ends_at: string | null;
-    is_active: boolean;
-}
-
-export type QuestionType = 'text' | 'select' | 'checkbox' | 'phone' | 'email';
-
-export interface QuestionForm {
-    id: number | null;
-    label: string;
-    type: QuestionType;
-    options: string[];
-    is_required: boolean;
-    per_attendee: boolean;
-}
-
-export interface SessionForm {
-    name: string | null;
-    starts_at: string;
-    ends_at: string | null;
 }
 
 export interface EditorEvent {
@@ -117,24 +94,9 @@ export interface EditorEvent {
     starts_at: string | null;
     ends_at: string | null;
     doors_at: string | null;
-    sessions: SessionForm[];
     seat_map_id: number | null;
-    sales_start_at: string | null;
-    sales_end_at: string | null;
-    requires_attendee_names: boolean;
-    requires_phone_otp: boolean;
-    max_per_buyer: number | null;
-    waiting_room: boolean;
-    waiting_room_rate: number;
-    requires_id_check: boolean;
-    transfer_policy: TransferPolicy;
-    rotating_qr: boolean;
-    fee_mode: FeeMode;
-    uses_pay_per_event: boolean;
-    addons: Record<string, number>;
     ticket_types: TicketTypeForm[];
     promo_codes: PromoCodeForm[];
-    questions: QuestionForm[];
     has_sales: boolean;
     review_notes: string | null;
     cancellation_reason: string | null;
@@ -148,32 +110,14 @@ export interface ChecklistItem {
     done: boolean;
 }
 
-export interface EventFees {
-    plan: { slug: string; name: string };
-    breakdown: FeeBreakdown;
-    plan_cost: number;
-    net: number;
-}
-
-export interface PlanSummary {
-    slug: string;
-    name: string;
-    commission_bps: number;
-    per_ticket_fixed: number;
-    per_event_price?: number;
-}
-
 export interface EditorProps {
     step: WizardStep;
     event: EditorEvent | null;
     checklist: ChecklistItem[];
-    fees: EventFees | null;
     canManage?: boolean;
-    categories: { id: number; name: string }[];
+    categories: { id: number; name: string; hue: number }[];
     cities: CityOption[];
     venues: VenueOption[];
-    addons: AddonOption[];
-    plans: { current: PlanSummary | null; pay_per_event: PlanSummary | null };
 }
 
 export const STATUS_BADGE: Record<EventStatus, 'secondary' | 'warning' | 'success' | 'destructive' | 'outline'> = {

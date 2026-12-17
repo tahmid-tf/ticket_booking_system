@@ -18,6 +18,16 @@ class PricingCalculatorTest extends TestCase
         $this->seed(BillingSeeder::class);
     }
 
+    public function test_pricing_is_hidden_everywhere_when_switched_off(): void
+    {
+        config(['features.public_pricing' => false]);
+
+        $this->get(route('pricing'))->assertNotFound();
+        $this->postJson(route('pricing.calculate'))->assertNotFound();
+        $this->get(route('home'))->assertInertia(fn (Assert $page) => $page->where('show_pricing', false));
+        $this->get(route('sitemap'))->assertOk()->assertDontSee(route('pricing'));
+    }
+
     public function test_the_pricing_page_lists_public_plans_with_a_ready_estimate(): void
     {
         $this->get(route('pricing'))
@@ -40,10 +50,10 @@ class PricingCalculatorTest extends TestCase
         ]);
 
         $response->assertOk()
-            ->assertJsonPath('breakdown.commission', 7000)
-            ->assertJsonPath('breakdown.gateway_fee', 1500)
-            ->assertJsonPath('breakdown.vat', 1050)
-            ->assertJsonPath('breakdown.payout', 90450)
+            ->assertJsonPath('breakdown.commission', 5000)
+            ->assertJsonPath('breakdown.gateway_fee', 2500)
+            ->assertJsonPath('breakdown.vat', 750)
+            ->assertJsonPath('breakdown.payout', 91750)
             ->assertJsonPath('comparison.0.plan', 'starter');
     }
 

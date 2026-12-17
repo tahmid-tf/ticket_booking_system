@@ -3,12 +3,17 @@
 namespace Tests\Feature\Tickets;
 
 use App\Enums\TicketStatus;
+use App\Mail\TicketsMail;
 use App\Models\Event;
+use App\Models\Organization;
 use App\Models\Payment;
 use App\Models\SmsLog;
 use App\Models\Ticket;
 use App\Models\TicketTransfer;
+use App\Models\User;
+use App\Support\PhoneNumber;
 use App\Support\Tickets\TicketLinks;
+use App\Support\Tickets\TicketPdf;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -25,7 +30,7 @@ class TicketsTest extends TestCase
         Mail::fake();
     }
 
-    public function test_ticket_link_shows_the_ticket_with_its_codes(): void
+    public function test_ticket_link_shows_a_printable_qr_code_and_barcode_by_default(): void
     {
         $ticket = $this->paidOrder()->tickets()->sole();
 
@@ -52,6 +57,37 @@ class TicketsTest extends TestCase
         $this->assertStringStartsWith('%PDF', $response->getContent());
     }
 
+    public function test_ticket_link_downloads_that_ticket_as_pdf(): void
+    {
+        $ticket = $this->paidOrder(2)->tickets()->first();
+
+        $response = $this->get(TicketLinks::ticketPdf($ticket))->assertOk()->assertHeader('Content-Type', 'application/pdf');
+
+        $this->assertStringStartsWith('%PDF', $response->getContent());
+    }
+
+    public function test_ticket_pdf_shows_attendee_booking_and_organizer_details(): void
+    {
+        $ticket = $this->paidOrder()->tickets()->sole();
+        $ticket->update(['holder_name' => 'Karim Ahmed', 'holder_phone' => '+8801811111111', 'holder_email' => null]);
+        $ticket->orderItem->update(['unit_fee' => 6_300]);
+        $ticket->event->organization->update(['name' => 'Dhaka Live', 'phone' => '+8801999999999', 'email' => 'hello@dhakalive.test']);
+
+        $html = TicketPdf::html(collect([$ticket->fresh()]));
+
+        foreach (['Karim Ahmed', '+8801811111111', 'rahim@example.com', 'Rahim Uddin', 'BDT 563', 'BDT 500', $ticket->order->reference, 'Dhaka Live', '+8801999999999', 'hello@dhakalive.test'] as $detail) {
+            $this->assertStringContainsString(e($detail), $html);
+        }
+    }
+
+    public function test_a_single_ticket_email_attaches_its_pdf(): void
+    {
+        $ticket = $this->paidOrder()->tickets()->sole();
+        $mail = new TicketsMail($ticket->event, collect([$ticket]), $ticket->order->reference, TicketLinks::ticket($ticket));
+
+        $this->assertStringStartsWith('%PDF', $mail->attachments()[0]->attachWith(fn ($path) => '', fn ($data) => $data()));
+    }
+
     public function test_my_tickets_lists_tickets_after_proving_the_phone(): void
     {
         $order = $this->paidOrder(2);
@@ -63,6 +99,19 @@ class TicketsTest extends TestCase
         $this->get(route('tickets.index'))->assertInertia(fn (Assert $page) => $page
             ->has('tickets', 2)
             ->where('tickets.0.order_reference', $order->reference));
+    }
+
+    public function test_a_proven_phone_without_tickets_is_told_so(): void
+    {
+        $this->paidOrder();
+
+        $this->provePhone('01812345678');
+        $this->get(route('tickets.index'))->assertInertia(fn (Assert $page) => $page
+            ->has('tickets', 0)
+            ->where('flash.info', __('No tickets available for :phone.', ['phone' => PhoneNumber::mask('+8801812345678')])));
+
+        $this->provePhone();
+        $this->get(route('tickets.index'))->assertInertia(fn (Assert $page) => $page->has('tickets', 1)->where('flash.info', null));
     }
 
     public function test_a_wrong_lookup_code_reveals_nothing(): void
@@ -82,6 +131,24 @@ class TicketsTest extends TestCase
         $this->get(route('tickets.index'))->assertInertia(fn (Assert $page) => $page
             ->has('tickets', 1)
             ->where('tickets.0.order_reference', $order->reference));
+    }
+
+    public function test_refresh_hides_every_ticket_shown_in_this_browser(): void
+    {
+        $this->buyThroughSandbox($this->onSaleEvent());
+        $this->provePhone();
+
+        $this->delete(route('tickets.clear'))->assertRedirect(route('tickets.index'));
+
+        $this->get(route('tickets.index'))->assertInertia(fn (Assert $page) => $page->has('tickets', 0)->has('phones', 0));
+    }
+
+    public function test_organizers_are_sent_from_my_tickets_to_their_dashboard(): void
+    {
+        $organizer = User::factory()->create();
+        Organization::factory()->withMember(user: $organizer)->create();
+
+        $this->actingAs($organizer)->get(route('tickets.index'))->assertRedirect(route('organizer.dashboard'));
     }
 
     public function test_transfer_voids_the_old_code_and_issues_a_new_ticket_to_the_recipient(): void

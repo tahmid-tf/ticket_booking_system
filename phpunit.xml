@@ -20,6 +20,12 @@
     <php>
         <env name="APP_ENV" value="testing"/>
         <env name="SMS_TEST_CODE" value=""/>
+        <env name="FEATURE_ORGANIZER_PAYOUTS" value="true"/>
+        <env name="FEATURE_ORGANIZER_BILLING" value="true"/>
+        <env name="FEATURE_PUBLIC_PRICING" value="true"/>
+        <env name="FEATURE_GATES" value="true"/>
+        <env name="FEATURE_DEVICE_SCANNER" value="true"/>
+        <env name="FEATURE_TICKET_TRANSFERS" value="true"/>
         <env name="PAYMENTS_BKASH_DRIVER" value="sandbox"/>
         <env name="PAYMENTS_EPS_DRIVER" value="sandbox"/>
         <env name="PAYMENTS_STRIPE_DRIVER" value="sandbox"/>

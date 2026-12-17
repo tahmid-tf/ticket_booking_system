@@ -1,6 +1,7 @@
 import { Head } from '@inertiajs/react';
 import { AlertTriangle, Camera, CameraOff, CheckCircle2, Keyboard, LogOut, RefreshCw, ScanLine, Wifi, WifiOff, XCircle } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { CameraScanner, scanFeedback } from '@/components/camera-scanner';
 import { Button } from '@/components/ui/button';
 import { Field, Input, NativeSelect } from '@/components/ui/input';
 import { useTrans } from '@/hooks/use-trans';
@@ -21,101 +22,6 @@ function xsrfToken(): string {
     return decodeURIComponent(document.cookie.split('; ').find((row) => row.startsWith('XSRF-TOKEN='))?.split('=')[1] ?? '');
 }
 
-/** Short beeps via Web Audio: no sound files to download. */
-function feedback(ok: boolean) {
-    navigator.vibrate?.(ok ? 80 : [200, 80, 200]);
-
-    try {
-        const audio = new AudioContext();
-        const tones = ok ? [[880, 0, 0.12]] : [[220, 0, 0.18], [220, 0.25, 0.18]];
-
-        for (const [frequency, start, length] of tones) {
-            const oscillator = audio.createOscillator();
-            const gain = audio.createGain();
-            oscillator.type = ok ? 'sine' : 'square';
-            oscillator.frequency.value = frequency;
-            gain.gain.value = 0.2;
-            oscillator.connect(gain).connect(audio.destination);
-            oscillator.start(audio.currentTime + start);
-            oscillator.stop(audio.currentTime + start + length);
-        }
-
-        setTimeout(() => audio.close(), 800);
-    } catch {
-        // Audio is a nice-to-have.
-    }
-}
-
-function CameraScanner({ onCode, paused }: { onCode: (code: string) => void; paused: boolean }) {
-    const { t } = useTrans();
-    const videoRef = useRef<HTMLVideoElement>(null);
-    const pausedRef = useRef(paused);
-    const lastRef = useRef<{ code: string; at: number }>({ code: '', at: 0 });
-    const [error, setError] = useState<string | null>(null);
-
-    pausedRef.current = paused;
-
-    useEffect(() => {
-        if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
-            setError(t('The camera needs a secure (https) connection. Use a handheld scanner or type the code.'));
-            return;
-        }
-
-        let stop: (() => void) | undefined;
-        let cancelled = false;
-
-        (async () => {
-            // Loaded on demand so the rest of the site never downloads it.
-            const [{ BrowserMultiFormatReader }, { BarcodeFormat, DecodeHintType }] = await Promise.all([import('@zxing/browser'), import('@zxing/library')]);
-            const hints = new Map([[DecodeHintType.POSSIBLE_FORMATS, [BarcodeFormat.QR_CODE, BarcodeFormat.CODE_128]]]);
-            const reader = new BrowserMultiFormatReader(hints, { delayBetweenScanAttempts: 150 });
-
-            if (cancelled || !videoRef.current) {
-                return;
-            }
-
-            const controls = await reader.decodeFromConstraints({ video: { facingMode: 'environment' } }, videoRef.current, (result) => {
-                if (!result || pausedRef.current) {
-                    return;
-                }
-
-                const code = result.getText();
-                const now = Date.now();
-
-                // The camera sees the same code many times a second.
-                if (code === lastRef.current.code && now - lastRef.current.at < 3000) {
-                    return;
-                }
-
-                lastRef.current = { code, at: now };
-                onCode(code);
-            });
-
-            stop = () => controls.stop();
-
-            if (cancelled) {
-                stop();
-            }
-        })().catch(() => setError(t('Could not open the camera. Allow camera access, or use a handheld scanner.')));
-
-        return () => {
-            cancelled = true;
-            stop?.();
-        };
-    }, [onCode, t]);
-
-    if (error) {
-        return <p className="grid aspect-square place-items-center rounded-2xl border border-white/15 p-6 text-center text-sm text-white/70">{error}</p>;
-    }
-
-    return (
-        <div className="relative aspect-square overflow-hidden rounded-2xl bg-black">
-            <video ref={videoRef} className="size-full object-cover" muted playsInline />
-            <div className="pointer-events-none absolute inset-[18%] rounded-2xl border-4 border-white/80" aria-hidden />
-        </div>
-    );
-}
-
 function ResultOverlay({ verdict, onClose }: { verdict: Verdict; onClose: () => void }) {
     const { t, locale } = useTrans();
     const ok = verdict.result === 'valid';
@@ -134,6 +40,7 @@ function ResultOverlay({ verdict, onClose }: { verdict: Verdict; onClose: () => 
         wrong_event: t('Wrong event'),
         void: t('Ticket cancelled'),
         expired: t('Code expired'),
+        event_ended: t('Event has ended'),
     }[verdict.result];
 
     const Icon = ok ? (warn ? AlertTriangle : CheckCircle2) : XCircle;
@@ -397,7 +304,7 @@ export default function ScanPage({ organization }: ScanPageProps) {
             }
 
             const result = await scan(code, event, gate, navigator.onLine);
-            feedback(result.result === 'valid');
+            scanFeedback(result.result === 'valid');
             setVerdict(result);
             setRecent((list) => [result, ...list].slice(0, 6));
             await refreshStats();

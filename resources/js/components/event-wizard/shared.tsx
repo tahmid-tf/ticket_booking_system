@@ -1,31 +1,12 @@
 import { router } from '@inertiajs/react';
 import { AlertCircle, ArrowLeft, ArrowRight, Check, Loader2 } from 'lucide-react';
-import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
+import { type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
-import { Card, Skeleton } from '@/components/ui/primitives';
+import { Card } from '@/components/ui/primitives';
 import type { AutosaveStatus } from '@/hooks/use-autosave';
 import { useTrans } from '@/hooks/use-trans';
 import { WIZARD_STEPS, type WizardStep } from '@/lib/events';
 import { cn } from '@/lib/utils';
-
-export const VenueMap = lazy(() => import('./venue-map'));
-
-/** Renders the Leaflet map only in the browser. */
-export function ClientMap(props: React.ComponentProps<typeof VenueMap>) {
-    const [mounted, setMounted] = useState(false);
-
-    useEffect(() => setMounted(true), []);
-
-    const fallback = <Skeleton className={cn('min-h-60', props.className)} />;
-
-    return mounted ? (
-        <Suspense fallback={fallback}>
-            <VenueMap {...props} />
-        </Suspense>
-    ) : (
-        fallback
-    );
-}
 
 export function SectionCard({ title, description, children, action }: { title: string; description?: string; children: ReactNode; action?: ReactNode }) {
     return (
@@ -37,7 +18,7 @@ export function SectionCard({ title, description, children, action }: { title: s
                 </div>
                 {action}
             </div>
-            <div className="grid gap-5">{children}</div>
+            <div className="grid grid-cols-1 gap-5">{children}</div>
         </Card>
     );
 }

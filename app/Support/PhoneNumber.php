@@ -29,6 +29,14 @@ final class PhoneNumber
     }
 
     /**
+     * The local form people type, e.g. "01712345678".
+     */
+    public static function local(string $normalized): string
+    {
+        return '0'.substr($normalized, 4);
+    }
+
+    /**
      * Readable masked form for UI, e.g. "+880 17•• •••678".
      */
     public static function mask(string $normalized): string

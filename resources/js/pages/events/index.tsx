@@ -4,7 +4,8 @@ import type { ReactNode } from 'react';
 import { EventCard, EventCardSkeleton } from '@/components/event-card';
 import { SearchBar } from '@/components/search-bar';
 import { Button } from '@/components/ui/button';
-import { Field, Input, NativeSelect } from '@/components/ui/input';
+import { DatePicker } from '@/components/ui/date-picker';
+import { Field, NativeSelect } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogTrigger } from '@/components/ui/overlay';
 import { EmptyState } from '@/components/ui/primitives';
 import { ScrollRow } from '@/components/ui/scroll-row';
@@ -88,14 +89,20 @@ export default function EventsIndex({ filters, events, cities, categories }: Eve
                     <option value="3000">{t('Under ৳3,000')}</option>
                 </NativeSelect>
             </Field>
-            <fieldset className="grid grid-cols-2 gap-3">
-                <legend className="col-span-2 mb-1.5 text-sm font-medium">{t('Dates')}</legend>
-                <Field label={t('From')} htmlFor="filter-from">
-                    <Input id="filter-from" type="date" value={filters.from ?? ''} onChange={(e) => apply({ from: e.target.value })} />
-                </Field>
-                <Field label={t('To')} htmlFor="filter-to">
-                    <Input id="filter-to" type="date" value={filters.to ?? ''} min={filters.from} onChange={(e) => apply({ to: e.target.value })} />
-                </Field>
+            <fieldset className="grid gap-2">
+                <legend className="mb-1.5 text-sm font-medium">{t('Dates')}</legend>
+                <div className="flex items-center gap-3">
+                    <label htmlFor="filter-from" className="w-10 shrink-0 text-sm text-muted-foreground">
+                        {t('From')}
+                    </label>
+                    <DatePicker id="filter-from" className="flex-1" value={filters.from} placeholder={t('Any date')} onChange={(from) => apply({ from, ...(from && filters.to && filters.to < from ? { to: '' } : {}) })} />
+                </div>
+                <div className="flex items-center gap-3">
+                    <label htmlFor="filter-to" className="w-10 shrink-0 text-sm text-muted-foreground">
+                        {t('To')}
+                    </label>
+                    <DatePicker id="filter-to" className="flex-1" value={filters.to} min={filters.from} placeholder={t('Any date')} onChange={(to) => apply({ to })} />
+                </div>
             </fieldset>
             <label className="flex items-center gap-2 text-sm font-medium">
                 <input type="checkbox" className="size-4 accent-primary" checked={filters.online === '1'} onChange={(e) => apply({ online: e.target.checked ? '1' : '' })} />

@@ -19,8 +19,11 @@ class SitemapController extends Controller
             $urls = [
                 ['loc' => route('home'), 'changefreq' => 'hourly', 'priority' => '1.0'],
                 ['loc' => route('events.index'), 'changefreq' => 'hourly', 'priority' => '0.9'],
-                ['loc' => route('pricing'), 'changefreq' => 'monthly', 'priority' => '0.5'],
             ];
+
+            if (config('features.public_pricing')) {
+                $urls[] = ['loc' => route('pricing'), 'changefreq' => 'monthly', 'priority' => '0.5'];
+            }
 
             foreach (City::active()->pluck('slug') as $city) {
                 $urls[] = ['loc' => route('events.index', ['city' => $city]), 'changefreq' => 'daily', 'priority' => '0.7'];
