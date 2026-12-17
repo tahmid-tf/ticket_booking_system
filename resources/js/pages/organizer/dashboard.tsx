@@ -66,7 +66,7 @@ export default function OrganizerDashboard({ kpis, daily, ticketTypes, upcoming,
                 </div>
 
                 <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
-                    <Card className="p-5">
+                    <Card className="p-6">
                         <h2 className="font-semibold">{t('Sales')}</h2>
                         <p className="mb-6 text-sm text-muted-foreground">{t('Last 30 days · :count tickets', { count: thirtyDayTickets.toLocaleString() })}</p>
                         <BarChart
@@ -81,7 +81,7 @@ export default function OrganizerDashboard({ kpis, daily, ticketTypes, upcoming,
                         />
                     </Card>
 
-                    <Card className="p-5">
+                    <Card className="p-6">
                         <h2 className="font-semibold">{t('By ticket type')}</h2>
                         <p className="text-sm text-muted-foreground">{t('Upcoming events')}</p>
                         {ticketTypes.length === 0 ? (
@@ -109,8 +109,8 @@ export default function OrganizerDashboard({ kpis, daily, ticketTypes, upcoming,
                     </Card>
                 </div>
 
-                <Card className="p-5">
-                    <div className="flex items-center justify-between gap-3">
+                <Card className="p-6">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
                         <h2 className="font-semibold">{t('Upcoming events')}</h2>
                         <div className="flex flex-wrap gap-2">
                             {canAddCustomEntries && (
@@ -124,9 +124,11 @@ export default function OrganizerDashboard({ kpis, daily, ticketTypes, upcoming,
                         </div>
                     </div>
                     {upcoming.length === 0 ? (
-                        <EmptyState icon={<CalendarDays />} title={t('No upcoming events')} body={t('Create an event and start selling in minutes.')} />
+                        <div className="mt-5">
+                            <EmptyState icon={<CalendarDays />} title={t('No upcoming events')} body={t('Create an event and start selling in minutes.')} />
+                        </div>
                     ) : (
-                        <ul className="mt-4 divide-y">
+                        <ul className="mt-5 divide-y">
                             {upcoming.map((event) => (
                                 <li key={event.ulid} className="flex flex-wrap items-center gap-4 py-3">
                                     <div className="min-w-0 flex-1">

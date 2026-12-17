@@ -29,8 +29,20 @@ class EventModerationTest extends TestCase
         $this->assertDatabaseHas('activity_log', ['log_name' => 'audit', 'description' => 'admin.event.feature', 'organization_id' => $event->organization_id]);
     }
 
+    public function test_cancel_event_is_hidden_until_switched_on(): void
+    {
+        $event = Event::factory()->published()->create();
+        $this->signInAsStaff('support');
+
+        Livewire::test(ListEvents::class)
+            ->filterTable('status', EventStatus::Published->value)
+            ->assertActionHidden(TestAction::make('cancel')->table($event))
+            ->assertActionVisible(TestAction::make('details')->table($event));
+    }
+
     public function test_cancelling_an_event_needs_a_reason(): void
     {
+        config(['features.admin_event_cancel' => true]);
         $event = Event::factory()->published()->create();
         $this->signInAsStaff('support');
 

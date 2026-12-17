@@ -150,7 +150,7 @@ export default function OrganizerLayout({ children, title }: { children: ReactNo
                             )}
                             <div className="min-w-0">
                                 <p className="truncate text-sm font-semibold">{organization.name}</p>
-                                {auth.user?.name && <p className="text-xs break-words text-muted-foreground">{auth.user.name}</p>}
+                                {auth.user?.name && !props.adminMode && <p className="text-xs break-words text-muted-foreground">{auth.user.name}</p>}
                                 <p className="text-xs text-muted-foreground">{props.adminMode ? t('Platform admin') : organization.role ? t(organization.role.charAt(0).toUpperCase() + organization.role.slice(1)) : ''}</p>
                             </div>
                         </div>

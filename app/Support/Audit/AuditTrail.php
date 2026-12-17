@@ -25,6 +25,27 @@ final class AuditTrail
     /**
      * @param  array<string, mixed>  $details  what was submitted, before secrets are removed
      */
+    /**
+     * A platform-wide change made in the admin panel (no organization), e.g.
+     * a security setting. It shows in the admin audit log only.
+     */
+    public static function recordPlatform(User $user, string $action, array $details = []): Activity
+    {
+        $activity = activity(self::LOG_NAME)
+            ->causedBy($user)
+            ->withProperties([
+                'action' => $action,
+                'by_admin' => true,
+                'actor' => $user->name,
+                'subject' => null,
+                'details' => self::clean($details),
+                'ip' => request()?->ip(),
+            ])
+            ->log($action);
+
+        return Activity::find($activity->id) ?? $activity;
+    }
+
     public static function record(Organization $organization, ?User $user, string $action, ?Model $subject = null, array $details = [], ?bool $byAdmin = null): Activity
     {
         $byAdmin ??= $user !== null && app(AdminMode::class)->actsOn($user, $organization);

@@ -49,7 +49,7 @@ class AdminTranslationTest extends TestCase
         $this->signInAsStaff('super_admin');
         $this->withSession(['locale' => 'bn']);
 
-        foreach (['admin', 'admin/organizations', OrganizationResource::getUrl('view', ['record' => $organization]), 'admin/audit-log', 'admin/events', 'admin/payouts', 'admin/refunds', 'admin/banners', 'admin/categories', 'admin/cities', 'admin/pages', 'admin/venues', 'admin/staff'] as $path) {
+        foreach (['admin', 'admin/organizations', OrganizationResource::getUrl('view', ['record' => $organization]), 'admin/audit-log', 'admin/events', 'admin/payouts', 'admin/refunds', 'admin/banners', 'admin/categories', 'admin/cities', 'admin/pages', 'admin/venues', 'admin/staff', 'admin/security'] as $path) {
             $this->assertSame(200, $this->get($path)->getStatusCode(), $path);
         }
 

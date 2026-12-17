@@ -16,7 +16,6 @@ use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
-use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
@@ -77,9 +76,13 @@ class AuditLogResource extends Resource
                 TextColumn::make('organization.name')->label(__('Organization'))->searchable()->placeholder('—'),
                 TextColumn::make('causer.name')
                     ->label(__('Who'))
-                    ->state(fn (Activity $record) => $record->causer?->name ?? $record->properties['actor'] ?? __('System'))
-                    ->description(fn (Activity $record) => ($record->properties['by_admin'] ?? false) ? __('Platform admin') : __('Organization team')),
-                IconColumn::make('by_admin')->label(__('Admin'))->state(fn (Activity $record) => (bool) ($record->properties['by_admin'] ?? false))->boolean()->trueColor('warning')->falseIcon(null),
+                    ->state(fn (Activity $record) => $record->causer?->name ?? $record->properties['actor'] ?? __('System')),
+                TextColumn::make('by_admin')
+                    ->label(__('Made by'))
+                    ->state(fn (Activity $record) => ($record->properties['by_admin'] ?? false) ? __('Platform admin') : __('Organization team'))
+                    ->badge()
+                    ->color(fn (Activity $record) => ($record->properties['by_admin'] ?? false) ? 'warning' : 'gray')
+                    ->icon(fn (Activity $record) => ($record->properties['by_admin'] ?? false) ? Heroicon::ShieldCheck : Heroicon::UserGroup),
                 TextColumn::make('description')
                     ->label(__('What'))
                     ->formatStateUsing(fn (string $state) => AuditActions::label($state))

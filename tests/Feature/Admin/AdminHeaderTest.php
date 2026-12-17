@@ -22,6 +22,22 @@ class AdminHeaderTest extends TestCase
         $this->get('/admin/audit-log')->assertOk()->assertSeeInOrder(['fi-admin-topbar-title', '>Audit log</h1>'], false);
     }
 
+    public function test_the_profile_menu_links_to_the_account_security_page(): void
+    {
+        $this->signInAsStaff('admin');
+
+        $this->get('/admin')->assertOk()
+            ->assertSee('Account security')
+            ->assertSee('href="'.route('settings.security').'"', false);
+    }
+
+    public function test_the_dashboard_has_no_welcome_card(): void
+    {
+        $this->signInAsStaff('admin');
+
+        $this->get('/admin')->assertOk()->assertDontSee('fi-account-widget', false);
+    }
+
     public function test_the_light_dark_choice_is_shared_with_the_organizer_panel(): void
     {
         $this->signInAsStaff('admin');

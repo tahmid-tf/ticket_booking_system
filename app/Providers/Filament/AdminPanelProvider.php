@@ -3,9 +3,10 @@
 namespace App\Providers\Filament;
 
 use App\Filament\AvatarProviders\InitialsAvatarProvider;
-use App\Http\Middleware\EnsureTwoFactorEnabled;
+use App\Http\Middleware\EnsureAdminTwoFactor;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetLocale;
+use Filament\Actions\Action;
 use Filament\Forms\Components\Field;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
@@ -16,10 +17,10 @@ use Filament\Navigation\NavigationGroup;
 use Filament\Pages\Dashboard;
 use Filament\Panel;
 use Filament\PanelProvider;
+use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\Column;
 use Filament\Tables\Filters\BaseFilter;
 use Filament\View\PanelsRenderHook;
-use Filament\Widgets\AccountWidget;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
@@ -80,6 +81,13 @@ class AdminPanelProvider extends PanelProvider
             ->renderHook(PanelsRenderHook::HEAD_START, fn () => view('filament.theme-sync'))
             ->renderHook(PanelsRenderHook::TOPBAR_START, fn () => view('filament.topbar-title'))
             ->renderHook(PanelsRenderHook::GLOBAL_SEARCH_AFTER, fn () => view('filament.locale-switcher').view('filament.theme-toggle'))
+            // Your own password and two-factor (Google Authenticator) live on the shared account page.
+            ->userMenuItems([
+                Action::make('accountSecurity')
+                    ->label(fn () => __('Account security'))
+                    ->icon(Heroicon::OutlinedKey)
+                    ->url(fn () => route('settings.security')),
+            ])
             ->navigationGroups([
                 // Always open, like the organizer panel's single list.
                 NavigationGroup::make(fn () => __('Organizations'))->collapsible(false),
@@ -93,9 +101,6 @@ class AdminPanelProvider extends PanelProvider
                 Dashboard::class,
             ])
             ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\Filament\Widgets')
-            ->widgets([
-                AccountWidget::class,
-            ])
             ->middleware([
                 SecurityHeaders::class,
                 DisableBladeIconComponents::class,
@@ -111,10 +116,11 @@ class AdminPanelProvider extends PanelProvider
                 DispatchServingFilamentEvent::class,
             ])
             // No panel login page: staff sign in through the app's login, so phone
-            // verification and two-factor authentication apply, and 2FA is required here.
+            // verification and two-factor authentication apply. 2FA is required here unless
+            // a super admin turns that off in Settings → Security.
             ->authMiddleware([
                 Authenticate::class,
-                EnsureTwoFactorEnabled::class,
+                EnsureAdminTwoFactor::class,
             ]);
     }
 }

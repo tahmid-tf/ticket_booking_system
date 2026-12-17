@@ -9,8 +9,7 @@
             {{ mb_strtoupper(mb_substr($admin->name, 0, 1)) }}
         </span>
         <div class="min-w-0">
-            <p class="truncate text-sm font-semibold text-gray-950 dark:text-white">{{ config('brand.name') }} {{ __('Admin') }}</p>
-            <p class="text-xs break-words text-gray-500 dark:text-gray-400">{{ $admin->name }}</p>
+            <p class="truncate text-sm font-semibold text-gray-950 dark:text-white">{{ $admin->name }}</p>
             @if ($role)
                 <p class="text-xs text-gray-500 dark:text-gray-400">{{ __(str($role)->replace('_', ' ')->ucfirst()->toString()) }}</p>
             @endif

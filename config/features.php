@@ -17,6 +17,9 @@ return [
     // Admin panel: Payouts to send and Refunds to send.
     'admin_money' => (bool) env('FEATURE_ADMIN_MONEY', false),
 
+    // Admin panel: Cancel event in Event review.
+    'admin_event_cancel' => (bool) env('FEATURE_ADMIN_EVENT_CANCEL', false),
+
     'organizer_billing' => (bool) env('FEATURE_ORGANIZER_BILLING', false),
 
     'public_pricing' => (bool) env('FEATURE_PUBLIC_PRICING', false),
