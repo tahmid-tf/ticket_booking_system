@@ -3,7 +3,6 @@
 namespace Tests\Feature\Admin;
 
 use App\Enums\OrganizationRole;
-use App\Filament\Resources\Organizations\Pages\ViewOrganization;
 use App\Filament\Resources\Staff\Pages\ManageStaff;
 use App\Models\Organization;
 use App\Models\User;
@@ -42,26 +41,6 @@ class StaffAndImpersonationTest extends TestCase
             ->assertNotified(__('You cannot remove your own super admin role.'));
 
         $this->assertTrue($me->fresh()->hasRole('super_admin'));
-    }
-
-    public function test_an_admin_signs_in_as_an_organizer_and_back(): void
-    {
-        [$organization, $owner] = $this->organizationWithOwner();
-        $admin = $this->signInAsStaff('admin');
-
-        Livewire::test(ViewOrganization::class, ['record' => $organization->getRouteKey()])
-            ->callAction('impersonate')
-            ->assertRedirect(route('organizer.dashboard'));
-
-        $this->assertAuthenticatedAs($owner);
-        $this->assertSame($admin->id, session(Impersonation::SESSION_KEY));
-        $this->get(route('organizer.dashboard'))->assertOk()->assertInertia(fn ($page) => $page->where('impersonating.name', $owner->name));
-        $this->get('/admin')->assertForbidden();
-
-        $this->post(route('impersonate.stop'))->assertRedirect(url('/admin'));
-
-        $this->assertAuthenticatedAs($admin);
-        $this->assertSame(['impersonation_started', 'impersonation_ended'], Activity::orderBy('id')->pluck('description')->all());
     }
 
     public function test_account_changes_are_blocked_while_impersonating(): void

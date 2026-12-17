@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\AdminModeController;
 use App\Http\Controllers\Admin\KycDocumentController;
 use App\Http\Controllers\Auth\OrganizerRegistrationController;
 use App\Http\Controllers\Auth\OtpLoginController;
@@ -12,11 +13,13 @@ use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\Organizer\AttendeeController;
+use App\Http\Controllers\Organizer\AuditLogController;
 use App\Http\Controllers\Organizer\BillingController;
 use App\Http\Controllers\Organizer\CheckInController;
 use App\Http\Controllers\Organizer\CustomEntryController;
 use App\Http\Controllers\Organizer\DashboardController;
 use App\Http\Controllers\Organizer\EventController;
+use App\Http\Controllers\Organizer\ManagerAccessController;
 use App\Http\Controllers\Organizer\MapLinkController;
 use App\Http\Controllers\Organizer\OnboardingController;
 use App\Http\Controllers\Organizer\OrderController as OrganizerOrderController;
@@ -106,7 +109,7 @@ Route::controller(TicketController::class)->middleware('throttle:60,1')->group(f
 Route::middleware('feature:device_scanner')->group(function () {
     Route::get('/scan', [ScanController::class, 'show'])->name('scan');
     Route::get('/scan/sign-in', fn () => redirect()->route('scan'))->middleware('auth')->name('scan.setup');
-    Route::post('/scan/devices', [ScanController::class, 'register'])->middleware(['auth', 'phone.verified', 'organizer', 'throttle:10,1'])->name('scan.devices.store');
+    Route::post('/scan/devices', [ScanController::class, 'register'])->middleware(['auth', 'phone.verified', 'organizer', 'audit', 'throttle:10,1'])->name('scan.devices.store');
 });
 
 Route::get('/pricing', [PricingController::class, 'show'])->middleware('feature:public_pricing')->name('pricing');
@@ -160,7 +163,9 @@ Route::middleware(['auth', 'phone.verified'])->group(function () {
         Route::get('/onboarding', [OnboardingController::class, 'show'])->name('onboarding');
         Route::post('/onboarding', [OnboardingController::class, 'store'])->name('onboarding.store');
 
-        Route::middleware('organizer')->group(function () {
+        Route::delete('/admin-mode', [AdminModeController::class, 'destroy'])->name('admin-mode.destroy');
+
+        Route::middleware(['organizer', 'audit'])->group(function () {
             Route::get('/', DashboardController::class)->name('dashboard');
             Route::get('/gate', ScannerDashboardController::class)->name('scanner-dashboard');
 
@@ -202,6 +207,9 @@ Route::middleware(['auth', 'phone.verified'])->group(function () {
             Route::patch('/team/members/{member}', [TeamController::class, 'updateMember'])->name('team.members.update');
             Route::delete('/team/members/{member}', [TeamController::class, 'removeMember'])->name('team.members.destroy');
             Route::post('/team/scanners', [TeamController::class, 'generateScanners'])->middleware('throttle:10,1')->name('team.scanners.store');
+            Route::get('/manager-access', [ManagerAccessController::class, 'index'])->name('manager-access.index');
+            Route::get('/audit-log', AuditLogController::class)->name('audit-log');
+            Route::put('/manager-access/{member}', [ManagerAccessController::class, 'update'])->whereNumber('member')->name('manager-access.update');
             Route::post('/team/managers', [TeamController::class, 'storeManager'])->middleware('throttle:10,1')->name('team.managers.store');
             Route::patch('/team/accounts/{account}', [TeamController::class, 'updateAccount'])->whereNumber('account')->name('team.accounts.update');
             Route::put('/team/accounts/{account}/password', [TeamController::class, 'updateAccountPassword'])->whereNumber('account')->name('team.accounts.password');

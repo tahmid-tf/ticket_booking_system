@@ -63,8 +63,8 @@ class CheckInController extends Controller
                 'last_seen_at' => $device->last_seen_at?->toIso8601String(),
                 'revoked' => $device->isRevoked(),
             ]),
-            'canManage' => $request->user()->can('manageEvents', $organization),
-            'scanUrl' => config('features.device_scanner') && $request->user()->roleIn($organization) !== OrganizationRole::Manager ? route('scan') : null,
+            'canManage' => $request->user()->can('manageGates', $organization),
+            'scanUrl' => config('features.device_scanner') && $request->user()->can('useScanner', $organization) ? route('scan') : null,
         ]);
     }
 
@@ -79,7 +79,7 @@ class CheckInController extends Controller
             'gates' => config('features.gates') ? $event->gates()->orderBy('name')->get()->map(fn (EntryGate $gate) => ['id' => $gate->id, 'name' => $gate->name, 'ticket_type_ids' => $gate->ticket_type_ids]) : null,
             'ticketTypes' => $event->ticketTypes()->get(['id', 'name'])->map(fn (TicketType $type) => ['id' => $type->id, 'name' => $type->name]),
             'stats' => fn () => $this->stats($event),
-            'canManage' => $request->user()->can('manageEvents', $organization),
+            'canManage' => $request->user()->can('manageGates', $organization),
             'canScan' => ! $watchesOnly && $this->acceptsScans($event) && ! $event->hasEnded(),
             'hasEnded' => $event->hasEnded(),
             'watchesOnly' => $watchesOnly,
@@ -149,7 +149,7 @@ class CheckInController extends Controller
 
     public function storeGate(Request $request, Event $event): RedirectResponse
     {
-        $this->authorizeEvent($request, $event, 'manageEvents');
+        $this->authorizeEvent($request, $event, 'manageGates');
 
         $event->gates()->create($this->gateAttributes($request, $event));
 
@@ -158,7 +158,7 @@ class CheckInController extends Controller
 
     public function updateGate(Request $request, Event $event, EntryGate $gate): RedirectResponse
     {
-        $this->authorizeEvent($request, $event, 'manageEvents');
+        $this->authorizeEvent($request, $event, 'manageGates');
         abort_unless($gate->event_id === $event->id, 404);
 
         $gate->update($this->gateAttributes($request, $event));
@@ -168,7 +168,7 @@ class CheckInController extends Controller
 
     public function destroyGate(Request $request, Event $event, EntryGate $gate): RedirectResponse
     {
-        $this->authorizeEvent($request, $event, 'manageEvents');
+        $this->authorizeEvent($request, $event, 'manageGates');
         abort_unless($gate->event_id === $event->id, 404);
 
         $gate->delete();
@@ -180,7 +180,7 @@ class CheckInController extends Controller
     {
         $organization = $this->organization($request);
         abort_unless($device->organization_id === $organization->id, 404);
-        Gate::authorize('manageEvents', $organization);
+        Gate::authorize('manageGates', $organization);
 
         $device->forceFill(['revoked_at' => now()])->save();
         $device->tokens()->delete();

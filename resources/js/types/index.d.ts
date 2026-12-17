@@ -10,6 +10,8 @@ export interface User {
     has_organization: boolean;
 }
 
+export type ManagerPermission = 'events' | 'refunds' | 'delete_tickets' | 'message_attendees' | 'promo_codes' | 'check_in' | 'gates' | 'scanner_assignments' | 'organization_details';
+
 export interface CurrentOrganization {
     ulid: string;
     name: string;
@@ -18,6 +20,8 @@ export interface CurrentOrganization {
     role: 'owner' | 'manager' | 'finance' | 'scanner' | null;
     plan: string | null;
     features: { payouts: boolean; billing: boolean };
+    /** What this person may change: every permission for owners, the granted ones for managers. */
+    permissions: ManagerPermission[];
     pending_deletion_requests: number;
 }
 
@@ -40,6 +44,8 @@ export interface SharedProps {
     translations: Record<string, string>;
     flash: { success: string | null; error: string | null; info: string | null; status: string | null };
     organization?: CurrentOrganization;
+    /** Set while a platform admin works inside this organization. */
+    adminMode?: { organization: string } | null;
     [key: string]: unknown;
 }
 

@@ -12,6 +12,7 @@ use App\Models\TicketType;
 use App\Support\Billing\FeeBreakdown;
 use App\Support\Billing\FeeCalculator;
 use App\Support\Billing\FeeQuote;
+use App\Support\Billing\OrganizationFees;
 use App\Support\Billing\TicketFees;
 use App\Support\Billing\TicketLine;
 use Illuminate\Support\Collection;
@@ -25,8 +26,7 @@ use Illuminate\Support\Collection;
  */
 class EventPricing
 {
-    /** @var array{FeeCalculator, array<string, int>}|null */
-    private ?array $current = null;
+    private ?int $vatBps = null;
 
     /**
      * Buyer price per ticket type id.
@@ -100,10 +100,12 @@ class EventPricing
             return [...$this->calculator($rules, (int) ($snapshot['vat_bps'] ?? 0), (bool) ($snapshot['gateway_on_ticket_price'] ?? false)), $this->planFromSnapshot($snapshot)];
         }
 
-        $this->current ??= $this->calculator(GatewayFeeRule::where('is_active', true)->get(), TaxRule::inForce('vat')?->rate_bps ?? 0);
-        $event->plan?->loadMissing('commissionTiers');
+        // Drafts price with the organization's fees as they are today.
+        $organization = $event->organization;
+        $vatBps = $this->vatBps ??= TaxRule::inForce('vat')?->rate_bps ?? 0;
+        $plan = $event->plan ?? $organization->currentPlan();
 
-        return [...$this->current, $event->plan];
+        return [...$this->calculator(collect([OrganizationFees::gatewayRule($organization)]), $vatBps), $plan === null ? null : OrganizationFees::pricingPlan($organization, $plan)];
     }
 
     /**

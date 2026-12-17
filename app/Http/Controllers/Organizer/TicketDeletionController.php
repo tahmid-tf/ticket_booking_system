@@ -69,7 +69,7 @@ class TicketDeletionController extends Controller
         return Inertia::render('organizer/deleted-tickets/index', [
             'deletions' => $deletions,
             'filters' => ['search' => $filters['search'] ?? '', 'event' => $filters['event'] ?? ''],
-            'canRestore' => $request->user()->can('manageEvents', $organization),
+            'canRestore' => $request->user()->can('deleteTickets', $organization),
             'events' => $organization->events()->whereHas('ticketDeletions')->latest('starts_at')->get(['ulid', 'title'])
                 ->map(fn (Event $event) => ['ulid' => $event->ulid, 'title' => $event->title])->all(),
         ]);
@@ -79,7 +79,7 @@ class TicketDeletionController extends Controller
     {
         $organization = $this->organization($request);
         abort_unless($order->organization_id === $organization->id && $ticket->order_id === $order->id, 404);
-        Gate::authorize('manageEvents', $organization);
+        Gate::authorize('deleteTickets', $organization);
 
         $validated = $request->validate(['reason' => ['required', 'string', 'min:3', 'max:500']]);
 
@@ -98,7 +98,7 @@ class TicketDeletionController extends Controller
     {
         $organization = $this->organization($request);
         abort_unless($deletion->organization_id === $organization->id, 404);
-        Gate::authorize('manageEvents', $organization);
+        Gate::authorize('deleteTickets', $organization);
 
         $validated = $request->validate(['reason' => ['required', 'string', 'min:3', 'max:500']]);
 

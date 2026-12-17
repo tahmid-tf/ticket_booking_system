@@ -22,7 +22,7 @@ use Illuminate\Support\Str;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
 
-#[Fillable(['slug', 'name', 'legal_name', 'bio', 'email', 'phone', 'website', 'trade_licence', 'tin', 'bin', 'kyc_status', 'kyc_submitted_at', 'kyc_notes', 'verified_at'])]
+#[Fillable(['slug', 'name', 'legal_name', 'bio', 'email', 'phone', 'website', 'trade_licence', 'tin', 'bin', 'kyc_status', 'kyc_submitted_at', 'kyc_notes', 'verified_at', 'service_charge', 'gateway_fee_bps'])]
 class Organization extends Model implements HasMedia
 {
     /** @use HasFactory<OrganizationFactory> */
@@ -71,13 +71,34 @@ class Organization extends Model implements HasMedia
     }
 
     /**
+     * Service charge per paid ticket, in paisa: this organization's own, or the platform default.
+     */
+    public function serviceCharge(): int
+    {
+        return $this->service_charge ?? (int) config('fees.service_charge');
+    }
+
+    /**
+     * Gateway fee on the ticket price, in basis points: this organization's own, or the platform default.
+     */
+    public function gatewayFeeBps(): int
+    {
+        return $this->gateway_fee_bps ?? (int) config('fees.gateway_fee_bps');
+    }
+
+    public function hasCustomFees(): bool
+    {
+        return $this->service_charge !== null || $this->gateway_fee_bps !== null;
+    }
+
+    /**
      * @return BelongsToMany<User, $this>
      */
     public function members(): BelongsToMany
     {
         return $this->belongsToMany(User::class)
             ->using(OrganizationMember::class)
-            ->withPivot('role')
+            ->withPivot('role', 'permissions')
             ->withTimestamps();
     }
 

@@ -258,7 +258,8 @@ class TeamController extends Controller
             $this->ensureAnotherOwnerRemains($organization, $member);
         }
 
-        $organization->members()->updateExistingPivot($member->id, ['role' => $role]);
+        // Manager permissions only mean something for managers; a new role starts clean.
+        $organization->members()->updateExistingPivot($member->id, ['role' => $role, 'permissions' => null]);
 
         activity('organizer')->causedBy($request->user())->performedOn($organization)
             ->withProperties(['member_id' => $member->id, 'role' => $role->value])->log('member_role_changed');

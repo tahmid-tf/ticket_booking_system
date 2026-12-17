@@ -6,10 +6,10 @@ use App\Enums\EventStatus;
 use App\Enums\KycStatus;
 use App\Events\EventCancelled;
 use App\Models\Event;
-use App\Models\GatewayFeeRule;
 use App\Models\Plan;
 use App\Models\TaxRule;
 use App\Models\User;
+use App\Support\Billing\OrganizationFees;
 use App\Support\Discovery\EventCatalog;
 use App\Support\RichText;
 use App\Support\SeatMaps\SeatMapLayout;
@@ -231,7 +231,7 @@ class EventPublisher
             'submitted_at' => $event->submitted_at ?? now(),
             'review_notes' => null,
             'plan_id' => $plan->id,
-            'fee_snapshot' => $this->feeSnapshot($plan),
+            'fee_snapshot' => $this->feeSnapshot($event, $plan),
         ]);
 
         $this->log($event, $actor, 'event_published', ['plan' => $plan->slug]);
@@ -244,21 +244,14 @@ class EventPublisher
      *
      * @return array<string, mixed>
      */
-    private function feeSnapshot(Plan $plan): array
+    private function feeSnapshot(Event $event, Plan $plan): array
     {
         return [
             'plan' => $plan->slug,
-            'commission_bps' => $plan->commission_bps,
-            'per_ticket_fixed' => $plan->per_ticket_fixed,
-            'per_ticket_cap' => $plan->per_ticket_cap,
             'per_event_price' => $plan->per_event_price,
             'payout_delay_days' => $plan->payout_delay_days,
-            'tiers' => $plan->commissionTiers->map->only(['min_attendees', 'max_attendees', 'commission_bps'])->values()->all(),
+            ...OrganizationFees::snapshot($event->organization),
             'vat_bps' => TaxRule::inForce('vat')?->rate_bps ?? 0,
-            'gateway_rules' => GatewayFeeRule::where('is_active', true)->get(['gateway', 'method', 'percent_bps', 'fixed'])->map(fn ($rule) => [
-                'gateway' => $rule->gateway->value, 'method' => $rule->method, 'percent_bps' => $rule->percent_bps, 'fixed' => $rule->fixed,
-            ])->all(),
-            'gateway_on_ticket_price' => true,
             'captured_at' => now()->toIso8601String(),
         ];
     }

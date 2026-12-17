@@ -31,7 +31,8 @@ class KycReviewTest extends TestCase
         $organization->refresh();
         $this->assertSame(KycStatus::Verified, $organization->kyc_status);
         $this->assertNotNull($organization->verified_at);
-        $this->assertSame('kyc_approved', Activity::latest('id')->value('description'));
+        $this->assertSame(1, Activity::where('description', 'kyc_approved')->count());
+        $this->assertDatabaseHas('activity_log', ['log_name' => 'audit', 'description' => 'admin.kyc.approve', 'organization_id' => $organization->id]);
     }
 
     public function test_rejection_requires_a_reason_that_the_organizer_sees(): void

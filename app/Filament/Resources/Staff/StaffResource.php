@@ -36,6 +36,11 @@ class StaffResource extends Resource
         return __('Settings');
     }
 
+    public static function getNavigationLabel(): string
+    {
+        return __('Admin staff');
+    }
+
     public static function getModelLabel(): string
     {
         return __('staff member');

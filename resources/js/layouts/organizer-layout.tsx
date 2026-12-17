@@ -1,5 +1,5 @@
 import { Link, usePage } from '@inertiajs/react';
-import { BarChart3, CalendarDays, Clock, CreditCard, History, Inbox, Menu, Plus, ScanLine, Settings, ShieldAlert, Store, Ticket, Trash2, UserCheck, Users, Wallet } from 'lucide-react';
+import { BarChart3, CalendarDays, Clock, CreditCard, History, Inbox, Menu, Plus, ScanLine, ScrollText, Settings, ShieldAlert, ShieldCheck, Store, Ticket, Trash2, UserCheck, Users, Wallet } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Toaster } from 'sonner';
 import { FlashToasts } from '@/components/flash-toasts';
@@ -8,6 +8,7 @@ import { ThemeToggle } from '@/components/theme-toggle';
 import { buttonVariants } from '@/components/ui/button';
 import { Dialog, DialogContent } from '@/components/ui/overlay';
 import { UserMenu } from '@/components/user-menu';
+import { AdminModeBanner } from '@/components/admin-mode-banner';
 import { ImpersonationBanner } from '@/components/impersonation-banner';
 import { useTrans } from '@/hooks/use-trans';
 import { cn } from '@/lib/utils';
@@ -43,7 +44,13 @@ function SidebarNav() {
             ? [{ route: 'organizer.scanner-assignments.index', label: t('Scanner assignments'), icon: UserCheck }]
             : []),
         ...(canBill && organization?.features.payouts ? [{ route: 'organizer.payouts.index', match: 'organizer.payouts.*', label: t('Payouts'), icon: Wallet }] : []),
-        ...(organization?.role === 'owner' ? [{ route: 'organizer.team', label: t('Staff accounts'), icon: Users }] : []),
+        ...(organization?.role === 'owner'
+            ? [
+                  { route: 'organizer.team', label: t('Staff accounts'), icon: Users },
+                  { route: 'organizer.manager-access.index', label: t('Manager access'), icon: ShieldCheck },
+                  { route: 'organizer.audit-log', label: t('Audit log'), icon: ScrollText },
+              ]
+            : []),
         ...(canBill && organization?.features.billing ? [{ route: 'organizer.billing', label: t('Billing'), icon: CreditCard }] : []),
         ...(organization?.role === 'owner' || organization?.role === 'manager'
             ? [{ route: 'organizer.details', label: t('Organizer details'), icon: Store }]
@@ -125,6 +132,7 @@ export default function OrganizerLayout({ children, title }: { children: ReactNo
     return (
         <>
             <ImpersonationBanner />
+            <AdminModeBanner />
             <div className="min-h-dvh lg:grid lg:grid-cols-[16rem_1fr]">
                 <aside className="sticky top-0 hidden h-dvh flex-col gap-6 border-r bg-muted/30 p-4 lg:flex">
                     <Link href={route('home')} className="flex items-center gap-2 px-2 pt-1 font-bold tracking-tight">
@@ -143,7 +151,7 @@ export default function OrganizerLayout({ children, title }: { children: ReactNo
                             <div className="min-w-0">
                                 <p className="truncate text-sm font-semibold">{organization.name}</p>
                                 {auth.user?.name && <p className="text-xs break-words text-muted-foreground">{auth.user.name}</p>}
-                                <p className="text-xs text-muted-foreground">{organization.role ? t(organization.role.charAt(0).toUpperCase() + organization.role.slice(1)) : ''}</p>
+                                <p className="text-xs text-muted-foreground">{props.adminMode ? t('Platform admin') : organization.role ? t(organization.role.charAt(0).toUpperCase() + organization.role.slice(1)) : ''}</p>
                             </div>
                         </div>
                     )}
@@ -180,7 +188,7 @@ export default function OrganizerLayout({ children, title }: { children: ReactNo
                         <div className="ml-auto flex items-center gap-1">
                             <LocaleSwitcher className="hidden sm:inline-flex" />
                             <ThemeToggle />
-                            {organization?.role === 'owner' && (
+                            {organization?.permissions.includes('events') && (
                                 <Link href={route('organizer.events.create')} className={buttonVariants({ size: 'sm' })}>
                                     <Plus /> <span className="hidden sm:inline">{t('Create event')}</span>
                                 </Link>

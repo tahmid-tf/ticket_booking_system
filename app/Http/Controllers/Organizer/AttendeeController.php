@@ -77,7 +77,7 @@ class AttendeeController extends Controller
             'filters' => ['search' => $filters['search'], 'status' => $filters['status'], 'event' => $event?->ulid ?? ''],
             'tickets' => $tickets,
             'checkIns' => $event ? $this->checkIns($event) : null,
-            'canMessage' => $event !== null && $request->user()->can('manageEvents', $organization),
+            'canMessage' => $event !== null && $request->user()->can('messageAttendees', $organization),
             'messages' => $event ? AttendeeMessage::where('event_id', $event->id)->with('user:id,name')->latest('id')->limit(10)->get()->map(fn (AttendeeMessage $message) => [
                 'ulid' => $message->ulid,
                 'channel' => $message->channel,
@@ -222,7 +222,7 @@ class AttendeeController extends Controller
 
     public function quote(Request $request, Event $event): JsonResponse
     {
-        $organization = $this->authorizeEvent($request, $event, 'manageEvents');
+        $organization = $this->authorizeEvent($request, $event, 'messageAttendees');
         $validated = $this->validateMessage($request, forQuote: true);
 
         return response()->json($this->messenger->quote($organization, $event, $validated['channel'], $validated['audience'], (string) ($validated['body'] ?? '')));
@@ -230,7 +230,7 @@ class AttendeeController extends Controller
 
     public function message(Request $request, Event $event): RedirectResponse
     {
-        $organization = $this->authorizeEvent($request, $event, 'manageEvents');
+        $organization = $this->authorizeEvent($request, $event, 'messageAttendees');
         $validated = $this->validateMessage($request);
 
         try {

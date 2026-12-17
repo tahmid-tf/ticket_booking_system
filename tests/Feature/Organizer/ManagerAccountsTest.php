@@ -62,6 +62,7 @@ class ManagerAccountsTest extends TestCase
         $manager = $this->organization->managerAccounts()->sole();
         $this->assertSame('nadia@example.com', $manager->email);
         $this->assertSame(OrganizationRole::Manager, $manager->roleIn($this->organization));
+        $this->assertSame([], $manager->organizationPermissions($this->organization), 'A new manager starts view only.');
         $this->assertFalse($this->organization->scannerAccounts()->exists());
 
         $this->get(route('organizer.team'))->assertInertia(fn (Assert $page) => $page

@@ -33,7 +33,8 @@ final class ManagerAccounts
                 'managed_by_organization_id' => $organization->id,
             ])->save();
 
-            $organization->members()->attach($user->id, ['role' => OrganizationRole::Manager]);
+            // A new manager starts view only; an owner grants more on Manager access.
+            $organization->members()->attach($user->id, ['role' => OrganizationRole::Manager, 'permissions' => []]);
 
             return $user;
         });

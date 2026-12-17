@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Models\Page;
 use App\Models\User;
+use App\Support\Admin\AdminMode;
 use App\Support\Admin\Impersonation;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
@@ -55,7 +56,7 @@ class HandleInertiaRequests extends Middleware
                     'phone_verified' => $user->hasVerifiedPhone(),
                     'two_factor' => $user->hasTwoFactorEnabled(),
                     'is_admin' => $user->hasAnyRole(User::ADMIN_ROLES),
-                    'has_organization' => $user->organizations()->exists(),
+                    'has_organization' => app(AdminMode::class)->isActive($user) || $user->organizations()->exists(),
                 ] : null,
             ],
             // Live updates over Reverb; pages poll instead when this is off.

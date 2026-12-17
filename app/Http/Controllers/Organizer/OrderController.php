@@ -91,7 +91,7 @@ class OrderController extends Controller
             'filters' => ['search' => $filters['search'] ?? '', 'event' => $filters['event'] ?? '', 'status' => $filters['status'] ?? '', 'tickets' => $filters['tickets'] ?? ''],
             'events' => $this->eventOptions($organization),
             'canAddCustomEntries' => $request->user()->can('addCustomEntries', $organization),
-            'canDeleteTickets' => $request->user()->can('manageEvents', $organization),
+            'canDeleteTickets' => $request->user()->can('deleteTickets', $organization),
             'canRequestDeletion' => $request->user()->can('requestTicketDeletion', $organization),
         ]);
     }
@@ -157,15 +157,15 @@ class OrderController extends Controller
                     'at' => $refund->created_at->toIso8601String(),
                 ]),
             ],
-            'canRefund' => $order->isPaid() && $request->user()->can('manageEvents', $organization),
-            'canDeleteTickets' => $request->user()->can('manageEvents', $organization),
+            'canRefund' => $order->isPaid() && $request->user()->can('refundOrders', $organization),
+            'canDeleteTickets' => $request->user()->can('deleteTickets', $organization),
             'canRequestDeletion' => $request->user()->can('requestTicketDeletion', $organization),
         ]);
     }
 
     public function refund(Request $request, Order $order, Refunds $refunds): RedirectResponse
     {
-        $this->authorizeOrder($request, $order, 'manageEvents');
+        $this->authorizeOrder($request, $order, 'refundOrders');
 
         $validated = $request->validate([
             'type' => ['required', Rule::in(['full', 'partial'])],

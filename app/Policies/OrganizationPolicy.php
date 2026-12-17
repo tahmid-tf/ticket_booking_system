@@ -2,15 +2,16 @@
 
 namespace App\Policies;
 
+use App\Enums\ManagerPermission;
 use App\Enums\OrganizationRole;
 use App\Models\Organization;
 use App\Models\User;
 
 /**
  * Organization roles: owner (everything), manager (sees everything except
- * money pages but changes nothing, apart from adding custom entries and asking
- * for tickets to be deleted), finance (payouts and statements), scanner (gate
- * entry only).
+ * money pages and the team; changes only what an owner granted, see
+ * ManagerPermission, plus custom entries and deletion requests), finance
+ * (payouts and statements), scanner (gate entry only).
  */
 class OrganizationPolicy
 {
@@ -39,12 +40,51 @@ class OrganizationPolicy
 
     public function update(User $user, Organization $organization): bool
     {
-        return $user->hasOrganizationRole($organization, [OrganizationRole::Owner]);
+        return $user->hasOrganizationPermission($organization, ManagerPermission::OrganizationDetails);
     }
 
+    /**
+     * Creating, editing, publishing and cancelling events, and their seat maps.
+     */
     public function manageEvents(User $user, Organization $organization): bool
     {
-        return $user->hasOrganizationRole($organization, [OrganizationRole::Owner]);
+        return $user->hasOrganizationPermission($organization, ManagerPermission::Events);
+    }
+
+    public function refundOrders(User $user, Organization $organization): bool
+    {
+        return $user->hasOrganizationPermission($organization, ManagerPermission::Refunds);
+    }
+
+    /**
+     * Deleting and restoring tickets, and answering deletion requests.
+     */
+    public function deleteTickets(User $user, Organization $organization): bool
+    {
+        return $user->hasOrganizationPermission($organization, ManagerPermission::DeleteTickets);
+    }
+
+    public function messageAttendees(User $user, Organization $organization): bool
+    {
+        return $user->hasOrganizationPermission($organization, ManagerPermission::MessageAttendees);
+    }
+
+    public function managePromoCodes(User $user, Organization $organization): bool
+    {
+        return $user->hasOrganizationPermission($organization, ManagerPermission::PromoCodes);
+    }
+
+    /**
+     * Entry gates and scanner devices.
+     */
+    public function manageGates(User $user, Organization $organization): bool
+    {
+        return $user->hasOrganizationPermission($organization, ManagerPermission::Gates);
+    }
+
+    public function assignScanners(User $user, Organization $organization): bool
+    {
+        return $user->hasOrganizationPermission($organization, ManagerPermission::ScannerAssignments);
     }
 
     /**
@@ -61,11 +101,12 @@ class OrganizationPolicy
     }
 
     /**
-     * Managers cannot delete tickets themselves: they ask, and an owner decides.
+     * Managers who may not delete tickets themselves ask, and someone who may decides.
      */
     public function requestTicketDeletion(User $user, Organization $organization): bool
     {
-        return $user->hasOrganizationRole($organization, [OrganizationRole::Manager]);
+        return $user->hasOrganizationRole($organization, [OrganizationRole::Manager])
+            && ! $user->hasOrganizationPermission($organization, ManagerPermission::DeleteTickets);
     }
 
     /**
@@ -91,9 +132,26 @@ class OrganizationPolicy
         return $user->hasOrganizationRole($organization, [OrganizationRole::Owner, OrganizationRole::Finance]);
     }
 
+    /**
+     * Opening check-in pages: everyone on the team. Who may actually scan is
+     * decided per event by EventPolicy::scan and by useScanner.
+     */
     public function scanTickets(User $user, Organization $organization): bool
     {
         return $user->belongsToOrganization($organization);
+    }
+
+    /**
+     * Opening the scanner and registering a scanning device. Managers need the
+     * Scan tickets permission; everyone else on the team may.
+     */
+    public function useScanner(User $user, Organization $organization): bool
+    {
+        return match ($user->roleIn($organization)) {
+            null => false,
+            OrganizationRole::Manager => $user->hasOrganizationPermission($organization, ManagerPermission::CheckIn),
+            default => true,
+        };
     }
 
     public function delete(User $user, Organization $organization): bool

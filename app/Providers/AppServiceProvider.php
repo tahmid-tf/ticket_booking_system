@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Listeners\CheckApplicationHealth;
 use App\Models\Order;
 use App\Models\User;
+use App\Support\Admin\AdminMode;
 use App\Support\Billing\FeeCalculator;
 use App\Support\Payments\PaymentManager;
 use App\Support\Sms\SmsManager;
@@ -27,6 +28,7 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->singleton(SmsManager::class, fn ($app) => new SmsManager($app));
         $this->app->scoped(FeeCalculator::class, fn () => FeeCalculator::fromDatabase());
+        $this->app->scoped(AdminMode::class);
         $this->app->singleton(PaymentManager::class, fn ($app) => new PaymentManager($app));
         $this->app->bind(AppleWalletPass::class, fn ($app) => new AppleWalletPass($app['config']->get('services.apple_wallet')));
         $this->app->bind(GoogleWalletPass::class, fn ($app) => new GoogleWalletPass($app['config']->get('services.google_wallet')));

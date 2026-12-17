@@ -28,7 +28,7 @@ class CategoryResource extends Resource
 
     public static function getNavigationGroup(): ?string
     {
-        return __('Catalogue');
+        return __('Site content');
     }
 
     public static function form(Schema $schema): Schema

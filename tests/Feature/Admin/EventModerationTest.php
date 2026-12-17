@@ -25,7 +25,8 @@ class EventModerationTest extends TestCase
             ->callAction(TestAction::make('feature')->table($event));
 
         $this->assertTrue($event->fresh()->is_featured);
-        $this->assertSame('event_featured', Activity::where('subject_id', $event->id)->sole()->description);
+        $this->assertSame('event_featured', Activity::where('log_name', 'events')->where('subject_id', $event->id)->sole()->description);
+        $this->assertDatabaseHas('activity_log', ['log_name' => 'audit', 'description' => 'admin.event.feature', 'organization_id' => $event->organization_id]);
     }
 
     public function test_cancelling_an_event_needs_a_reason(): void

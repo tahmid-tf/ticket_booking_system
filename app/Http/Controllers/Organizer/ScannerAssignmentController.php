@@ -57,7 +57,7 @@ class ScannerAssignmentController extends Controller
                 'frozen' => $user->isFrozen(),
                 'busy_at' => $busy->get($user->id)?->map(fn (Event $event) => ['ulid' => $event->ulid, 'title' => $event->title])->values()->all() ?? [],
             ])->values(),
-            'canManage' => $request->user()->can('manageEvents', $organization),
+            'canManage' => $request->user()->can('assignScanners', $organization),
         ]);
     }
 
@@ -65,7 +65,7 @@ class ScannerAssignmentController extends Controller
     {
         $organization = $this->organization($request);
         abort_unless($event->organization_id === $organization->id, 404);
-        Gate::authorize('manageEvents', $organization);
+        Gate::authorize('assignScanners', $organization);
 
         $validated = $request->validate([
             'scanner_ids' => ['present', 'array'],
@@ -90,7 +90,7 @@ class ScannerAssignmentController extends Controller
     {
         $organization = $this->organization($request);
         abort_unless($event->organization_id === $organization->id, 404);
-        Gate::authorize('manageEvents', $organization);
+        Gate::authorize('assignScanners', $organization);
 
         $user = $event->scanners()->findOrFail($scanner);
         $event->scanners()->detach($user->id);

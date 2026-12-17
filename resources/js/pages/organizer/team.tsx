@@ -42,7 +42,7 @@ function useRoleText() {
         description: (role: Role) =>
             ({
                 owner: features?.payouts ? t('Everything, including team and payouts') : t('Everything, including the team'),
-                manager: t('See everything except money, change nothing'),
+                manager: t('See everything except money; change only what you allow'),
                 finance: features?.payouts || features?.billing ? t('Payouts, statements and invoices') : t('See sales, orders and attendees'),
                 scanner: t('Check tickets at the gate only'),
             })[role],

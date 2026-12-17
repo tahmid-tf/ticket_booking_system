@@ -19,14 +19,14 @@ class ScanController extends Controller
         $organization = $request->user()?->resolveCurrentOrganization();
 
         return Inertia::render('scan/index', [
-            'organization' => $organization && $request->user()->can('scanTickets', $organization) ? ['name' => $organization->name] : null,
+            'organization' => $organization && $request->user()->can('useScanner', $organization) ? ['name' => $organization->name] : null,
         ]);
     }
 
     public function register(Request $request): JsonResponse
     {
         $organization = $request->attributes->get('organization');
-        abort_unless($request->user()->can('scanTickets', $organization), 403);
+        abort_unless($request->user()->can('useScanner', $organization), 403);
 
         $validated = $request->validate(['name' => ['required', 'string', 'max:60']]);
 

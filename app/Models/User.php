@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use App\Enums\ManagerPermission;
 use App\Enums\OrganizationRole;
+use App\Support\Admin\AdminMode;
 use Database\Factories\UserFactory;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
@@ -56,7 +58,7 @@ class User extends Authenticatable implements FilamentUser
     {
         return $this->belongsToMany(Organization::class)
             ->using(OrganizationMember::class)
-            ->withPivot('role')
+            ->withPivot('role', 'permissions')
             ->withTimestamps();
     }
 
@@ -110,27 +112,56 @@ class User extends Authenticatable implements FilamentUser
     }
 
     /**
-     * Scanner staff only work the events they are assigned to; managers only
-     * watch check-in; everyone else on the team can check in at any of the
-     * organization's events.
+     * Scanner staff only work the events they are assigned to; managers scan
+     * only when an owner lets them; owners and finance can check in at any of
+     * the organization's events.
      */
     public function canScanAt(Event $event): bool
     {
-        $role = $this->roleIn($event->organization);
-
-        if ($role === null) {
-            return false;
-        }
-
-        if ($role === OrganizationRole::Manager) {
-            return false;
-        }
-
-        return $role !== OrganizationRole::Scanner || $this->scannerEvents()->whereKey($event->id)->exists();
+        return match ($this->roleIn($event->organization)) {
+            null => false,
+            OrganizationRole::Scanner => $this->scannerEvents()->whereKey($event->id)->exists(),
+            OrganizationRole::Manager => $this->hasOrganizationPermission($event->organization, ManagerPermission::CheckIn),
+            default => true,
+        };
     }
 
+    /**
+     * Owners hold every permission; managers hold the ones an owner granted them.
+     * Finance and scanner staff hold none.
+     */
+    public function hasOrganizationPermission(Organization $organization, ManagerPermission $permission): bool
+    {
+        return in_array($permission, $this->organizationPermissions($organization), true);
+    }
+
+    /**
+     * @return list<ManagerPermission>
+     */
+    public function organizationPermissions(Organization $organization): array
+    {
+        $member = $this->organizations->firstWhere('id', $organization->id)?->pivot;
+
+        return match ($this->roleIn($organization)) {
+            OrganizationRole::Owner => ManagerPermission::cases(),
+            OrganizationRole::Manager => array_values(array_filter(array_map(
+                fn ($value) => is_string($value) ? ManagerPermission::tryFrom($value) : null,
+                $member->permissions ?? [],
+            ))),
+            default => [],
+        };
+    }
+
+    /**
+     * This user's role in the organization. A platform admin working inside it
+     * (admin mode) counts as an owner.
+     */
     public function roleIn(Organization $organization): ?OrganizationRole
     {
+        if (app(AdminMode::class)->actsOn($this, $organization)) {
+            return OrganizationRole::Owner;
+        }
+
         $member = $this->organizations->firstWhere('id', $organization->id)?->pivot;
 
         return $member?->role;
@@ -155,6 +186,10 @@ class User extends Authenticatable implements FilamentUser
      */
     public function resolveCurrentOrganization(): ?Organization
     {
+        if ($adminOrganization = app(AdminMode::class)->organization($this)) {
+            return $adminOrganization;
+        }
+
         $current = $this->organizations->firstWhere('id', $this->current_organization_id)
             ?? $this->organizations->first();
 

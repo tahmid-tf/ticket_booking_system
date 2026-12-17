@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Organizer;
 
 use App\Enums\DeletionRequestStatus;
+use App\Enums\ManagerPermission;
 use App\Enums\OrganizationRole;
 use App\Enums\TicketStatus;
 use App\Http\Controllers\Controller;
@@ -58,7 +59,7 @@ class TicketDeletionRequestController extends Controller
 
         return Inertia::render('organizer/deletion-requests/index', [
             'requests' => $requests,
-            'canDecide' => $request->user()->can('manageEvents', $organization),
+            'canDecide' => $request->user()->can('deleteTickets', $organization),
         ]);
     }
 
@@ -87,8 +88,15 @@ class TicketDeletionRequestController extends Controller
             'reason' => trim($validated['reason']),
         ]);
 
-        $owners = $organization->members()->wherePivot('role', OrganizationRole::Owner->value)->whereNotNull('email')->get();
-        Notification::send($owners, new TicketDeletionRequestedNotification($deletionRequest));
+        // Everyone who may answer: owners, and managers allowed to delete tickets.
+        $deciders = $organization->members()
+            ->wherePivotIn('role', [OrganizationRole::Owner->value, OrganizationRole::Manager->value])
+            ->whereNotNull('email')
+            ->whereNull('frozen_at')
+            ->get()
+            ->filter(fn ($member) => $member->pivot->role === OrganizationRole::Owner
+                || in_array(ManagerPermission::DeleteTickets->value, $member->pivot->permissions ?? [], true));
+        Notification::send($deciders, new TicketDeletionRequestedNotification($deletionRequest));
 
         activity('orders')->causedBy($request->user())->performedOn($order)
             ->withProperties(['ticket' => $ticket->number, 'reason' => $deletionRequest->reason])->log('ticket_deletion_requested');
@@ -154,7 +162,7 @@ class TicketDeletionRequestController extends Controller
     private function authorizeDecision(Request $request, TicketDeletionRequest $deletionRequest): void
     {
         abort_unless($deletionRequest->organization_id === $this->organization($request)->id, 404);
-        Gate::authorize('manageEvents', $this->organization($request));
+        Gate::authorize('deleteTickets', $this->organization($request));
     }
 
     private function organization(Request $request): Organization

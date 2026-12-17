@@ -137,7 +137,7 @@ export default function ScannerAssignments({ events, scanners, canManage }: { ev
             <div className="grid max-w-4xl gap-6">
                 {!canManage && <ViewOnlyNotice />}
                 <p className="text-sm text-muted-foreground">
-                    {t('Pick which scanner staff work each event. Scanners only see and check in at the events they are assigned to; owners and managers can check in anywhere.')}
+                    {t('Pick which scanner staff work each event. Scanners only see and check in at the events they are assigned to; owners, and managers allowed to scan, can check in anywhere.')}
                 </p>
 
                 {scanners.length === 0 ? (
@@ -171,7 +171,7 @@ export default function ScannerAssignments({ events, scanners, canManage }: { ev
                                             )}
                                         </p>
                                         {event.scanner_ids.filter((id) => byId.has(id)).length === 0 ? (
-                                            <p className="mt-3 text-sm text-muted-foreground">{t('No scanners assigned. Only owners and managers can check people in.')}</p>
+                                            <p className="mt-3 text-sm text-muted-foreground">{t('No scanners assigned. Only owners, and managers allowed to scan, can check people in.')}</p>
                                         ) : (
                                             <ul className="mt-3 flex flex-wrap gap-1.5">
                                                 {event.scanner_ids

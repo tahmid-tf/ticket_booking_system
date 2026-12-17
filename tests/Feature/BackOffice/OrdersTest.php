@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\BackOffice;
 
+use App\Enums\ManagerPermission;
 use App\Enums\OrderStatus;
 use App\Enums\OrganizationRole;
 use App\Enums\RefundStatus;
@@ -113,6 +114,19 @@ class OrdersTest extends TestCase
         $organization->update(['kyc_submitted_at' => now()]);
         PayoutAccount::factory()->for($organization)->create();
         Subscription::factory()->for($organization)->for(Plan::factory())->create();
+    }
+
+    public function test_a_manager_allowed_to_refund_refunds_the_whole_order(): void
+    {
+        $manager = $this->member(OrganizationRole::Manager);
+        $this->order->organization->members()->updateExistingPivot($manager->id, ['permissions' => [ManagerPermission::Refunds->value]]);
+
+        $this->actingAs($manager)
+            ->post(route('organizer.orders.refund', $this->order->ulid), ['type' => 'full', 'include_fees' => true, 'reason' => 'Buyer cannot attend'])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(OrderStatus::Refunded, $this->order->fresh()->status);
+        $this->assertSame($manager->id, $this->order->refunds()->sole()->requested_by);
     }
 
     private function member(OrganizationRole $role): User

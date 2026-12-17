@@ -6,6 +6,7 @@ use App\Enums\EventStatus;
 use App\Filament\Concerns\RestrictedToSupportAdmins;
 use App\Filament\Resources\Events\Pages\ListEvents;
 use App\Models\Event;
+use App\Support\Audit\AuditTrail;
 use App\Support\Events\EventPublisher;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -31,6 +32,18 @@ class EventResource extends Resource
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCalendarDays;
 
     protected static ?string $recordTitleAttribute = 'title';
+
+    protected static ?int $navigationSort = 3;
+
+    public static function getNavigationGroup(): ?string
+    {
+        return __('Organizations');
+    }
+
+    public static function getNavigationLabel(): string
+    {
+        return __('Event review');
+    }
 
     public static function getNavigationBadge(): ?string
     {
@@ -73,6 +86,7 @@ class EventResource extends Resource
                     ->authorize(fn (Event $record) => auth()->user()->can('review', $record))
                     ->action(function (Event $record) {
                         app(EventPublisher::class)->approve($record, auth()->user());
+                        AuditTrail::record($record->organization, auth()->user(), 'admin.event.approve', $record, byAdmin: true);
 
                         Notification::make()->title(__(':title is live.', ['title' => $record->title]))->success()->send();
                     }),
@@ -85,6 +99,7 @@ class EventResource extends Resource
                     ->authorize(fn (Event $record) => auth()->user()->can('review', $record))
                     ->action(function (Event $record, array $data) {
                         app(EventPublisher::class)->reject($record, auth()->user(), $data['notes']);
+                        AuditTrail::record($record->organization, auth()->user(), 'admin.event.reject', $record, ['notes' => $data['notes']], byAdmin: true);
 
                         Notification::make()->title(__('Sent back to the organizer.'))->warning()->send();
                     }),
@@ -102,6 +117,7 @@ class EventResource extends Resource
                     ->action(function (Event $record) {
                         $record->update(['is_featured' => ! $record->is_featured]);
                         activity('events')->causedBy(auth()->user())->performedOn($record)->log($record->is_featured ? 'event_featured' : 'event_unfeatured');
+                        AuditTrail::record($record->organization, auth()->user(), $record->is_featured ? 'admin.event.feature' : 'admin.event.unfeature', $record, byAdmin: true);
 
                         Notification::make()->title($record->is_featured ? __('Featured on the home page.') : __('Removed from featured.'))->success()->send();
                     }),
@@ -115,6 +131,7 @@ class EventResource extends Resource
                     ->authorize(fn (Event $record) => auth()->user()->can('review', $record))
                     ->action(function (Event $record, array $data) {
                         app(EventPublisher::class)->cancel($record, auth()->user(), $data['reason']);
+                        AuditTrail::record($record->organization, auth()->user(), 'admin.event.cancel', $record, ['reason' => $data['reason']], byAdmin: true);
 
                         Notification::make()->title(__(':title is cancelled. Buyers are being refunded.', ['title' => $record->title]))->warning()->send();
                     }),

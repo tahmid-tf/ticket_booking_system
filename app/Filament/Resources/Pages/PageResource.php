@@ -36,7 +36,7 @@ class PageResource extends Resource
 
     public static function getNavigationGroup(): ?string
     {
-        return __('Content');
+        return __('Site content');
     }
 
     public static function form(Schema $schema): Schema

@@ -4,12 +4,13 @@ namespace App\Filament\Resources\Refunds;
 
 use App\Enums\RefundStatus;
 use App\Filament\Concerns\ChecksStaffRoles;
-use App\Filament\Resources\Orders\OrderResource;
 use App\Filament\Resources\Refunds\Pages\ManageRefunds;
 use App\Filament\Support\BillingFields;
 use App\Models\Refund;
+use App\Support\Audit\AuditTrail;
 use App\Support\Checkout\CheckoutException;
 use App\Support\Checkout\Refunds;
+use App\Support\Money;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\TextInput;
@@ -34,7 +35,12 @@ class RefundResource extends Resource
 
     public static function getNavigationGroup(): ?string
     {
-        return __('Sales');
+        return __('Money');
+    }
+
+    public static function getNavigationLabel(): string
+    {
+        return __('Refunds to send');
     }
 
     public static function getNavigationBadge(): ?string
@@ -50,8 +56,7 @@ class RefundResource extends Resource
             ->defaultSort('id', 'desc')
             ->modifyQueryUsing(fn ($query) => $query->with(['order:id,ulid,reference,buyer_name,buyer_phone', 'payment:id,gateway,gateway_txn_id', 'requester:id,name']))
             ->columns([
-                TextColumn::make('order.reference')->label(__('Order'))->fontFamily('mono')->searchable()
-                    ->url(fn (Refund $record) => $record->order ? OrderResource::getUrl('view', ['record' => $record->order]) : null),
+                TextColumn::make('order.reference')->label(__('Order'))->fontFamily('mono')->searchable(),
                 TextColumn::make('order.buyer_name')->label(__('Buyer'))->description(fn (Refund $record) => $record->order?->buyer_phone),
                 BillingFields::moneyColumn('amount'),
                 TextColumn::make('payment.gateway')->label(__('Method'))->badge()->placeholder('—'),
@@ -78,6 +83,13 @@ class RefundResource extends Resource
                         } catch (CheckoutException $exception) {
                             Notification::make()->title($exception->getMessage())->danger()->send();
                             $action->halt();
+                        }
+
+                        // The table loads only a few order columns, so fetch the order whole.
+                        $order = $record->order()->with('organization')->first();
+
+                        if ($order?->organization) {
+                            AuditTrail::record($order->organization, auth()->user(), 'admin.refund.sent', $order, ['amount' => Money::format($record->amount), 'reference' => $data['reference']], byAdmin: true);
                         }
 
                         Notification::make()->title(__('Refund marked as sent.'))->success()->send();
