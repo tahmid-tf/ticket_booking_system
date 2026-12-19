@@ -73,7 +73,7 @@ class AttendeeMessenger
         $free = min($messages, $allowanceLeft);
         $unitPrice = (int) (Addon::where('slug', 'sms')->value('price') ?? 0);
         $cost = ($messages - $free) * $unitPrice;
-        $vat = FeeCalculator::applyBps($cost, TaxRule::inForce('vat')?->rate_bps ?? 0);
+        $vat = FeeCalculator::applyBps($cost, TaxRule::vatBps());
 
         return [
             'recipients' => $recipients,

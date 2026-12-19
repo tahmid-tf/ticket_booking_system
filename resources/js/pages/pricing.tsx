@@ -314,26 +314,34 @@ export default function Pricing({ plans, addons, defaults, initial }: PricingPro
                                                 details={breakdown.addon_lines.map((addon) => ({ label: addon.name, working: `${addon.quantity.toLocaleString()} → ${money(addon.total)}` }))}
                                             />
                                         )}
-                                        <Row
-                                            label={t('VAT (:rate) on our fees', { rate: formatBps(breakdown.vat_bps) })}
-                                            value={money(breakdown.vat)}
-                                            negative
-                                            hint={
-                                                breakdown.addons > 0
-                                                    ? `${formatBps(breakdown.vat_bps)} × (${money(breakdown.commission)} + ${money(breakdown.addons)})`
-                                                    : `${formatBps(breakdown.vat_bps)} × ${money(breakdown.commission)}`
-                                            }
-                                        />
+                                        {breakdown.vat_bps > 0 && (
+                                            <Row
+                                                label={t('VAT (:rate) on our fees', { rate: formatBps(breakdown.vat_bps) })}
+                                                value={money(breakdown.vat)}
+                                                negative
+                                                hint={
+                                                    breakdown.addons > 0
+                                                        ? `${formatBps(breakdown.vat_bps)} × (${money(breakdown.commission)} + ${money(breakdown.addons)})`
+                                                        : `${formatBps(breakdown.vat_bps)} × ${money(breakdown.commission)}`
+                                                }
+                                            />
+                                        )}
                                     </dl>
 
                                     <div className="mt-4 rounded-lg bg-muted/60 p-3 text-xs">
                                         <p className="font-semibold text-foreground">{t('How your payout is worked out')}</p>
                                         <p className="mt-1 text-muted-foreground tabular-nums">
-                                            {[money(breakdown.gross), ...(passOn ? [] : [money(breakdown.commission), money(breakdown.gateway_fee)]), ...(breakdown.addons > 0 ? [money(breakdown.addons)] : []), money(breakdown.vat)].join(' − ')} ={' '}
+                                            {[money(breakdown.gross), ...(passOn ? [] : [money(breakdown.commission), money(breakdown.gateway_fee)]), ...(breakdown.addons > 0 ? [money(breakdown.addons)] : []), ...(breakdown.vat > 0 ? [money(breakdown.vat)] : [])].join(' − ')} ={' '}
                                             <span className="font-semibold text-foreground">{money(breakdown.payout)}</span>
                                         </p>
                                         <p className="mt-1 text-muted-foreground">
-                                            {passOn ? t('Ticket sales, minus VAT on our fees. Buyers pay the platform and gateway fees on top of the ticket price.') : t('Ticket sales, minus our fee, the gateway fee and VAT.')}
+                                            {breakdown.vat_bps > 0
+                                                ? passOn
+                                                    ? t('Ticket sales, minus VAT on our fees. Buyers pay the platform and gateway fees on top of the ticket price.')
+                                                    : t('Ticket sales, minus our fee, the gateway fee and VAT.')
+                                                : passOn
+                                                  ? t('Buyers pay the platform and gateway fees on top of the ticket price.')
+                                                  : t('Ticket sales, minus our fee and the gateway fee.')}
                                         </p>
                                     </div>
 

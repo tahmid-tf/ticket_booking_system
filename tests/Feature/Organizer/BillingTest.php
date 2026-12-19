@@ -8,6 +8,7 @@ use App\Enums\SubscriptionStatus;
 use App\Models\Organization;
 use App\Models\PayoutAccount;
 use App\Models\Plan;
+use App\Models\PlatformSetting;
 use App\Models\Subscription;
 use App\Models\SubscriptionInvoice;
 use App\Models\User;
@@ -52,6 +53,22 @@ class BillingTest extends TestCase
         $this->assertSame(44985, $invoice->vat);
         $this->assertSame(344885, $invoice->total);
         $this->assertSame('starter', $this->organization->fresh()->currentPlan()->slug);
+    }
+
+    public function test_plan_invoices_have_no_vat_while_it_is_off(): void
+    {
+        PlatformSetting::put(PlatformSetting::VAT_ENABLED, false);
+        $this->subscribe('starter');
+
+        $this->actingAs($this->owner)->get(route('organizer.billing'))->assertInertia(fn (Assert $page) => $page
+            ->where('vatPercent', 0)
+            ->where('plans', fn (Collection $plans) => $plans->firstWhere('slug', 'growth')['amount_due'] === 299_900));
+
+        $invoice = $this->startUpgrade('growth');
+
+        $this->assertSame([299_900, 0, 299_900], [$invoice->subtotal, $invoice->vat, $invoice->total]);
+        $this->view('invoices.subscription', ['invoice' => $invoice])->assertDontSee('VAT')->assertSee('BDT 2,999.00');
+        $this->get(route('organizer.billing.invoices.download', $invoice))->assertOk()->assertHeader('content-type', 'application/pdf');
     }
 
     public function test_paying_through_the_gateway_activates_the_new_plan(): void

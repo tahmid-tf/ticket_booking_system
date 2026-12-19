@@ -32,6 +32,7 @@ type CheckoutOrder = {
     subtotal: number;
     discount: number;
     fees: number;
+    has_vat: boolean;
     total: number;
     promo_code: string | null;
     promo_discount: { type: 'percent' | 'fixed'; value: number } | null;
@@ -472,7 +473,7 @@ export default function CheckoutShow({ order, event, questions, phoneVerified, g
                             <span className="font-semibold">{t('Total')}</span>
                             <span className="text-xl font-bold tabular-nums">{order.total === 0 ? t('Free') : formatMoney(order.total, { locale })}</span>
                         </div>
-                        <p className="mt-2 text-xs text-muted-foreground">{t('Includes VAT. No other charges.')}</p>
+                        <p className="mt-2 text-xs text-muted-foreground">{order.has_vat ? t('Includes VAT. No other charges.') : t('No other charges.')}</p>
 
                         <Separator className="my-4" />
                         {order.promo_code ? (

@@ -316,7 +316,7 @@ class SubscriptionBilling
 
     private function vatOn(int $amount): int
     {
-        return FeeCalculator::applyBps($amount, TaxRule::inForce('vat')?->rate_bps ?? 0);
+        return FeeCalculator::applyBps($amount, TaxRule::vatBps());
     }
 
     /**

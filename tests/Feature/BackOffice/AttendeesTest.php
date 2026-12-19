@@ -15,6 +15,7 @@ use App\Models\LedgerEntry;
 use App\Models\Order;
 use App\Models\Organization;
 use App\Models\Plan;
+use App\Models\PlatformSetting;
 use App\Models\Settlement;
 use App\Models\SmsLog;
 use App\Models\Subscription;
@@ -147,6 +148,23 @@ class AttendeesTest extends TestCase
             ->postJson(route('organizer.attendees.quote', $this->event->ulid), ['channel' => 'sms', 'audience' => 'all', 'body' => str_repeat('a', 161)])
             ->assertOk()
             ->assertJson(['recipients' => 2, 'segments' => 2, 'messages' => 4, 'free_messages' => 1, 'cost' => 150, 'vat' => 23, 'total' => 173]);
+    }
+
+    public function test_an_sms_costs_only_its_price_while_vat_is_off(): void
+    {
+        PlatformSetting::put(PlatformSetting::VAT_ENABLED, false);
+        $this->ticket(['holder_phone' => '+8801711111111']);
+        $this->ticket(['holder_phone' => '+8801722222222']);
+        $this->settledMoney(100_000);
+        $sms = ['channel' => 'sms', 'audience' => 'all', 'body' => 'Gates open at 6pm'];
+
+        $this->actingAs($this->organizer)
+            ->postJson(route('organizer.attendees.quote', $this->event->ulid), $sms)
+            ->assertJson(['cost' => 100, 'vat' => 0, 'total' => 100]);
+        $this->post(route('organizer.attendees.message', $this->event->ulid), $sms)->assertSessionHasNoErrors();
+
+        $this->assertSame(-100, LedgerEntry::where('type', LedgerEntryType::Addon)->sole()->amount);
+        $this->assertFalse(LedgerEntry::where('type', LedgerEntryType::Vat)->exists());
     }
 
     public function test_sending_an_sms_charges_the_balance_and_texts_each_holder(): void

@@ -252,7 +252,7 @@ class EventPublisher
             'per_event_price' => $plan->per_event_price,
             'payout_delay_days' => $plan->payout_delay_days,
             ...OrganizationFees::snapshot($event->organization),
-            'vat_bps' => TaxRule::inForce('vat')?->rate_bps ?? 0,
+            'vat_bps' => TaxRule::vatBps(),
             'captured_at' => now()->toIso8601String(),
         ];
     }

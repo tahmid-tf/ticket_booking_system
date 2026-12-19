@@ -119,6 +119,7 @@ class CheckoutController extends Controller
                 'subtotal' => $order->subtotal,
                 'discount' => $order->discount,
                 'fees' => $order->total - ($order->subtotal - $order->discount),
+                'has_vat' => $order->vat > 0,
                 'total' => $order->total,
                 'promo_code' => $order->promoCode?->code,
                 'promo_discount' => $order->promoCode ? ['type' => $order->promoCode->discount_type->value, 'value' => $order->promoCode->discount_value] : null,

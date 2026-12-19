@@ -45,7 +45,7 @@ class FeeCalculator
         return new self(
             GatewayFeeRule::where('is_active', true)->get(),
             Addon::active()->get(),
-            TaxRule::inForce('vat')?->rate_bps ?? 0,
+            TaxRule::vatBps(),
         );
     }
 

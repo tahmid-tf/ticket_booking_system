@@ -2,6 +2,7 @@
 
 namespace App\Filament\Widgets;
 
+use App\Models\PlatformSetting;
 use App\Support\Admin\PlatformMetrics;
 use App\Support\Money;
 use Carbon\CarbonImmutable;
@@ -26,6 +27,7 @@ class PlatformStats extends StatsOverviewWidget
 
         $gmv = $metrics->gmv($from, $now);
         $revenue = $metrics->revenue($from, $now);
+        $vat = $metrics->vat($from, $now);
         $payouts = $metrics->payoutsAwaiting();
 
         return [
@@ -34,7 +36,7 @@ class PlatformStats extends StatsOverviewWidget
                 ->chart(array_column($metrics->dailyGmv(), 'total')),
             Stat::make(__('Platform revenue'), Money::format($revenue))
                 ->description($this->change($revenue, $metrics->revenue($previous, $from))),
-            Stat::make(__('VAT on fees'), Money::format($metrics->vat($from, $now))),
+            ...($vat > 0 || PlatformSetting::vatEnabled() ? [Stat::make(__('VAT on fees'), Money::format($vat))] : []),
             Stat::make(__('Active events'), number_format($metrics->activeEvents())),
             Stat::make(__('Organizers to verify'), number_format($metrics->kycQueue())),
             ...(config('features.organizer_payouts') ? [

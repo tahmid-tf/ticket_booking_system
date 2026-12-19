@@ -282,7 +282,7 @@ export default function OrderShow({ order, canRefund, canDeleteTickets, canReque
                                 {order.amounts.discount > 0 && <Row label={order.promo_code ? t('Promo :code', { code: order.promo_code }) : t('Discount')}>−{money(order.amounts.discount)}</Row>}
                                 <Row label={order.fee_mode === 'absorb' ? t('Platform fee (you pay)') : t('Service Charge (buyer pays)')}>{money(order.amounts.platform_fee)}</Row>
                                 <Row label={order.fee_mode === 'absorb' ? t('Payment processing (you pay)') : t('Payment processing (buyer pays)')}>{money(order.amounts.gateway_fee)}</Row>
-                                <Row label={t('VAT on fees')}>{money(order.amounts.vat)}</Row>
+                                {order.amounts.vat > 0 && <Row label={t('VAT on fees')}>{money(order.amounts.vat)}</Row>}
                                 <Row label={t('Buyer paid')} strong>
                                     {money(order.amounts.total)}
                                 </Row>

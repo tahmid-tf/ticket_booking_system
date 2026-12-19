@@ -7,6 +7,7 @@ use App\Models\Event;
 use App\Models\GatewayFeeRule;
 use App\Models\Plan;
 use App\Models\PlanCommissionTier;
+use App\Models\PlatformSetting;
 use App\Models\TaxRule;
 use App\Models\TicketType;
 use App\Support\Billing\FeeBreakdown;
@@ -97,12 +98,12 @@ class EventPricing
                 'is_active' => true,
             ]));
 
-            return [...$this->calculator($rules, (int) ($snapshot['vat_bps'] ?? 0), (bool) ($snapshot['gateway_on_ticket_price'] ?? false)), $this->planFromSnapshot($snapshot)];
+            return [...$this->calculator($rules, PlatformSetting::vatEnabled() ? (int) ($snapshot['vat_bps'] ?? 0) : 0, (bool) ($snapshot['gateway_on_ticket_price'] ?? false)), $this->planFromSnapshot($snapshot)];
         }
 
         // Drafts price with the organization's fees as they are today.
         $organization = $event->organization;
-        $vatBps = $this->vatBps ??= TaxRule::inForce('vat')?->rate_bps ?? 0;
+        $vatBps = $this->vatBps ??= TaxRule::vatBps();
         $plan = $event->plan ?? $organization->currentPlan();
 
         return [...$this->calculator(collect([OrganizationFees::gatewayRule($organization)]), $vatBps), $plan === null ? null : OrganizationFees::pricingPlan($organization, $plan)];

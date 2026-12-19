@@ -14,6 +14,7 @@ use App\Models\Order;
 use App\Models\Organization;
 use App\Models\Payout;
 use App\Models\PayoutAccount;
+use App\Models\PlatformSetting;
 use App\Models\PromoCode;
 use App\Models\Settlement;
 use App\Models\User;
@@ -198,6 +199,37 @@ class PayoutsTest extends TestCase
         DB::table('orders')->update(['fee_snapshot' => '[]']);
 
         $this->assertSame([['৳500 × 2 tickets = ৳1,000'], ['৳1,000 + ৳101 + ৳25 = ৳1,126'], ['৳1,000 − ৳15.15 = ৳984.85']], $this->formulas());
+    }
+
+    /**
+     * Two ৳500 tickets sold with VAT (৳15.15), then two more after VAT was turned off.
+     */
+    public function test_vat_turned_off_between_sales_is_taken_only_from_the_earlier_ones(): void
+    {
+        $this->buyThroughSandbox($this->event, 2);
+        PlatformSetting::put(PlatformSetting::VAT_ENABLED, false);
+        $this->flushSession();
+        $this->buyThroughSandbox($this->event, 2);
+
+        $breakdown = $this->breakdown();
+
+        $this->assertSame([200_000, 1_515, 198_485], [$breakdown->sales, $breakdown->vat, $breakdown->payable()]);
+        $this->assertTrue($breakdown->addsUp());
+        $this->assertSame($this->organization->balance(), $breakdown->payable());
+        $this->assertAllChecksPass($breakdown);
+    }
+
+    public function test_a_payout_without_vat_pays_the_full_ticket_sales(): void
+    {
+        PlatformSetting::put(PlatformSetting::VAT_ENABLED, false);
+        $this->endedSale();
+
+        $payout = $this->pay();
+
+        $this->assertSame(100_000, $payout->amount);
+        $this->assertSame([0, 100_000], [Settlement::sole()->vat, Settlement::sole()->net]);
+        $this->assertSame(0, $this->organization->balance());
+        $this->assertStringStartsWith('%PDF', $this->actingAs($this->owner)->get(route('organizer.settlements.statement', Settlement::sole()->ulid))->assertOk()->getContent());
     }
 
     public function test_the_calculation_downloads_as_a_pdf_before_payment(): void

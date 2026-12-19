@@ -9,6 +9,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Organization;
 use App\Models\Plan;
 use App\Models\SubscriptionInvoice;
+use App\Models\TaxRule;
 use App\Support\Billing\SubscriptionBilling;
 use App\Support\Payments\CheckoutRequest;
 use App\Support\Payments\PaymentManager;
@@ -37,6 +38,7 @@ class BillingController extends Controller
         $pastDue = $current === null && $organization->subscriptions()->where('status', SubscriptionStatus::PastDue)->exists();
 
         return Inertia::render('organizer/billing', [
+            'vatPercent' => TaxRule::vatBps() / 100,
             'current' => [
                 'plan' => $organization->currentPlan()?->only(['slug', 'name']),
                 'status' => $current?->status->value ?? ($pastDue ? SubscriptionStatus::PastDue->value : null),

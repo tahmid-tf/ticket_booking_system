@@ -106,13 +106,15 @@
         @endforeach
 
         <div class="invoice">
-            <h2 style="margin-top: 0">{{ __('VAT invoice for platform services') }}</h2>
+            <h2 style="margin-top: 0">{{ $statement['vat'] > 0 ? __('VAT invoice for platform services') : __('Invoice for platform services') }}</h2>
             <table class="lines">
                 <tr><td>{{ __('Platform service fee on tickets sold') }}</td><td class="num">{{ $money($statement['service_fee']) }}</td></tr>
                 @if ($statement['addons'] > 0)
                     <tr><td>{{ __('Add-ons') }}</td><td class="num">{{ $money($statement['addons']) }}</td></tr>
                 @endif
-                <tr><td>{{ __('VAT') }}</td><td class="num">{{ $money($statement['vat']) }}</td></tr>
+                @if ($statement['vat'] > 0)
+                    <tr><td>{{ __('VAT') }}</td><td class="num">{{ $money($statement['vat']) }}</td></tr>
+                @endif
                 <tr class="total"><td>{{ __('Total') }}</td><td class="num">{{ $money($statement['invoice_total']) }}</td></tr>
             </table>
         </div>

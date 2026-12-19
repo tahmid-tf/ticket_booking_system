@@ -46,9 +46,10 @@ interface BillingProps {
     };
     plans: BillingPlan[];
     invoices: InvoiceSummary[];
+    vatPercent: number;
 }
 
-export default function Billing({ current, plans, invoices }: BillingProps) {
+export default function Billing({ current, plans, invoices, vatPercent }: BillingProps) {
     const { t, locale } = useTrans();
     const money = (paisa: number) => formatMoney(paisa, { locale });
     const date = (iso: string) => formatLongDate(iso, locale);
@@ -150,7 +151,11 @@ export default function Billing({ current, plans, invoices }: BillingProps) {
                             </Card>
                         ))}
                     </div>
-                    <p className="mt-3 text-xs text-muted-foreground">{t('Prices exclude 15% VAT. Upgrades start when paid; downgrades start at the end of the period you have paid for.')}</p>
+                    <p className="mt-3 text-xs text-muted-foreground">
+                        {vatPercent > 0
+                            ? t('Prices exclude :rate% VAT. Upgrades start when paid; downgrades start at the end of the period you have paid for.', { rate: vatPercent })
+                            : t('Upgrades start when paid; downgrades start at the end of the period you have paid for.')}
+                    </p>
                 </section>
 
                 <section aria-labelledby="invoices-heading">

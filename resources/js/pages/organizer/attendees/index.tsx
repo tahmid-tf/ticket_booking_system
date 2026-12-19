@@ -197,10 +197,12 @@ function MessageDialog({ event, open, onOpenChange }: { event: NonNullable<Props
                                         <dt>{t(':count × :price', { count: quote.messages - quote.free_messages, price: money(quote.unit_price) })}</dt>
                                         <dd className="tabular-nums">{money(quote.cost)}</dd>
                                     </div>
-                                    <div className="flex justify-between text-muted-foreground">
-                                        <dt>{t('VAT')}</dt>
-                                        <dd className="tabular-nums">{money(quote.vat)}</dd>
-                                    </div>
+                                    {quote.vat > 0 && (
+                                        <div className="flex justify-between text-muted-foreground">
+                                            <dt>{t('VAT')}</dt>
+                                            <dd className="tabular-nums">{money(quote.vat)}</dd>
+                                        </div>
+                                    )}
                                     <div className="flex justify-between border-t pt-1 font-semibold">
                                         <dt>{t('Taken from your earnings')}</dt>
                                         <dd className="tabular-nums">{money(quote.total)}</dd>

@@ -66,10 +66,12 @@ export default function BillingInvoice({ invoice, gateways, sandbox }: InvoicePr
                                 <dd className="tabular-nums">−{money(invoice.credit)}</dd>
                             </div>
                         )}
-                        <div className="flex justify-between">
-                            <dt className="text-muted-foreground">{t('VAT')}</dt>
-                            <dd className="tabular-nums">{money(invoice.vat)}</dd>
-                        </div>
+                        {invoice.vat > 0 && (
+                            <div className="flex justify-between">
+                                <dt className="text-muted-foreground">{t('VAT')}</dt>
+                                <dd className="tabular-nums">{money(invoice.vat)}</dd>
+                            </div>
+                        )}
                         <Separator className="my-3" />
                         <div className="flex justify-between text-base font-bold">
                             <dt>{t('Total')}</dt>

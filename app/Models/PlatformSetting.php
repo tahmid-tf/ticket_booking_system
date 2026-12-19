@@ -15,6 +15,9 @@ class PlatformSetting extends Model
 {
     public const ADMIN_TWO_FACTOR_REQUIRED = 'admin_two_factor_required';
 
+    /** Whether VAT is charged on our fees. The rates themselves are tax rules. */
+    public const VAT_ENABLED = 'vat_enabled';
+
     protected $primaryKey = 'key';
 
     protected $keyType = 'string';
@@ -42,6 +45,11 @@ class PlatformSetting extends Model
     public static function adminTwoFactorRequired(): bool
     {
         return (bool) self::value(self::ADMIN_TWO_FACTOR_REQUIRED, true);
+    }
+
+    public static function vatEnabled(): bool
+    {
+        return (bool) self::value(self::VAT_ENABLED, true);
     }
 
     private static function cacheKey(string $key): string

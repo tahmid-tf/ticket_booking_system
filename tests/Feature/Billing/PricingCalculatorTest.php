@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Billing;
 
+use App\Models\PlatformSetting;
 use Database\Seeders\BillingSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -55,6 +56,22 @@ class PricingCalculatorTest extends TestCase
             ->assertJsonPath('breakdown.vat', 750)
             ->assertJsonPath('breakdown.payout', 91750)
             ->assertJsonPath('comparison.0.plan', 'starter');
+    }
+
+    public function test_the_calculator_leaves_vat_out_while_it_is_off(): void
+    {
+        PlatformSetting::put(PlatformSetting::VAT_ENABLED, false);
+
+        $this->postJson(route('pricing.calculate'), [
+            'plan' => 'growth',
+            'fee_mode' => 'absorb',
+            'tickets' => [['name' => 'General', 'price' => 100000, 'quantity' => 1]],
+            'addons' => ['sms' => 200],
+            'payment_mix' => ['bkash' => 100],
+        ])->assertOk()
+            ->assertJsonPath('breakdown.vat_bps', 0)
+            ->assertJsonPath('breakdown.vat', 0)
+            ->assertJsonPath('breakdown.payout', 100000 - 5000 - 2500 - 10000);
     }
 
     public function test_add_ons_are_priced_from_the_catalogue(): void

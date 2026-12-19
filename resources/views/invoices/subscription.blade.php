@@ -97,7 +97,9 @@
 
     <table class="totals">
         <tr><td>{{ __('Subtotal') }}</td><td class="num">{{ $money($invoice->subtotal) }}</td></tr>
-        <tr><td>{{ __('VAT') }}</td><td class="num">{{ $money($invoice->vat) }}</td></tr>
+        @if ($invoice->vat > 0)
+            <tr><td>{{ __('VAT') }}</td><td class="num">{{ $money($invoice->vat) }}</td></tr>
+        @endif
         <tr class="grand"><td>{{ __('Total') }}</td><td class="num">{{ $money($invoice->total) }}</td></tr>
     </table>
 
