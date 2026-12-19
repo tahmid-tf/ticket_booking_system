@@ -119,6 +119,7 @@ class ManagerAccountsTest extends TestCase
 
     public function test_managers_see_everything_but_change_nothing(): void
     {
+        config(['features.refunds' => true]);
         $this->actingAs($this->manager());
         $event = $this->order->event;
 

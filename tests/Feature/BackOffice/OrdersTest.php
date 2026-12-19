@@ -29,6 +29,7 @@ class OrdersTest extends TestCase
     {
         parent::setUp();
         Mail::fake();
+        config(['features.refunds' => true]);
 
         $event = $this->onSaleEvent();
         $this->order = $this->buyThroughSandbox($event, 2);

@@ -608,6 +608,7 @@ class EventWizardTest extends TestCase
 
     public function test_cancelling_a_live_event_records_the_reason_and_triggers_refunds(): void
     {
+        config(['features.refunds' => true]);
         EventFacade::fake([EventCancelled::class]);
         $event = Event::factory()->published()->for($this->organization)->create();
 
@@ -621,8 +622,25 @@ class EventWizardTest extends TestCase
         EventFacade::assertDispatched(EventCancelled::class, fn (EventCancelled $cancelled) => $cancelled->event->is($event) && $cancelled->cancelledBy->is($this->owner));
     }
 
+    public function test_events_cannot_be_cancelled_while_refunds_are_switched_off(): void
+    {
+        config(['features.refunds' => false]);
+        EventFacade::fake([EventCancelled::class]);
+        $event = Event::factory()->published()->for($this->organization)->create();
+
+        $this->actingAs($this->owner)
+            ->post(route('organizer.events.cancel', $event), ['reason' => 'The headliner fell ill.'])
+            ->assertNotFound();
+        $this->get(route('organizer.events.index'))->assertInertia(fn (Assert $page) => $page->where('refunds_enabled', false));
+        $this->get(route('events.show', $event))->assertInertia(fn (Assert $page) => $page->where('refunds_enabled', false));
+
+        $this->assertSame(EventStatus::Published, $event->fresh()->status);
+        EventFacade::assertNotDispatched(EventCancelled::class);
+    }
+
     public function test_a_draft_cannot_be_cancelled(): void
     {
+        config(['features.refunds' => true]);
         EventFacade::fake([EventCancelled::class]);
         $event = $this->draft();
 

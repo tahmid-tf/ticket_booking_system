@@ -1,4 +1,4 @@
-import { Head, Link, router, useForm, useRemember } from '@inertiajs/react';
+import { Head, Link, router, useForm, usePage, useRemember } from '@inertiajs/react';
 import { CalendarDays, Copy, MoreHorizontal, Pencil, Plus, ScanLine, Trash2, XCircle } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { EventCardCover, EventPlace, PriceTag } from '@/components/event-card';
@@ -9,6 +9,7 @@ import { Menu, MenuContent, MenuItem, MenuTrigger } from '@/components/ui/menu';
 import { Dialog, DialogContent } from '@/components/ui/overlay';
 import { Badge, Card, EmptyState } from '@/components/ui/primitives';
 import { useTrans } from '@/hooks/use-trans';
+import type { SharedProps } from '@/types';
 import OrganizerLayout from '@/layouts/organizer-layout';
 import { formatDateRange } from '@/lib/dates';
 import type { EventCardData } from '@/lib/discovery';
@@ -72,6 +73,7 @@ export default function EventsIndex({ events, canManage }: { events: EventRow[];
     const visible = events.filter((event) => matches(event, filters));
     const statuses = (Object.keys(STATUS_LABEL) as EventStatus[]).filter((status) => events.some((event) => event.status === status));
     const [cancelling, setCancelling] = useState<EventRow | null>(null);
+    const canCancel = usePage<SharedProps>().props.refunds_enabled;
 
     const remove = (event: EventRow) => {
         if (window.confirm(t('Delete the draft :title?', { title: event.title }))) {
@@ -179,7 +181,7 @@ export default function EventsIndex({ events, canManage }: { events: EventRow[];
                                                     <MenuItem onSelect={() => router.post(route('organizer.events.duplicate', event.ulid))}>
                                                         <Copy /> {t('Duplicate')}
                                                     </MenuItem>
-                                                    {live && (
+                                                    {live && canCancel && (
                                                         <MenuItem onSelect={() => setCancelling(event)} className="text-destructive">
                                                             <XCircle /> {t('Cancel event')}
                                                         </MenuItem>

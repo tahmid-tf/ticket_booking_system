@@ -41,6 +41,7 @@ class ManagerAccessTest extends TestCase
     {
         parent::setUp();
         Mail::fake();
+        config(['features.refunds' => true]);
 
         $this->order = $this->paidOrder(2);
         $this->ticket = $this->order->tickets()->orderBy('id')->first();
@@ -168,6 +169,25 @@ class ManagerAccessTest extends TestCase
         $this->grant([ManagerPermission::Refunds]);
 
         $this->get(route('organizer.orders.show', $this->order->ulid))->assertInertia(fn (Assert $page) => $page->where('canRefund', true)->where('canDeleteTickets', false));
+    }
+
+    public function test_refunds_are_hidden_everywhere_while_switched_off(): void
+    {
+        config(['features.refunds' => false]);
+        $this->grant([ManagerPermission::Refunds, ManagerPermission::Events]);
+
+        $this->actingAs($this->owner)->get(route('organizer.orders.show', $this->order->ulid))
+            ->assertInertia(fn (Assert $page) => $page->where('canRefund', false)->where('organization.features.refunds', false));
+        $this->post(route('organizer.orders.refund', $this->order->ulid), ['type' => 'full', 'include_fees' => true, 'reason' => 'Buyer cannot attend'])->assertNotFound();
+
+        $this->get(route('organizer.manager-access.index'))->assertInertia(fn (Assert $page) => $page
+            ->where('permissions', fn ($permissions) => collect($permissions)->doesntContain('value', 'refunds'))
+            ->where('managers.0.permissions', ['events']));
+        $this->put(route('organizer.manager-access.update', $this->manager->id), ['permissions' => ['refunds']])->assertSessionHasErrors();
+
+        // Saving other access keeps a Refunds permission given before, ready for when refunds return.
+        $this->put(route('organizer.manager-access.update', $this->manager->id), ['permissions' => ['promo_codes']])->assertSessionHasNoErrors();
+        $this->assertEqualsCanonicalizing(['refunds', 'promo_codes'], $this->freshManager()->organizations->first()->pivot->permissions);
     }
 
     public function test_a_manager_with_delete_access_deletes_directly_and_answers_requests(): void

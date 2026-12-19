@@ -1899,5 +1899,11 @@
     "Clear date": "তারিখ মুছুন",
     "Previous month": "আগের মাস",
     "Next month": "পরের মাস",
-    "Clear": "মুছুন"
+    "Clear": "মুছুন",
+    "Full access": "পূর্ণ অ্যাক্সেস",
+    "Managers": "ম্যানেজার",
+    "Search managers": "ম্যানেজার খুঁজুন",
+    "No managers match.": "কোনো ম্যানেজার মেলেনি।",
+    "You have unsaved changes. Leave them?": "আপনার কিছু পরিবর্তন সেভ হয়নি। সেগুলো বাদ দেবেন?",
+    "No money is refunded.": "কোনো টাকা ফেরত দেওয়া হয় না।"
 }

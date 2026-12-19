@@ -6,11 +6,12 @@ A self-serve ticketing platform built for the Bangladeshi market. Organizers sig
 
 **What sets it apart**
 
-- **Public, all-in pricing** — buyers see the full price from the first screen, and organizers see their exact payout before they sell, through a live fee calculator.
-- **Self-serve onboarding** — organization and verification documents in one form; payout account and plan are managed from the dashboard.
-- **Tickets that always work** — QR + Code128 barcode, delivered by email (with PDF), SMS and Apple/Google Wallet, and cached for offline use.
-- **Offline gate scanning** — an installable scanner app that verifies signed tickets without a connection and syncs later.
-- **Fair access** — virtual waiting room, bot protection, per-buyer limits, ID-checked tickets, rotating QR codes and official transfers only.
+- **Simple, all-in pricing** — a flat ৳50 service charge per ticket and a 2.5% gateway fee, shown to buyers as a clear "Buyer pays" breakdown. Platform admins can set different fees for each organization.
+- **Self-serve onboarding** — organization and verification documents in one form; staff approve the organization from the admin panel.
+- **Tickets that always work** — printable QR tickets with a readable ticket number, delivered by email (with PDF), SMS and Apple/Google Wallet, and cached for offline use.
+- **Check-in for every team** — organizers, managers and shared scanner accounts check people in by camera or by typing the ticket number, with a full check-in history.
+- **Team control** — owners create manager and scanner accounts, choose exactly what each manager may change, and approve ticket deletions.
+- **Fair access** — virtual waiting room, bot protection, per-buyer limits and ID-checked tickets.
 - **Bangla-first** — every public screen in English and বাংলা, with BDT formatting (৳1,25,000) and Dhaka time.
 
 ---
@@ -119,8 +120,8 @@ Created by the seeder in the `local` environment only. Every demo password is `p
 
 | Account | Sign in with | What you can do |
 |---|---|---|
-| Platform super admin | `admin@example.com` | Everything in the admin panel at `/admin`. Two-factor authentication must be set up first (Settings › Security). |
-| Demo organizer | `organizer@example.com` or `01700000001` | Organizer dashboard at `/organizer` for *Nightjar Live*, with 10 events, a seated venue and the gate scanner. |
+| Platform super admin | `admin@example.com` | Everything in the admin panel at `/admin`. Two-factor authentication is required by default; set it up, or switch the requirement off, under Settings › Security. |
+| Demo organizer | `organizer@example.com` or `01700000001` | Organizer dashboard at `/organizer` for *Nightjar Live* (owner), with 10 events and a seated venue. Create manager and scanner accounts under *Staff accounts*. |
 | Buyer | Any new account, or checkout as a guest | Browse, buy, view tickets at `/tickets`. |
 
 **One-time SMS codes without an SMS provider:** while no SMS gateway credentials are set, every code is `000000` (set by `SMS_TEST_CODE`). Each message is also recorded in the admin panel under *SMS logs*. This never applies in production.
@@ -174,6 +175,23 @@ Everything is configured through `.env`. `.env.example` lists every variable for
 | Real time | `BROADCAST_CONNECTION`, `REVERB_*`, `VITE_REVERB_*` | |
 | Monitoring | `SENTRY_LARAVEL_DSN`, `VITE_SENTRY_DSN`, `HORIZON_NOTIFY_EMAIL` | Off when empty |
 | Analytics | `ANALYTICS_SCRIPT_URL`, `ANALYTICS_DOMAIN` | Cookie-free analytics (Plausible or Umami); off when empty |
+| Fees | `DEFAULT_SERVICE_CHARGE`, `DEFAULT_GATEWAY_FEE_BPS` | Platform defaults in paisa and basis points: `5000` (৳50 per ticket) and `250` (2.5%). Admins can override both per organization. |
+
+### Feature switches
+
+Some finished parts of the product are switched off until they are ready to launch (`config/features.php`). A switched-off feature is hidden from menus and its pages and actions return *not found*. All default to `false`.
+
+| Variable | Turns on |
+|---|---|
+| `FEATURE_REFUNDS` | Organizer refunds (the Refund button on an order and the *Refunds* manager permission) and cancelling a live event, which refunds every buyer |
+| `FEATURE_ADMIN_MONEY` | *Payouts to send* and *Refunds to send* in the admin panel |
+| `FEATURE_ADMIN_EVENT_CANCEL` | *Cancel event* in the admin event review (also needs `FEATURE_REFUNDS`) |
+| `FEATURE_ORGANIZER_PAYOUTS` | The organizer Payouts page |
+| `FEATURE_ORGANIZER_BILLING` | The organizer Billing page and plans |
+| `FEATURE_PUBLIC_PRICING` | The public pricing page and fee calculator |
+| `FEATURE_GATES` | Entry gates on the check-in pages |
+| `FEATURE_DEVICE_SCANNER` | The older offline scanner app for registered phones at `/scan` |
+| `FEATURE_TICKET_TRANSFERS` | Ticket holders passing a ticket on from *My tickets* |
 
 ---
 
@@ -184,17 +202,38 @@ Everything is configured through `.env`. `.env.example` lists every variable for
 | | Where | Who |
 |---|---|---|
 | **Buyers** | Public site, `/tickets` | Anyone — guest checkout is allowed |
-| **Organizers** | `/organizer`, `/scan` | Event companies. Team roles: owner, manager, finance, scanner |
-| **Platform staff** | `/admin` | Roles: super admin, admin, finance, support. Two-factor authentication is required. |
+| **Organizers** | `/organizer` | Event companies. Team roles: owner, manager, finance, scanner |
+| **Platform staff** | `/admin` | Roles: super admin, admin, finance, support. Two-factor authentication is required unless a super admin switches it off. |
 
 ### Organizer journey
 
 1. **Start selling** (`/organizer/register`): one form takes the contact details and verification documents (trade licence, NID, TIN), then an SMS code confirms the number. The password is optional: sign-in also works by SMS code, and one can be added later under Settings → Security.
-2. **Dashboard:** opens straight away while staff review the documents. People who already have an account fill in the same form at `/organizer/onboarding`; the payout account (bank, bKash or Nagad) is added on the Payouts page and the plan is changed on the Billing page.
-3. **Event wizard** (four steps, autosaved): basics → when and where (write the address or pick a saved place) → seats and prices (VIP, normal and any other type) → review and publish. Verified organizers publish straight away; others go to admin review.
-4. **Sell:** buyers check out; tickets go out by email, SMS and wallet pass.
-5. **Event day:** staff scan tickets with the scanner app; the organizer watches check-ins live.
-6. **Get paid:** after the plan's payout delay, a settlement is created; finance approves it in the admin panel and the payout is sent.
+2. **Dashboard:** opens straight away while staff review the documents on the admin *Organizations* page. People who already have an account fill in the same form at `/organizer/onboarding`.
+3. **Event wizard** (four steps, autosaved): basics → when and where (write the address, pick a saved place or paste a Google Maps link) → seats and prices (VIP, normal and any other type) → review and publish. Verified organizers publish straight away; others go to admin review.
+4. **Sell:** buyers check out; tickets go out by email, SMS and wallet pass. Organizers can also add **custom entries** — free tickets for guests and sponsors, issued in batches with a remark and who added them, kept out of the sales figures.
+5. **Event day:** staff check people in at `/organizer/check-in` by camera or ticket number; check-ins stop once the event ends, and every scan is kept in *Check-in history* with who scanned it.
+6. **Get paid:** after the payout delay a settlement is created hourly. The organizer Payouts page and the admin *Payouts to send* page are behind feature switches until payouts launch.
+
+### Organizer team
+
+| Role | What they can do |
+|---|---|
+| **Owner** | Everything, including *Staff accounts*, *Manager access*, the audit log, payouts and billing |
+| **Manager** | Sees events, orders, attendees and check-ins, adds custom entries and asks for tickets to be deleted. The owner ticks what else each manager may change on *Manager access*: events, promo codes, delete and restore tickets, attendee messages, check-in, gates, scanner assignments, organizer details (and refunds, when switched on). Never money pages or staff accounts. |
+| **Finance** | Sales, orders and attendees, plus payouts and billing |
+| **Scanner** | Shared check-in logins created by the owner, limited to the events they are assigned to on *Scanner assignments*; they land on a gate dashboard after sign-in |
+
+**Ticket deletion:** owners (and managers allowed to) delete a ticket straight away; it stops working at the gate and its place goes back on sale. Other managers send a deletion request with a reason, which owners approve or decline on *Deletion requests*. Deleted tickets can be restored from *Deleted tickets*.
+
+### Platform administration
+
+The Filament panel at `/admin` is kept lean and matches the organizer panel's look, in English and বাংলা:
+
+- **Organizations** — approve or reject verification documents, set an organization's own service charge and gateway fee, and open the organization in **admin mode**: the normal organizer panel with full powers, under a banner, so admins work exactly as the organizer would.
+- **Event review** — approve or reject submitted events, feature them, view them on the site.
+- **Audit log** — one shared trail of every change by organizers and admins, with a *Made by* column showing whether the platform or the organization's own team did it. Organization owners see their own part at `/organizer/audit-log`.
+- **Venues, Cities, Categories, Pages, Banners** and **Staff** accounts with roles.
+- **Settings › Security** — each staff member manages their own Google Authenticator; super admins decide whether two-factor is required for all staff.
 
 ### Buyer journey
 
@@ -202,7 +241,7 @@ Search or browse → event page with all-in prices → pick tickets or seats (he
 
 ### Money
 
-All amounts are stored as integer **paisa** (`BIGINT`). The fee engine (`app/Support/Billing/FeeCalculator.php`) works out each order's platform fee (plan rate by event size + fixed fee per ticket, with an optional cap), gateway fee and 15% VAT on platform fees. Buyers pay the fees on top of the ticket price (*pass on*) unless the event is set to *absorb*; organizers are not asked while creating an event. The breakdown is frozen onto each order, so later price changes never alter past orders. Every sale, fee, refund and payout is written to an append-only ledger.
+All amounts are stored as integer **paisa** (`BIGINT`). Each ticket carries a flat service charge (৳50 by default) and the order a gateway fee (2.5% by default); both come from the organization's own fees when an admin has set them. Buyers see the breakdown before paying: seat price + gateway fee + service charge, rounded to whole taka. The breakdown is frozen onto each order, so later fee changes never alter past orders. Every sale, fee, refund and payout is written to an append-only ledger.
 
 ---
 
@@ -263,6 +302,25 @@ Nonce-based Content Security Policy and security headers, an authorization test 
 | `1dd16bd` | Password confirmation fixed for email-or-phone logins |
 | `3530108` | Platform staff see a note instead of organizer onboarding |
 | `2eac75e` | Pricing calculator shows the working behind every line |
+| `867e5b2` | Platform renamed to Ticketbari |
+| `2381c29`, `775bc9a` | One-form organizer registration with SMS verification; payout setup moved out of onboarding |
+| `785ce55` | EPS reconciliation keeps checking open payments and renews its token sooner |
+| `01a9964`, `8db76fb` | Four-step event wizard with seat types and prices together; flat ৳50 service charge and 2.5% gateway fee with a clear buyer breakdown |
+| `c7d3d89` | Google Maps links for event venues |
+| `3167ff4`, `57e91bc` | Feature switches; readable event-prefixed ticket numbers; camera and typed-number check-in; Excel attendee export |
+| `f71775d`, `be812e1` | Check-in history and attendee details on check-in; ticket transfers behind a switch |
+| `bf478b5` | Organizer details encrypted with an older `APP_KEY` can still be read |
+| `3f8892e`, `8045c06` | Mobile menus with language and theme controls; everyone lands on their own dashboard after sign-in |
+| `a808a4e`, `ae583b5`, `d1e99c1` | Shared scanner accounts with event assignments and a gate dashboard; check-ins close when an event ends |
+| `00ebc6f` | *My tickets* grouped by event with swipe and an enlarged code view |
+| `37773dc` | Fixed, printable QR codes by default; fuller ticket PDFs |
+| `365ee8a` | Custom entries; ticket deletion with restore |
+| `7936664`, `9a00c6a` | Manager accounts, deletion requests for owner approval; staff accounts limited to owners |
+| `1e31884` | Admin mode in the organizer panel, per-organization fees, shared audit log, per-manager access |
+| `39c9157` | Admin panel restyled like the organizer panel and translated to Bangla; venue map previews; admin money pages behind a switch |
+| `c107c38` | Settings › Security for staff two-factor; event review redesign; admin event cancellation behind a switch |
+| `c73e995` | Calendar date picker for event browsing filters |
+| *(uncommitted)* | Manager access as a list and editor; refunds and event cancellation behind `FEATURE_REFUNDS` |
 
 ---
 
@@ -273,22 +331,25 @@ app/
   Console/Commands/     Scheduled and maintenance commands
   Enums/                Statuses and types (orders, payments, tickets, roles…)
   Events/, Listeners/   Broadcast events and app listeners
-  Filament/             Admin panel resources, pages and widgets
+  Filament/             Admin panel resources, pages, widgets and admin-header views
   Http/
     Controllers/        Public, checkout, organizer, scanner and webhook controllers
-    Middleware/         Security headers, onboarding, impersonation, two-factor
+    Middleware/         Security headers, onboarding, admin mode, feature switches, two-factor
     Requests/           Form requests (validation and authorization)
   Jobs/                 Payment confirmation, ticket delivery, attendee messages
   Models/               Eloquent models
   Policies/             Authorization
   Support/
     Billing/            Fee engine, subscriptions
+    Audit/              Shared audit trail for organizers and admins
     Checkout/           Inventory holds, buyer limits
     Discovery/          Catalog and search
     Payments/           Gateway drivers (bKash, EPS, Stripe, sandbox)
     Scanning/           Ticket verification and scan referee
     Sms/                SMS drivers
 config/brand.php        Brand identity
+config/features.php     Feature switches
+config/fees.php         Default service charge and gateway fee
 database/               Migrations, factories, seeders
 deploy/                 Forge/Ploi deploy script, Supervisor, Nginx, backups
 docs/                   Product brief, build plan, operations runbook
@@ -310,9 +371,9 @@ tests/                  Feature and unit tests, k6 load test
 php artisan test --compact
 ```
 
-The suite (about 490 tests) runs against the `ticket_booking_test` MySQL database. Payment gateways are pinned to the sandbox in `phpunit.xml`, and any outgoing HTTP request that a test has not faked fails, so tests can never reach a real gateway or provider whatever `.env` contains.
+The suite (about 700 tests) runs against the `ticket_booking_test` MySQL database. Payment gateways are pinned to the sandbox in `phpunit.xml`, and any outgoing HTTP request that a test has not faked fails, so tests can never reach a real gateway or provider whatever `.env` contains.
 
-Coverage includes the fee engine, checkout and inventory races, every payment gateway (with faked replies), refunds and ledger balances, ticket signing and delivery, scanner sync and conflict resolution, settlements, admin permissions, an authorization check across every route, security headers and Bangla translation coverage.
+Coverage includes the fee engine, checkout and inventory races, every payment gateway (with faked replies), refunds and ledger balances, ticket signing and delivery, check-in and scanner sync, custom entries and ticket deletion, manager permissions, admin mode and the audit log, feature switches, admin permissions and two-factor settings, an authorization check across every route, security headers and Bangla translation coverage (public, organizer and admin screens).
 
 Load test for checkout (needs [k6](https://k6.io)):
 

@@ -1,4 +1,4 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { AlertTriangle, Armchair, BadgeCheck, CalendarDays, Eye, Info, MapPin, Share2, ShieldCheck, Ticket, Video } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
@@ -9,6 +9,7 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { QuantityStepper } from '@/components/ui/controls';
 import { Badge, Card } from '@/components/ui/primitives';
 import { useTrans } from '@/hooks/use-trans';
+import type { SharedProps } from '@/types';
 import PublicLayout from '@/layouts/public-layout';
 import { formatEventDate, formatLongDate, formatTime } from '@/lib/dates';
 import type { CoverImages, EventCardData } from '@/lib/discovery';
@@ -59,6 +60,7 @@ type PublicEvent = {
 
 export default function EventShow({ event, isPreview, related }: { event: PublicEvent; isPreview: boolean; related: EventCardData[] }) {
     const { t, locale } = useTrans();
+    const { refunds_enabled: refundsEnabled } = usePage<SharedProps>().props;
     const [quantities, setQuantities] = useState<Record<number, number>>({});
 
     const selected = useMemo(
@@ -290,7 +292,7 @@ export default function EventShow({ event, isPreview, related }: { event: Public
                             <ShieldCheck className="size-4 text-success" aria-hidden /> {t('Our promise')}
                         </p>
                         <p className="mt-2 text-muted-foreground">
-                            {t('Prices include all fees. If the organizer cancels, you get a full refund including fees, back to how you paid.')}
+                            {refundsEnabled ? t('Prices include all fees. If the organizer cancels, you get a full refund including fees, back to how you paid.') : t('Prices include all fees.')}
                         </p>
                     </section>
                 </article>

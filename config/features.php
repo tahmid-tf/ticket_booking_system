@@ -20,6 +20,9 @@ return [
     // Admin panel: Cancel event in Event review.
     'admin_event_cancel' => (bool) env('FEATURE_ADMIN_EVENT_CANCEL', false),
 
+    // Organizers refunding orders by hand (the Refund button on an order). Cancelling an event still refunds its buyers.
+    'refunds' => (bool) env('FEATURE_REFUNDS', false),
+
     'organizer_billing' => (bool) env('FEATURE_ORGANIZER_BILLING', false),
 
     'public_pricing' => (bool) env('FEATURE_PUBLIC_PRICING', false),

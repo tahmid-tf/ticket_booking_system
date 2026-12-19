@@ -77,6 +77,7 @@ class AdminModeTest extends TestCase
 
     public function test_an_admin_refunds_an_order_and_the_organization_sees_who_did_it(): void
     {
+        config(['features.refunds' => true]);
         $admin = $this->enterAdminMode();
 
         $this->post(route('organizer.orders.refund', $this->order->ulid), ['type' => 'full', 'include_fees' => true, 'reason' => 'Buyer cannot attend'])

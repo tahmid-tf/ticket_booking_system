@@ -1,4 +1,4 @@
-import { Head, Link, router, useForm } from '@inertiajs/react';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { Check, Inbox, X } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Pagination, type Paginated } from '@/components/pagination';
@@ -7,6 +7,7 @@ import { Field } from '@/components/ui/input';
 import { Dialog, DialogContent } from '@/components/ui/overlay';
 import { Badge, Card, EmptyState } from '@/components/ui/primitives';
 import { useTrans } from '@/hooks/use-trans';
+import type { SharedProps } from '@/types';
 import OrganizerLayout from '@/layouts/organizer-layout';
 import { formatEventDate, formatTime } from '@/lib/dates';
 
@@ -34,6 +35,7 @@ interface Props {
 
 function ApproveDialog({ row, onClose }: { row: RequestRow; onClose: () => void }) {
     const { t } = useTrans();
+    const refundsOn = usePage<SharedProps>().props.organization?.features.refunds ?? false;
     const [processing, setProcessing] = useState(false);
 
     const approve = () =>
@@ -45,7 +47,7 @@ function ApproveDialog({ row, onClose }: { row: RequestRow; onClose: () => void 
                 <ul className="grid gap-1 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm">
                     <li>{t('The ticket for :name stops working at the gate straight away, including printed copies.', { name: row.holder ?? t('this holder') })}</li>
                     <li>{t('Its place goes back on sale.')}</li>
-                    <li>{t('No money is refunded. Use Refund on this order if the buyer should get money back.')}</li>
+                    <li>{refundsOn ? t('No money is refunded. Use Refund on this order if the buyer should get money back.') : t('No money is refunded.')}</li>
                 </ul>
                 <div className="mt-4 flex justify-end gap-2">
                     <Button variant="outline" onClick={onClose}>

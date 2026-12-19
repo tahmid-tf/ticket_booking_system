@@ -184,7 +184,7 @@ Route::middleware(['auth', 'phone.verified'])->group(function () {
             Route::post('/deletion-requests/{deletionRequest}/reject', [TicketDeletionRequestController::class, 'reject'])->middleware('throttle:30,1')->name('deletion-requests.reject');
             Route::get('/deleted-tickets', [TicketDeletionController::class, 'index'])->name('deleted-tickets.index');
             Route::post('/deleted-tickets/{deletion}/restore', [TicketDeletionController::class, 'restore'])->middleware('throttle:30,1')->name('deleted-tickets.restore');
-            Route::post('/orders/{order:ulid}/refund', [OrganizerOrderController::class, 'refund'])->middleware('throttle:10,1')->name('orders.refund');
+            Route::post('/orders/{order:ulid}/refund', [OrganizerOrderController::class, 'refund'])->middleware(['feature:refunds', 'throttle:10,1'])->name('orders.refund');
 
             Route::get('/attendees', [AttendeeController::class, 'index'])->name('attendees.index');
             Route::get('/events/{event:ulid}/attendees.csv', [AttendeeController::class, 'export'])->name('attendees.export');
@@ -235,7 +235,8 @@ Route::middleware(['auth', 'phone.verified'])->group(function () {
                 Route::post('/publish', [EventController::class, 'publish'])->name('publish');
                 Route::post('/withdraw', [EventController::class, 'withdraw'])->name('withdraw');
                 Route::post('/duplicate', [EventController::class, 'duplicate'])->name('duplicate');
-                Route::post('/cancel', [EventController::class, 'cancel'])->name('cancel');
+                // Cancelling refunds every buyer, so it is off while refunds are.
+                Route::post('/cancel', [EventController::class, 'cancel'])->middleware('feature:refunds')->name('cancel');
                 Route::delete('/', [EventController::class, 'destroy'])->name('destroy');
             });
 

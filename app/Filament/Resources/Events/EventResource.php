@@ -149,7 +149,7 @@ class EventResource extends Resource
                         ->color('danger')
                         ->modalDescription(__('Every buyer is refunded in full, including fees. This cannot be undone.'))
                         ->schema([Textarea::make('reason')->label(__('Reason (shown to buyers)'))->required()->maxLength(500)])
-                        ->visible(fn (Event $record) => config('features.admin_event_cancel') && $record->isLive())
+                        ->visible(fn (Event $record) => config('features.admin_event_cancel') && config('features.refunds') && $record->isLive())
                         ->authorize(fn (Event $record) => auth()->user()->can('review', $record))
                         ->action(function (Event $record, array $data) {
                             app(EventPublisher::class)->cancel($record, auth()->user(), $data['reason']);

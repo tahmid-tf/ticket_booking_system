@@ -27,6 +27,16 @@ enum ManagerPermission: string
     }
 
     /**
+     * The permissions an owner can hand out now: Refunds only while refunds are switched on.
+     *
+     * @return list<self>
+     */
+    public static function available(): array
+    {
+        return array_values(array_filter(self::cases(), fn (self $permission) => $permission !== self::Refunds || config('features.refunds')));
+    }
+
+    /**
      * The heading this permission is listed under on the Manager access page.
      */
     public function group(): string

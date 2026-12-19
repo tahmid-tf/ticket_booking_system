@@ -55,7 +55,7 @@ class DashboardTest extends TestCase
 
         $this->get(route('organizer.dashboard'))
             ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page->where('organization.features', ['payouts' => false, 'billing' => false]));
+            ->assertInertia(fn (Assert $page) => $page->where('organization.features', ['payouts' => false, 'billing' => false, 'refunds' => false]));
         $this->get(route('organizer.payouts.index'))->assertNotFound();
         $this->post(route('organizer.payouts.store'))->assertNotFound();
         $this->get(route('organizer.billing'))->assertNotFound();

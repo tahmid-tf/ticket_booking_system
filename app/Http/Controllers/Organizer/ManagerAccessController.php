@@ -35,9 +35,9 @@ class ManagerAccessController extends Controller
                     'name' => $manager->name,
                     'email' => $manager->email,
                     'frozen' => $manager->isFrozen(),
-                    'permissions' => $this->granted($manager->pivot->permissions),
+                    'permissions' => array_values(array_intersect($this->granted($manager->pivot->permissions), $this->availableValues())),
                 ]),
-            'permissions' => collect(ManagerPermission::cases())->map(fn (ManagerPermission $permission) => [
+            'permissions' => collect(ManagerPermission::available())->map(fn (ManagerPermission $permission) => [
                 'value' => $permission->value,
                 'label' => $permission->label(),
                 'description' => $permission->description(),
@@ -54,11 +54,13 @@ class ManagerAccessController extends Controller
 
         $validated = $request->validate([
             'permissions' => ['present', 'array'],
-            'permissions.*' => ['string', 'distinct', Rule::enum(ManagerPermission::class)],
+            'permissions.*' => ['string', 'distinct', Rule::in($this->availableValues())],
         ]);
 
         $before = $this->granted($organization->members()->whereKey($member->id)->first()->pivot->permissions);
-        $after = array_values(array_filter(ManagerPermission::values(), fn (string $value) => in_array($value, $validated['permissions'], true)));
+        // A permission that is switched off for now (e.g. Refunds) keeps whatever it was.
+        $kept = array_diff($before, $this->availableValues());
+        $after = array_values(array_filter(ManagerPermission::values(), fn (string $value) => in_array($value, [...$validated['permissions'], ...$kept], true)));
 
         $organization->members()->updateExistingPivot($member->id, ['permissions' => $after]);
 
@@ -84,6 +86,14 @@ class ManagerAccessController extends Controller
     private function granted(?array $stored): array
     {
         return array_values(array_filter(ManagerPermission::values(), fn (string $value) => in_array($value, $stored ?? [], true)));
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function availableValues(): array
+    {
+        return array_map(fn (ManagerPermission $permission) => $permission->value, ManagerPermission::available());
     }
 
     private function organization(Request $request): Organization

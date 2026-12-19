@@ -42,7 +42,7 @@ class EnsureOrganizerOnboarded
             'kyc_status' => $organization->kyc_status->value,
             'role' => $request->user()->roleIn($organization)?->value,
             'plan' => $organization->currentPlan()?->name,
-            'features' => ['payouts' => config('features.organizer_payouts'), 'billing' => config('features.organizer_billing')],
+            'features' => ['payouts' => config('features.organizer_payouts'), 'billing' => config('features.organizer_billing'), 'refunds' => config('features.refunds')],
             'permissions' => array_map(fn ($permission) => $permission->value, $request->user()->organizationPermissions($organization)),
             'pending_deletion_requests' => $request->user()->can('viewOperations', $organization)
                 ? TicketDeletionRequest::where('organization_id', $organization->id)->pending()->count()

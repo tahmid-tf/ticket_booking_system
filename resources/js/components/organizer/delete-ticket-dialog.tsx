@@ -1,10 +1,11 @@
-import { useForm } from '@inertiajs/react';
+import { useForm, usePage } from '@inertiajs/react';
 import { AlertTriangle, Send, Trash2 } from 'lucide-react';
 import { useEffect, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/input';
 import { Dialog, DialogContent } from '@/components/ui/overlay';
 import { useTrans } from '@/hooks/use-trans';
+import type { SharedProps } from '@/types';
 
 export interface DeletableTicket {
     ulid: string;
@@ -21,6 +22,7 @@ export interface DeletableTicket {
  */
 export function DeleteTicketDialog({ orderUlid, tickets: allTickets, open, onClose, asRequest = false }: { orderUlid: string; tickets: DeletableTicket[]; open: boolean; onClose: () => void; asRequest?: boolean }) {
     const { t } = useTrans();
+    const refundsOn = usePage<SharedProps>().props.organization?.features.refunds ?? false;
     const tickets = asRequest ? allTickets.filter((ticket) => !ticket.deletion_requested) : allTickets;
     const form = useForm({ ticket: tickets[0]?.ulid ?? '', reason: '' });
     const chosen = tickets.find((ticket) => ticket.ulid === form.data.ticket);
@@ -98,7 +100,7 @@ export function DeleteTicketDialog({ orderUlid, tickets: allTickets, open, onClo
                             {asRequest && <li className="font-medium">{t('If an owner approves:')}</li>}
                             <li>{t('The ticket for :name stops working at the gate straight away, including printed copies.', { name: chosen?.holder ?? t('this holder') })}</li>
                             <li>{t('Its place goes back on sale.')}</li>
-                            <li>{t('No money is refunded. Use Refund on this order if the buyer should get money back.')}</li>
+                            <li>{refundsOn ? t('No money is refunded. Use Refund on this order if the buyer should get money back.') : t('No money is refunded.')}</li>
                             <li>{asRequest ? t('If an owner approves, the deletion and your reason are kept in Deleted tickets for good.') : t('The deletion and your reason are kept in Deleted tickets for good.')}</li>
                         </ul>
                     </div>

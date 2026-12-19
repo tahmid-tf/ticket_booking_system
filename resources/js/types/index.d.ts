@@ -19,7 +19,7 @@ export interface CurrentOrganization {
     kyc_status: 'pending' | 'verified' | 'rejected';
     role: 'owner' | 'manager' | 'finance' | 'scanner' | null;
     plan: string | null;
-    features: { payouts: boolean; billing: boolean };
+    features: { payouts: boolean; billing: boolean; refunds: boolean };
     /** What this person may change: every permission for owners, the granted ones for managers. */
     permissions: ManagerPermission[];
     pending_deletion_requests: number;
@@ -39,6 +39,8 @@ export interface SharedProps {
     impersonating: { name: string } | null;
     realtime: boolean;
     show_pricing: boolean;
+    /** Refunds (by hand and when an event is cancelled) are switched on. */
+    refunds_enabled: boolean;
     locale: Locale;
     locales: Record<Locale, string>;
     translations: Record<string, string>;

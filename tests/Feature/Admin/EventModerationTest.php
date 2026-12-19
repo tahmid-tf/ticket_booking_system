@@ -42,7 +42,7 @@ class EventModerationTest extends TestCase
 
     public function test_cancelling_an_event_needs_a_reason(): void
     {
-        config(['features.admin_event_cancel' => true]);
+        config(['features.admin_event_cancel' => true, 'features.refunds' => true]);
         $event = Event::factory()->published()->create();
         $this->signInAsStaff('support');
 

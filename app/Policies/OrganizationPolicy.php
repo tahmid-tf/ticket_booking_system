@@ -53,7 +53,7 @@ class OrganizationPolicy
 
     public function refundOrders(User $user, Organization $organization): bool
     {
-        return $user->hasOrganizationPermission($organization, ManagerPermission::Refunds);
+        return config('features.refunds') && $user->hasOrganizationPermission($organization, ManagerPermission::Refunds);
     }
 
     /**
