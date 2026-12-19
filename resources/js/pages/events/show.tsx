@@ -60,7 +60,6 @@ type PublicEvent = {
 
 export default function EventShow({ event, isPreview, related }: { event: PublicEvent; isPreview: boolean; related: EventCardData[] }) {
     const { t, locale } = useTrans();
-    const { refunds_enabled: refundsEnabled } = usePage<SharedProps>().props;
     const [quantities, setQuantities] = useState<Record<number, number>>({});
 
     const selected = useMemo(
@@ -292,7 +291,7 @@ export default function EventShow({ event, isPreview, related }: { event: Public
                             <ShieldCheck className="size-4 text-success" aria-hidden /> {t('Our promise')}
                         </p>
                         <p className="mt-2 text-muted-foreground">
-                            {refundsEnabled ? t('Prices include all fees. If the organizer cancels, you get a full refund including fees, back to how you paid.') : t('Prices include all fees.')}
+                            {t('Prices include all fees.')}
                         </p>
                     </section>
                 </article>

@@ -38,6 +38,8 @@ class EventController extends Controller
         $organization = $this->organization($request);
         Gate::authorize('view', $organization);
 
+        $canCancel = config('features.organizer_payouts') && $request->user()->can('cancelEvents', $organization);
+
         $events = $organization->events()
             ->withSum('ticketTypes as capacity_total', 'quantity')
             ->withSum('ticketTypes as sold_total', 'quantity_sold')
@@ -53,6 +55,8 @@ class EventController extends Controller
                 'capacity' => (int) $event->capacity_total,
                 'sold' => (int) $event->sold_total,
                 'review_notes' => $event->review_notes,
+                'can_cancel' => $canCancel && $event->canBeCancelled(),
+                'cancellation_requested' => $event->cancellation_requested_at !== null,
                 'can_delete' => $event->isDraft() && (int) $event->sold_total === 0,
                 'scanners' => $event->scanners->map(fn (User $scanner) => ['id' => $scanner->id, 'name' => $scanner->name, 'frozen' => $scanner->isFrozen()])->values(),
             ]),
@@ -90,7 +94,7 @@ class EventController extends Controller
         abort_unless(in_array($step, EventEditorProps::STEPS, true), 404);
 
         return Inertia::render('organizer/events/edit', $this->props->for($event, $this->organization($request), $step) + [
-            'canManage' => $request->user()->can('update', $event),
+            'canManage' => $request->user()->can('update', $event) && $event->cancellation_requested_at === null,
         ]);
     }
 
@@ -206,16 +210,6 @@ class EventController extends Controller
         $copy = $this->publisher->duplicate($event, $request->user());
 
         return redirect()->route('organizer.events.edit', [$copy, 'basics'])->with('success', __('Copied. Update the dates and publish when ready.'));
-    }
-
-    public function cancel(Request $request, Event $event): RedirectResponse
-    {
-        $this->authorizeEvent($request, $event);
-
-        $validated = $request->validate(['reason' => ['required', 'string', 'min:10', 'max:1000']]);
-        $this->publisher->cancel($event, $request->user(), $validated['reason']);
-
-        return redirect()->route('organizer.events.index')->with('success', __(':title was cancelled. Ticket holders will be refunded.', ['title' => $event->title]));
     }
 
     public function destroy(Request $request, Event $event): RedirectResponse
@@ -397,6 +391,8 @@ class EventController extends Controller
         if ($ability === 'update' && in_array($event->status, [EventStatus::Cancelled, EventStatus::Ended], true) && ! $request->routeIs('organizer.events.duplicate')) {
             abort(409, __('Cancelled and past events cannot be changed.'));
         }
+
+        abort_if($ability === 'update' && $event->cancellation_requested_at !== null && ! $request->routeIs('organizer.events.duplicate'), 409, __('This event cannot be changed while we review its cancellation.'));
     }
 
     private function organization(Request $request): Organization

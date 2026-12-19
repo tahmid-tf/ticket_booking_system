@@ -127,7 +127,7 @@ class EventPublisher
 
     public function cancel(Event $event, User $actor, string $reason): Event
     {
-        if (! $event->isLive()) {
+        if (! $event->isLive() || $event->cancellation_requested_at !== null) {
             throw ValidationException::withMessages(['event' => __('Only events in review or on sale can be cancelled.')]);
         }
 
@@ -148,7 +148,7 @@ class EventPublisher
         return DB::transaction(function () use ($event, $actor) {
             $event->loadMissing(['ticketTypes', 'questions', 'promoCodes', 'sessions', 'addons']);
 
-            $copy = $event->replicate(['ulid', 'slug', 'ticket_secret', 'ticket_prefix', 'last_ticket_number', 'status', 'published_at', 'submitted_at', 'cancelled_at', 'cancellation_reason', 'review_notes', 'fee_snapshot', 'is_featured', 'sales_start_at', 'sales_end_at']);
+            $copy = $event->replicate(['ulid', 'slug', 'ticket_secret', 'ticket_prefix', 'last_ticket_number', 'status', 'published_at', 'submitted_at', 'cancelled_at', 'cancellation_requested_at', 'cancellation_reason', 'review_notes', 'fee_snapshot', 'is_featured', 'sales_start_at', 'sales_end_at']);
             $copy->fill([
                 'title' => __(':title (copy)', ['title' => $event->title]),
                 'slug' => self::uniqueSlug($event->title),
@@ -201,6 +201,7 @@ class EventPublisher
     {
         $ended = Event::query()
             ->where('status', EventStatus::Published)
+            ->whereNull('cancellation_requested_at')
             ->where(fn ($query) => $query
                 ->where('ends_at', '<', now())
                 ->orWhere(fn ($query) => $query->whereNull('ends_at')->where('starts_at', '<', now()->subHours(6))))

@@ -7,7 +7,6 @@ use App\Enums\FeeMode;
 use App\Enums\KycStatus;
 use App\Enums\OrganizationRole;
 use App\Enums\TransferPolicy;
-use App\Events\EventCancelled;
 use App\Models\Category;
 use App\Models\City;
 use App\Models\Event;
@@ -24,7 +23,6 @@ use App\Support\SeatMaps\SeatMapWriter;
 use Database\Seeders\BillingSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Event as EventFacade;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -604,49 +602,6 @@ class EventWizardTest extends TestCase
         $event->refresh();
         $this->assertSame(EventStatus::InReview, $event->status);
         $this->assertNull($event->fee_snapshot);
-    }
-
-    public function test_cancelling_a_live_event_records_the_reason_and_triggers_refunds(): void
-    {
-        config(['features.refunds' => true]);
-        EventFacade::fake([EventCancelled::class]);
-        $event = Event::factory()->published()->for($this->organization)->create();
-
-        $this->actingAs($this->owner)
-            ->post(route('organizer.events.cancel', $event), ['reason' => 'The headliner fell ill.'])
-            ->assertRedirect(route('organizer.events.index'));
-
-        $event->refresh();
-        $this->assertSame(EventStatus::Cancelled, $event->status);
-        $this->assertSame('The headliner fell ill.', $event->cancellation_reason);
-        EventFacade::assertDispatched(EventCancelled::class, fn (EventCancelled $cancelled) => $cancelled->event->is($event) && $cancelled->cancelledBy->is($this->owner));
-    }
-
-    public function test_events_cannot_be_cancelled_while_refunds_are_switched_off(): void
-    {
-        config(['features.refunds' => false]);
-        EventFacade::fake([EventCancelled::class]);
-        $event = Event::factory()->published()->for($this->organization)->create();
-
-        $this->actingAs($this->owner)
-            ->post(route('organizer.events.cancel', $event), ['reason' => 'The headliner fell ill.'])
-            ->assertNotFound();
-        $this->get(route('organizer.events.index'))->assertInertia(fn (Assert $page) => $page->where('refunds_enabled', false));
-        $this->get(route('events.show', $event))->assertInertia(fn (Assert $page) => $page->where('refunds_enabled', false));
-
-        $this->assertSame(EventStatus::Published, $event->fresh()->status);
-        EventFacade::assertNotDispatched(EventCancelled::class);
-    }
-
-    public function test_a_draft_cannot_be_cancelled(): void
-    {
-        config(['features.refunds' => true]);
-        EventFacade::fake([EventCancelled::class]);
-        $event = $this->draft();
-
-        $this->actingAs($this->owner)->post(route('organizer.events.cancel', $event), ['reason' => 'Changed my mind entirely.'])->assertSessionHasErrors('event');
-
-        EventFacade::assertNotDispatched(EventCancelled::class);
     }
 
     public function test_duplicating_copies_tickets_into_a_fresh_draft(): void

@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\DeletionRequestStatus;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentGateway;
+use App\Enums\RefundStatus;
 use App\Models\Concerns\HasPublicUlid;
 use Database\Factories\OrderFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -199,6 +200,17 @@ class Order extends Model
     public function isExpired(): bool
     {
         return $this->isPending() && $this->expires_at !== null && $this->expires_at->isPast();
+    }
+
+    /**
+     * What the organizer gives back when the event is cancelled: the ticket
+     * price without the fees, less anything already refunded.
+     */
+    public function ticketPriceToRefund(): int
+    {
+        $refunded = (int) $this->refunds->whereIn('status', [RefundStatus::Succeeded, RefundStatus::Pending, RefundStatus::Processing])->sum('amount');
+
+        return max(0, $this->subtotal - $this->discount - $refunded);
     }
 
     public function isPaid(): bool

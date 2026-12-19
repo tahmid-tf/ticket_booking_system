@@ -182,10 +182,10 @@ Some finished parts of the product are switched off until they are ready to laun
 
 | Variable | Turns on |
 |---|---|
-| `FEATURE_REFUNDS` | Organizer refunds (the Refund button on an order and the *Refunds* manager permission) and cancelling a live event, which refunds every buyer |
+| `FEATURE_REFUNDS` | Organizer refunds (the Refund button on an order and the *Refunds* manager permission) |
 | `FEATURE_ADMIN_MONEY` | *Refunds to send* in the admin panel |
-| `FEATURE_ADMIN_EVENT_CANCEL` | *Cancel event* in the admin event review (also needs `FEATURE_REFUNDS`) |
-| `FEATURE_ORGANIZER_PAYOUTS` | Payouts: the organizer Payouts page and the admin review page (on by default) |
+| `FEATURE_ADMIN_EVENT_CANCEL` | *Cancel event* in the admin event review, without a request from the organizer; refunds every buyer in full (also needs `FEATURE_REFUNDS`) |
+| `FEATURE_ORGANIZER_PAYOUTS` | Payouts and event cancellation requests: the organizer Payouts page and the admin review page (on by default) |
 | `FEATURE_ORGANIZER_BILLING` | The organizer Billing page and plans |
 | `FEATURE_PUBLIC_PRICING` | The public pricing page and fee calculator |
 | `FEATURE_GATES` | Entry gates on the check-in pages |
@@ -212,6 +212,7 @@ Some finished parts of the product are switched off until they are ready to laun
 4. **Sell:** buyers check out; tickets go out by email, SMS and wallet pass. Organizers can also add **custom entries** — free tickets for guests and sponsors, issued in batches with a remark and who added them, kept out of the sales figures.
 5. **Event day:** staff check people in at `/organizer/check-in` by camera or ticket number; check-ins stop once the event ends, and every scan is kept in *Check-in history* with who scanned it.
 6. **Get paid:** once the event has ended, the owner or finance member requests its payout on the *Payouts* page. In the admin panel, *Payouts* shows the request with the full calculation and checks. The admin sends the money and records it with the transaction copy (PDF or photo), or rejects the request with remarks; the organizer is told by email either way. Events that ended without a request are listed too, and can be paid directly.
+7. **Cancel an event:** the owner asks from the event's menu, with a reason and a payout account. Sales stop at once and the request appears under *Payouts › Cancelled* in the admin panel with the same calculation. Confirming it records the ticket money sent to the organizer, cancels the event and emails every buyer; the organizer then refunds the ticket prices, and the platform keeps its fees. Rejecting it puts the event back on sale.
 
 ### Organizer team
 

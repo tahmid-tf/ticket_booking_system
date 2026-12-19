@@ -158,8 +158,8 @@ class ManagerAccessTest extends TestCase
         $this->get(route('organizer.events.edit', $event->ulid))->assertInertia(fn (Assert $page) => $page
             ->where('canManage', true)
             ->where('organization.permissions', ['events']));
-        $this->post(route('organizer.events.cancel', $event->ulid), ['reason' => 'The venue flooded and cannot open.'])->assertSessionHasNoErrors();
-        $this->assertSame('cancelled', $event->fresh()->status->value);
+        // Cancelling shows the event's money, so it stays with the owner.
+        $this->post(route('organizer.events.cancel', $event->ulid), ['reason' => 'The venue flooded and cannot open.'])->assertForbidden();
     }
 
     public function test_refund_access_shows_and_allows_refunds(): void

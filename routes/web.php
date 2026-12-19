@@ -19,6 +19,7 @@ use App\Http\Controllers\Organizer\BillingController;
 use App\Http\Controllers\Organizer\CheckInController;
 use App\Http\Controllers\Organizer\CustomEntryController;
 use App\Http\Controllers\Organizer\DashboardController;
+use App\Http\Controllers\Organizer\EventCancellationController;
 use App\Http\Controllers\Organizer\EventController;
 use App\Http\Controllers\Organizer\ManagerAccessController;
 use App\Http\Controllers\Organizer\MapLinkController;
@@ -239,8 +240,11 @@ Route::middleware(['auth', 'phone.verified'])->group(function () {
                 Route::post('/publish', [EventController::class, 'publish'])->name('publish');
                 Route::post('/withdraw', [EventController::class, 'withdraw'])->name('withdraw');
                 Route::post('/duplicate', [EventController::class, 'duplicate'])->name('duplicate');
-                // Cancelling refunds every buyer, so it is off while refunds are.
-                Route::post('/cancel', [EventController::class, 'cancel'])->middleware('feature:refunds')->name('cancel');
+                // Asks an admin to cancel the event and send its ticket money.
+                Route::middleware('feature:organizer_payouts')->group(function () {
+                    Route::get('/cancel', [EventCancellationController::class, 'create'])->name('cancellation');
+                    Route::post('/cancel', [EventCancellationController::class, 'store'])->middleware('throttle:10,10')->name('cancel');
+                });
                 Route::delete('/', [EventController::class, 'destroy'])->name('destroy');
             });
 

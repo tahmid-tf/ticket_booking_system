@@ -67,7 +67,7 @@ enum ManagerPermission: string
     public function description(): string
     {
         return match ($this) {
-            self::Events => __('Create, edit, publish, duplicate and cancel events, and edit seat maps.'),
+            self::Events => __('Create, edit, publish and duplicate events, and edit seat maps.'),
             self::Refunds => __('Refund orders, fully or partly.'),
             self::DeleteTickets => __('Delete tickets straight away, restore them, and answer other managers\' deletion requests.'),
             self::MessageAttendees => __('Send SMS and email to an event\'s attendees.'),

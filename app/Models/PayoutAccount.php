@@ -71,6 +71,16 @@ class PayoutAccount extends Model
         return collect($rows)->filter()->map(fn (string $value, string $label) => ['label' => $label, 'value' => $value])->values()->all();
     }
 
+    /**
+     * For the organizer's own pages, in full.
+     *
+     * @return array{type: string, account_name: string, label: string, details: list<array{label: string, value: string}>}
+     */
+    public function present(): array
+    {
+        return ['type' => $this->type->value, 'account_name' => $this->account_name, 'label' => $this->fullLabel(), 'details' => $this->describe()];
+    }
+
     private function provider(): string
     {
         return match ($this->type) {

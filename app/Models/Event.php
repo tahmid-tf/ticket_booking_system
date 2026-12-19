@@ -33,7 +33,7 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
     'starts_at', 'ends_at', 'doors_at', 'timezone', 'sales_start_at', 'sales_end_at',
     'fee_mode', 'fee_snapshot', 'capacity', 'requires_phone_otp', 'requires_attendee_names',
     'max_per_buyer', 'waiting_room', 'waiting_room_rate', 'requires_id_check', 'transfer_policy', 'rotating_qr',
-    'published_at', 'submitted_at', 'cancelled_at', 'cancellation_reason', 'review_notes',
+    'published_at', 'submitted_at', 'cancelled_at', 'cancellation_requested_at', 'cancellation_reason', 'review_notes',
 ])]
 #[Hidden(['ticket_secret'])]
 class Event extends Model implements HasMedia
@@ -96,6 +96,7 @@ class Event extends Model implements HasMedia
             'published_at' => 'datetime',
             'submitted_at' => 'datetime',
             'cancelled_at' => 'datetime',
+            'cancellation_requested_at' => 'datetime',
         ];
     }
 
@@ -374,8 +375,17 @@ class Event extends Model implements HasMedia
     public function acceptsCustomEntries(?CarbonInterface $at = null): bool
     {
         return $this->status === EventStatus::Published
+            && $this->cancellation_requested_at === null
             && $this->starts_at !== null
             && ! $this->hasEnded($at);
+    }
+
+    /**
+     * The organizer can ask to cancel until the event is over.
+     */
+    public function canBeCancelled(): bool
+    {
+        return $this->status === EventStatus::Published && $this->cancellation_requested_at === null && ! $this->hasEnded();
     }
 
     public function isOnSale(?CarbonInterface $at = null): bool
@@ -383,6 +393,7 @@ class Event extends Model implements HasMedia
         $at ??= now();
 
         return $this->status === EventStatus::Published
+            && $this->cancellation_requested_at === null
             && $this->starts_at->isAfter($at)
             && ($this->sales_start_at === null || $this->sales_start_at->lte($at))
             && ($this->sales_end_at === null || $this->sales_end_at->gt($at));
@@ -390,14 +401,15 @@ class Event extends Model implements HasMedia
 
     /**
      * Finished events whose money can be paid out: hasEnded() as a query.
-     * Cancelled events are left out, as their money goes back to buyers.
+     * Events cancelled, or waiting for an admin to confirm that, are left out:
+     * their money goes out with the cancellation.
      *
      * @param  Builder<Event>  $query
      */
     #[Scope]
     protected function payable(Builder $query): void
     {
-        $query->where(fn (Builder $query) => $query
+        $query->whereNull('events.cancellation_requested_at')->where(fn (Builder $query) => $query
             ->where('events.status', EventStatus::Ended)
             ->orWhere(fn (Builder $query) => $query
                 ->where('events.status', EventStatus::Published)
@@ -410,7 +422,7 @@ class Event extends Model implements HasMedia
 
     public function isPayable(): bool
     {
-        return in_array($this->status, [EventStatus::Published, EventStatus::Ended], true) && $this->hasEnded();
+        return $this->cancellation_requested_at === null && in_array($this->status, [EventStatus::Published, EventStatus::Ended], true) && $this->hasEnded();
     }
 
     /**

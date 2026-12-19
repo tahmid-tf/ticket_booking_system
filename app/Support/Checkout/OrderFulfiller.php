@@ -2,15 +2,18 @@
 
 namespace App\Support\Checkout;
 
+use App\Enums\EventStatus;
 use App\Enums\FeeMode;
 use App\Enums\LedgerEntryType;
 use App\Enums\OrderStatus;
 use App\Enums\TicketStatus;
 use App\Events\OrderPaid;
 use App\Models\AttendeeAnswer;
+use App\Models\Event;
 use App\Models\LedgerEntry;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\Organization;
 use App\Models\PromoCode;
 use App\Models\Ticket;
 
@@ -23,11 +26,17 @@ class OrderFulfiller
     public function __construct(private Inventory $inventory) {}
 
     /**
-     * Returns false when the order's stock was lost (hold expired and resold);
-     * the caller then refunds the payment.
+     * Returns false when the order's stock was lost (hold expired and resold)
+     * or the event is being cancelled; the caller then refunds the payment.
      */
     public function fulfil(Order $order): bool
     {
+        if ($this->isBeingCancelled($order)) {
+            $this->inventory->release($order, OrderStatus::Cancelled, 'event_cancelled');
+
+            return false;
+        }
+
         if (! $this->inventory->convertToSale($order)) {
             return false;
         }
@@ -45,6 +54,18 @@ class OrderFulfiller
         OrderPaid::dispatch($order);
 
         return true;
+    }
+
+    /**
+     * Waits for a cancellation being saved right now (it locks the organization
+     * too), so no sale is booked after its money was worked out.
+     */
+    private function isBeingCancelled(Order $order): bool
+    {
+        Organization::withTrashed()->whereKey($order->organization_id)->lockForUpdate()->first();
+        $event = Event::withTrashed()->whereKey($order->event_id)->sharedLock()->firstOrFail();
+
+        return $event->status === EventStatus::Cancelled || $event->cancellation_requested_at !== null;
     }
 
     private function issueTickets(Order $order): void

@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Enums\EventStatus;
 use App\Enums\TicketStatus;
 use App\Models\Ticket;
 use App\Support\Tickets\RotatingCode;
@@ -26,7 +27,8 @@ class TicketPassResource extends JsonResource
     {
         $event = $this->event;
         $token = TicketLinks::token($this->ulid);
-        $isLive = in_array($this->status, [TicketStatus::Valid, TicketStatus::Used], true);
+        $isCancelled = $event->status === EventStatus::Cancelled;
+        $isLive = ! $isCancelled && in_array($this->status, [TicketStatus::Valid, TicketStatus::Used], true);
         $rotating = $event->rotating_qr;
 
         return [
@@ -38,6 +40,7 @@ class TicketPassResource extends JsonResource
             'rotation_key' => $isLive && $rotating ? RotatingCode::key($this->ulid, $event->ticket_secret) : null,
             'requires_id_check' => $event->requires_id_check,
             'status' => $this->status->value,
+            'event_cancelled' => $isCancelled,
             'event_slug' => $event->slug,
             'event_title' => $event->title,
             'starts_at' => $event->starts_at->toIso8601String(),

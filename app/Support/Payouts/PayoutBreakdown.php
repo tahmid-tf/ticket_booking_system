@@ -55,6 +55,14 @@ final readonly class PayoutBreakdown
     }
 
     /**
+     * What to send for this event now; nothing when it earned nothing itself.
+     */
+    public function due(): int
+    {
+        return $this->net > 0 ? max(0, $this->payable()) : 0;
+    }
+
+    /**
      * Whether the lines above really add up to the net booked on the ledger.
      */
     public function addsUp(): bool

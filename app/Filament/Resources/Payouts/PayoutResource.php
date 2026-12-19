@@ -12,6 +12,7 @@ use App\Support\Payouts\EventPayouts;
 use App\Support\Payouts\PayoutBreakdown;
 use App\Support\Payouts\PayoutCalculator;
 use BackedEnum;
+use Filament\Actions\Action;
 use Filament\Resources\Resource;
 use Filament\Support\Enums\FontWeight;
 use Filament\Support\Icons\Heroicon;
@@ -24,8 +25,8 @@ use UnitEnum;
 use WeakMap;
 
 /**
- * Payouts by finished event: requests to review, and events that ended
- * without one. Opening an event shows the full calculation to check before
+ * Payouts by event: requests to review, events that ended without one, and
+ * events an organizer wants to cancel. Opening an event shows the full calculation to check before
  * paying or rejecting.
  */
 class PayoutResource extends Resource
@@ -79,7 +80,7 @@ class PayoutResource extends Resource
 
     public static function getNavigationBadge(): ?string
     {
-        $requests = EventPayouts::events(EventPayoutState::Requested)->count();
+        $requests = EventPayouts::events(EventPayoutState::Requested)->count() + EventPayouts::events(EventPayoutState::CancellationRequested)->count();
 
         return $requests > 0 ? (string) $requests : null;
     }
@@ -100,7 +101,7 @@ class PayoutResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn (Builder $query) => $query->with(['organization', 'latestPayout', 'payouts'])->orderByRaw('coalesce(events.ends_at, events.starts_at) desc'))
+            ->modifyQueryUsing(fn (Builder $query) => $query->with(['organization', 'latestPayout', 'payouts'])->orderByRaw('events.cancellation_requested_at is null')->orderByRaw('coalesce(events.ends_at, events.starts_at) desc'))
             ->recordUrl(fn (Event $record) => static::getUrl('view', ['record' => $record]))
             ->columns([
                 TextColumn::make('title')
@@ -112,13 +113,13 @@ class PayoutResource extends Resource
                         ->orWhereHas('organization', fn (Builder $organization) => $organization->where('name', 'like', "%{$search}%"))))
                     ->wrap(),
                 TextColumn::make('ended')
-                    ->label(__('Ended'))
+                    ->label(__('Event date'))
                     ->state(fn (Event $record) => $record->ends_at ?? $record->starts_at)
                     ->dateTime('j M Y', config('brand.display_timezone'))
                     ->description(fn (Event $record) => ($record->ends_at ?? $record->starts_at)?->diffForHumans()),
                 TextColumn::make('state')
                     ->label(__('Status'))
-                    ->state(fn (Event $record) => app(EventPayouts::class)->state($record, self::breakdown($record)))
+                    ->state(fn (Event $record) => self::state($record))
                     ->badge(),
                 TextColumn::make('requested')
                     ->label(__('Requested'))
@@ -132,14 +133,35 @@ class PayoutResource extends Resource
                     ->alignEnd(),
                 TextColumn::make('due')
                     ->label(__('To pay'))
-                    ->state(fn (Event $record) => self::breakdown($record)->net > 0 ? max(0, self::breakdown($record)->payable()) : 0)
+                    ->state(fn (Event $record) => $record->isPayable() || $record->cancellation_requested_at !== null ? self::breakdown($record)->due() : 0)
                     ->formatStateUsing(fn (int $state) => $state === 0 ? '—' : Money::format($state))
                     ->weight(FontWeight::Bold)
                     ->alignEnd(),
             ])
+            ->recordActions([
+                Action::make('open')
+                    ->label(fn (Event $record) => self::needsDecision($record) ? __('Review') : __('View details'))
+                    ->icon(fn (Event $record) => self::needsDecision($record) ? Heroicon::OutlinedClipboardDocumentCheck : Heroicon::OutlinedEye)
+                    ->color(fn (Event $record) => self::needsDecision($record) ? 'primary' : 'gray')
+                    ->button()
+                    ->url(fn (Event $record) => static::getUrl('view', ['record' => $record])),
+            ])
             ->emptyStateIcon(Heroicon::OutlinedBanknotes)
             ->emptyStateHeading(__('Nothing here'))
-            ->emptyStateDescription(__('Finished events with ticket sales appear on this page.'));
+            ->emptyStateDescription(__('Finished events with ticket sales, and events an organizer wants to cancel, appear on this page.'));
+    }
+
+    private static function state(Event $event): EventPayoutState
+    {
+        return app(EventPayouts::class)->state($event, self::breakdown($event));
+    }
+
+    /**
+     * Whether the next step is the admin's. After a rejection it is the organizer's.
+     */
+    private static function needsDecision(Event $event): bool
+    {
+        return in_array(self::state($event), [EventPayoutState::Requested, EventPayoutState::NotRequested, EventPayoutState::CancellationRequested], true);
     }
 
     /**

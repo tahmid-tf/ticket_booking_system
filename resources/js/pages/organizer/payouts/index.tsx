@@ -1,9 +1,10 @@
-import { Head, useForm } from '@inertiajs/react';
+import { Head, Link, useForm } from '@inertiajs/react';
 import { AlertTriangle, Banknote, CheckCircle2, ChevronDown, Clock, Download, FileText, Hourglass, Landmark, Wallet, XCircle } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { PayoutAccountDetails, PayoutAccountDialog, type DefaultPayoutAccount } from '@/components/organizer/payout-account-dialog';
+import { PayoutCalculation, type CalculationSection } from '@/components/organizer/payout-calculation';
 import { Pagination, type Paginated } from '@/components/pagination';
-import { Button, buttonVariants } from '@/components/ui/button';
+import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/input';
 import { Dialog, DialogContent } from '@/components/ui/overlay';
 import { Badge, Card, EmptyState, StatCard } from '@/components/ui/primitives';
@@ -13,25 +14,19 @@ import { formatEventDate } from '@/lib/dates';
 import { formatMoney } from '@/lib/money';
 import { cn } from '@/lib/utils';
 
-type PayoutState = 'not_requested' | 'requested' | 'rejected' | 'paid' | 'nothing_due';
-
-interface CalculationRow {
-    label: string;
-    amount: number;
-    formulas: string[];
-    note: string | null;
-    kind: 'line' | 'total';
-}
+type PayoutState = 'not_requested' | 'requested' | 'rejected' | 'paid' | 'nothing_due' | 'cancellation_requested' | 'cancellation_rejected' | 'cancelled';
 
 interface Breakdown {
     payable: number;
-    sections: { title: string; note: string | null; rows: CalculationRow[] }[];
+    sections: CalculationSection[];
 }
 
 interface PayoutRecord {
     ulid: string;
     amount: number;
     status: string;
+    /** Asks to cancel the event; the note is the reason buyers see. */
+    is_cancellation: boolean;
     account: string | null;
     requested: boolean;
     created_at: string;
@@ -49,6 +44,8 @@ interface PayoutEvent {
     ended_at: string;
     state: PayoutState;
     can_request: boolean;
+    /** Ticket prices the organizer refunds because the event is cancelled. */
+    owed_to_buyers: number;
     breakdown: Breakdown | null;
     payouts: PayoutRecord[];
 }
@@ -69,57 +66,13 @@ function StateBadge({ state }: { state: PayoutState }) {
         rejected: [t('Rejected'), 'destructive'],
         paid: [t('Paid'), 'success'],
         nothing_due: [t('Nothing due'), 'secondary'],
+        cancellation_requested: [t('Cancellation under review'), 'warning'],
+        cancellation_rejected: [t('Cancellation rejected'), 'destructive'],
+        cancelled: [t('Cancelled'), 'secondary'],
     } as const;
     const [label, variant] = map[state];
 
     return <Badge variant={variant}>{label}</Badge>;
-}
-
-/** Every amount with the sum behind it. Deductions show a minus sign. */
-function Calculation({ event, breakdown }: { event: string; breakdown: Breakdown }) {
-    const { t, locale } = useTrans();
-
-    return (
-        <div className="grid max-w-3xl gap-6 text-sm">
-            {breakdown.sections.map((section, index) => (
-                <section key={section.title}>
-                    <h4 className="font-semibold">{section.title}</h4>
-                    {section.note && <p className="text-xs text-muted-foreground">{section.note}</p>}
-                    <dl className="mt-1 divide-y">
-                        {section.rows.map((row, rowIndex) => (
-                            <div
-                                key={rowIndex}
-                                className={cn(
-                                    'flex items-start justify-between gap-4 py-2.5',
-                                    row.kind === 'total' && 'font-semibold',
-                                    row.kind === 'total' && index === breakdown.sections.length - 1 && 'text-base',
-                                )}
-                            >
-                                <dt className="min-w-0">
-                                    {row.label}
-                                    {row.formulas.map((formula) => (
-                                        <span key={formula} className="mt-0.5 block text-sm font-normal text-muted-foreground tabular-nums">
-                                            {formula}
-                                        </span>
-                                    ))}
-                                    {row.note && <span className="mt-0.5 block text-xs font-normal text-muted-foreground">{row.note}</span>}
-                                </dt>
-                                <dd className="shrink-0 tabular-nums">
-                                    {row.amount < 0 && '−'}
-                                    {formatMoney(Math.abs(row.amount), { locale })}
-                                </dd>
-                            </div>
-                        ))}
-                    </dl>
-                </section>
-            ))}
-            <div>
-                <a href={route('organizer.payouts.calculation', event)} className={buttonVariants({ variant: 'outline' })}>
-                    <Download /> {t('Download PDF')}
-                </a>
-            </div>
-        </div>
-    );
 }
 
 function RequestDialog({ event, account, onClose }: { event: PayoutEvent | null; account: DefaultPayoutAccount; onClose: () => void }) {
@@ -208,12 +161,15 @@ function PayoutEntry({ payout }: { payout: PayoutRecord }) {
         return (
             <li className="rounded-xl border border-success/30 bg-success/5 p-4 text-sm">
                 <p className="flex items-center gap-2 font-semibold">
-                    <CheckCircle2 className="size-4 shrink-0 text-success" aria-hidden /> {t(':amount paid on :date', { amount: money, date: date(payout.answered_at ?? payout.created_at) })}
+                    <CheckCircle2 className="size-4 shrink-0 text-success" aria-hidden /> {payout.is_cancellation && payout.amount === 0
+                        ? t('Cancelled on :date', { date: date(payout.answered_at ?? payout.created_at) })
+                        : t(':amount paid on :date', { amount: money, date: date(payout.answered_at ?? payout.created_at) })}
                 </p>
-                <p className="mt-1 text-muted-foreground">
+                {payout.amount > 0 && <p className="mt-1 text-muted-foreground">
                     {payout.account && <>{t('Sent to :account', { account: payout.account })} · </>}
                     {t('Reference')}: <span className="font-mono text-foreground">{payout.reference}</span>
-                </p>
+                </p>}
+                {payout.is_cancellation && payout.note && <p className="mt-2 whitespace-pre-line">{t('Reason: :reason', { reason: payout.note })}</p>}
                 {payout.remarks && <p className="mt-2 whitespace-pre-line">{payout.remarks}</p>}
                 <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 font-medium text-primary">
                     {payout.has_proof && (
@@ -235,7 +191,8 @@ function PayoutEntry({ payout }: { payout: PayoutRecord }) {
         return (
             <li className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm">
                 <p className="flex items-center gap-2 font-semibold">
-                    <XCircle className="size-4 shrink-0 text-destructive" aria-hidden /> {t('Request rejected on :date', { date: date(payout.answered_at ?? payout.created_at) })}
+                    <XCircle className="size-4 shrink-0 text-destructive" aria-hidden /> {' '}
+                    {t(payout.is_cancellation ? 'Cancellation rejected on :date' : 'Request rejected on :date', { date: date(payout.answered_at ?? payout.created_at) })}
                 </p>
                 <p className="mt-2 whitespace-pre-line">{payout.remarks}</p>
             </li>
@@ -245,13 +202,14 @@ function PayoutEntry({ payout }: { payout: PayoutRecord }) {
     return (
         <li className="rounded-xl border border-warning/40 bg-warning/5 p-4 text-sm">
             <p className="flex items-center gap-2 font-semibold">
-                <Hourglass className="size-4 shrink-0 text-warning" aria-hidden /> {t('Requested on :date', { date: date(payout.created_at) })}
+                <Hourglass className="size-4 shrink-0 text-warning" aria-hidden /> {' '}
+                {t(payout.is_cancellation ? 'Cancellation requested on :date' : 'Requested on :date', { date: date(payout.created_at) })}
             </p>
             <p className="mt-1 text-muted-foreground">
-                {t('We are reviewing it. You will get an email with our answer.')}
-                {payout.account && ` ${t('It will go to :account.', { account: payout.account })}`}
+                {payout.is_cancellation ? t('Ticket sales have stopped. You will get an email once we confirm or reject it.') : t('We are reviewing it. You will get an email with our answer.')}
+                {payout.account && payout.amount > 0 && ` ${t('It will go to :account.', { account: payout.account })}`}
             </p>
-            {payout.note && <p className="mt-2 whitespace-pre-line">{payout.note}</p>}
+            {payout.note && <p className="mt-2 whitespace-pre-line">{payout.is_cancellation ? t('Reason: :reason', { reason: payout.note }) : payout.note}</p>}
         </li>
     );
 }
@@ -260,7 +218,9 @@ function EventCard({ event, hasAccount, isVerified, onRequest }: { event: Payout
     const { t, locale } = useTrans();
     const [open, setOpen] = useState(false);
     const paid = event.payouts.filter((payout) => payout.status === 'paid').reduce((sum, payout) => sum + payout.amount, 0);
-    const amount = event.state === 'paid' ? paid : (event.breakdown?.payable ?? 0);
+    const isPaidOut = event.state === 'paid' || event.state === 'cancelled';
+    const amount = isPaidOut ? paid : Math.max(0, event.breakdown?.payable ?? 0);
+    const isOff = event.state === 'cancelled' || event.state === 'cancellation_requested' || event.state === 'cancellation_rejected';
     const panelId = `payout-${event.ulid}`;
 
     return (
@@ -271,10 +231,10 @@ function EventCard({ event, hasAccount, isVerified, onRequest }: { event: Payout
                         <h3 className="font-semibold">{event.title}</h3>
                         <StateBadge state={event.state} />
                     </div>
-                    <p className="mt-1 text-sm text-muted-foreground">{t('Ended :date', { date: formatEventDate(event.ended_at, locale) })}</p>
+                    <p className="mt-1 text-sm text-muted-foreground">{t(isOff ? 'Event date: :date' : 'Ended :date', { date: formatEventDate(event.ended_at, locale) })}</p>
                 </div>
                 <div className="sm:text-right">
-                    <p className="text-xs text-muted-foreground">{event.state === 'paid' ? t('Paid to you') : t('You receive')}</p>
+                    <p className="text-xs text-muted-foreground">{isPaidOut ? t('Paid to you') : t('You receive')}</p>
                     <p className="text-xl font-bold tabular-nums">{formatMoney(amount, { locale })}</p>
                 </div>
                 <div className="flex w-full flex-wrap gap-2 sm:w-auto">
@@ -298,6 +258,19 @@ function EventCard({ event, hasAccount, isVerified, onRequest }: { event: Payout
                         : t('You can request this once your organization is verified.')}
                 </p>
             )}
+            {event.owed_to_buyers > 0 && (
+                <p className="mx-5 mb-4 flex items-start gap-2 rounded-xl border border-warning/40 bg-warning/10 p-4 text-sm">
+                    <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
+                    <span>
+                        {event.state === 'cancelled'
+                            ? t('Refund your buyers :amount in ticket prices.', { amount: formatMoney(event.owed_to_buyers, { locale }) })
+                            : t('Once it is cancelled, you refund your buyers :amount in ticket prices.', { amount: formatMoney(event.owed_to_buyers, { locale }) })}{' '}
+                        <Link href={route('organizer.orders.index', { event: event.ulid })} className="font-medium text-primary hover:underline">
+                            {t('See the buyers')}
+                        </Link>
+                    </span>
+                </p>
+            )}
             {event.payouts.length > 0 && (
                 <ul className={cn('grid gap-3 px-5 pb-5', event.can_request && !(isVerified && hasAccount) && 'pt-5')}>
                     {event.payouts.map((payout) => (
@@ -307,7 +280,7 @@ function EventCard({ event, hasAccount, isVerified, onRequest }: { event: Payout
             )}
             {open && event.breakdown && (
                 <div id={panelId} className="border-t bg-muted/30 p-5">
-                    <Calculation event={event.ulid} breakdown={event.breakdown} />
+                    <PayoutCalculation sections={event.breakdown.sections} pdfFor={event.ulid} />
                 </div>
             )}
         </Card>
@@ -370,11 +343,11 @@ export default function PayoutsIndex({ summary, account, accountNameSuggestion, 
 
                 <section className="grid gap-4">
                     <div>
-                        <h2 className="text-lg font-semibold">{t('Finished events')}</h2>
+                        <h2 className="text-lg font-semibold">{t('Finished and cancelled events')}</h2>
                         <p className="text-sm text-muted-foreground">{t('Once an event has ended, request its payout here. We review every request before sending the money.')}</p>
                     </div>
                     {events.data.length === 0 ? (
-                        <EmptyState icon={<Banknote />} title={t('No finished events yet')} body={t('When an event with ticket sales ends, its earnings appear here.')} />
+                        <EmptyState icon={<Banknote />} title={t('Nothing here yet')} body={t('When an event with ticket sales ends, or you ask to cancel one, it appears here.')} />
                     ) : (
                         events.data.map((event) => <EventCard key={event.ulid} event={event} hasAccount={account !== null} isVerified={isVerified} onRequest={() => startRequest(event)} />)
                     )}

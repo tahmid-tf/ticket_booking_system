@@ -106,7 +106,8 @@ class EventController extends Controller
                 'is_on_sale' => $onSale,
                 'waiting_room' => $waitingRoom->isActive($event) ? ['admitted' => $waitingRoom->admits($event, $request)] : null,
                 'max_per_buyer' => $event->max_per_buyer,
-                'sales_start_at' => $event->sales_start_at?->toIso8601String(),
+                // Sales are closed for good while a cancellation is reviewed, so no start date.
+                'sales_start_at' => $event->cancellation_requested_at === null ? $event->sales_start_at?->toIso8601String() : null,
                 'is_seated' => $event->ticketTypes->contains('is_seated', true),
                 'cancellation_reason' => $event->status === EventStatus::Cancelled ? $event->cancellation_reason : null,
                 'ticket_types' => $event->ticketTypes->map(fn (TicketType $type) => [

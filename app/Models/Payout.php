@@ -14,11 +14,14 @@ use Spatie\MediaLibrary\InteractsWithMedia;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 /**
- * Money for one finished event: requested by the organizer, or sent by an
- * admin without a request. An admin pays it with a transaction copy or
+ * Money for one event: requested by the organizer once it has ended, or sent
+ * by an admin without a request. An admin pays it with a transaction copy or
  * rejects it with remarks.
+ *
+ * A cancellation asks to call the event off as well. Its request_note is the
+ * reason buyers see, and paying it cancels the event.
  */
-#[Fillable(['organization_id', 'event_id', 'settlement_id', 'payout_account_id', 'requested_by', 'processed_by', 'amount', 'status', 'request_note', 'remarks', 'reference', 'failure_reason', 'paid_at', 'rejected_at'])]
+#[Fillable(['organization_id', 'event_id', 'is_cancellation', 'settlement_id', 'payout_account_id', 'requested_by', 'processed_by', 'amount', 'status', 'request_note', 'remarks', 'reference', 'failure_reason', 'paid_at', 'rejected_at'])]
 class Payout extends Model implements HasMedia
 {
     use HasPublicUlid, InteractsWithMedia;
@@ -36,6 +39,7 @@ class Payout extends Model implements HasMedia
         return [
             'status' => PayoutStatus::class,
             'amount' => 'integer',
+            'is_cancellation' => 'boolean',
             'paid_at' => 'datetime',
             'rejected_at' => 'datetime',
         ];

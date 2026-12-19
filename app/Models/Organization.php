@@ -157,6 +157,14 @@ class Organization extends Model implements HasMedia
     }
 
     /**
+     * Where payouts are sent.
+     */
+    public function defaultPayoutAccount(): ?PayoutAccount
+    {
+        return $this->payoutAccounts()->where('is_default', true)->latest('id')->first();
+    }
+
+    /**
      * @return HasMany<Subscription, $this>
      */
     public function subscriptions(): HasMany

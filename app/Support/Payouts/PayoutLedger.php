@@ -18,7 +18,7 @@ class PayoutLedger
 {
     /**
      * balance: everything owed. held: from events still to come. in_payout:
-     * requested, waiting for an admin. available: the rest.
+     * requested (for a finished or a cancelled event), waiting for an admin. available: the rest.
      *
      * @return array{balance: int, held: int, in_payout: int, available: int}
      */
@@ -29,8 +29,8 @@ class PayoutLedger
         $ended = Event::withTrashed()->whereKey($due->keys())->payable()->pluck('id');
         $requested = $organization->payouts()->open()->whereNotNull('event_id')->pluck('event_id');
 
-        $held = (int) $due->except($ended->all())->sum();
-        $inPayout = (int) $due->only($ended->intersect($requested)->all())->sum();
+        $held = (int) $due->except($ended->merge($requested)->all())->sum();
+        $inPayout = (int) $due->only($requested->all())->sum();
 
         return [
             'balance' => $balance,

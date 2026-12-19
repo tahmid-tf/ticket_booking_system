@@ -44,11 +44,19 @@ class OrganizationPolicy
     }
 
     /**
-     * Creating, editing, publishing and cancelling events, and their seat maps.
+     * Creating, editing and publishing events, and their seat maps.
      */
     public function manageEvents(User $user, Organization $organization): bool
     {
         return $user->hasOrganizationPermission($organization, ManagerPermission::Events);
+    }
+
+    /**
+     * Cancelling an event also asks for its money, so it takes both rights.
+     */
+    public function cancelEvents(User $user, Organization $organization): bool
+    {
+        return $this->manageEvents($user, $organization) && $this->managePayouts($user, $organization);
     }
 
     public function refundOrders(User $user, Organization $organization): bool

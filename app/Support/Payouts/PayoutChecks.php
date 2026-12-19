@@ -5,12 +5,14 @@ namespace App\Support\Payouts;
 use App\Enums\LedgerEntryType;
 use App\Enums\PaymentStatus;
 use App\Enums\RefundStatus;
+use App\Enums\TicketStatus;
 use App\Models\Event;
 use App\Models\LedgerEntry;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\PayoutAccount;
 use App\Models\Refund;
+use App\Models\Ticket;
 use App\Support\Money;
 
 /**
@@ -39,7 +41,10 @@ class PayoutChecks
             ->whereIn('order_id', Order::where('event_id', $event->id)->select('id'))
             ->count();
 
+        $checkedIn = Ticket::where('event_id', $event->id)->where('status', TicketStatus::Used)->count();
+
         return [
+            ...($event->cancellation_requested_at === null ? [] : [$this->check($checkedIn === 0, __('Nobody has checked in'), trans_choice('{1} 1 ticket was already checked in. Ask the organizer if the event took place.|[2,*] :count tickets were already checked in. Ask the organizer if the event took place.', max(1, $checkedIn), ['count' => $checkedIn]))]),
             $this->check($breakdown->addsUp(), __('The calculation adds up'), __('The lines do not add up to the ledger total. Do not pay before this is explained.')),
             $this->check($orderNet === $ledgerNet, __('Every paid order is on the ledger'), __('Orders say :orders, the ledger says :ledger.', ['orders' => Money::format($orderNet), 'ledger' => Money::format($ledgerNet)])),
             $this->check($orderTotal === $received, __('Payments received match the orders'), __('Orders come to :orders, the payment gateways confirmed :received.', ['orders' => Money::format($orderTotal), 'received' => Money::format($received)])),

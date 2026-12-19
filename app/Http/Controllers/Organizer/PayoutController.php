@@ -30,7 +30,7 @@ use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 /**
  * The organizer's payouts: what each finished event earned, requesting the
- * money, and what came of every request.
+ * money, cancellations, and what came of every request.
  */
 class PayoutController extends Controller
 {
@@ -41,19 +41,12 @@ class PayoutController extends Controller
         $organization = $this->organization($request);
         Gate::authorize('managePayouts', $organization);
 
-        $account = $organization->payoutAccounts()->where('is_default', true)->latest('id')->first();
-
         return Inertia::render('organizer/payouts/index', [
             'summary' => [
                 ...$this->ledger->summary($organization),
                 'paid' => (int) $organization->payouts()->where('status', PayoutStatus::Paid)->sum('amount'),
             ],
-            'account' => $account ? [
-                'type' => $account->type->value,
-                'account_name' => $account->account_name,
-                'label' => $account->fullLabel(),
-                'details' => $account->describe(),
-            ] : null,
+            'account' => $organization->defaultPayoutAccount()?->present(),
             'accountNameSuggestion' => $organization->legal_name ?? $organization->name,
             'isVerified' => $organization->isVerified(),
             'events' => EventPayouts::events()
@@ -75,7 +68,7 @@ class PayoutController extends Controller
         Gate::authorize('managePayouts', $organization);
 
         $validated = $request->validate(['note' => ['nullable', 'string', 'max:1000']]);
-        $account = $organization->payoutAccounts()->where('is_default', true)->latest('id')->first();
+        $account = $organization->defaultPayoutAccount();
 
         if ($account === null) {
             throw ValidationException::withMessages(['payout' => __('Add a payout account first, so we know where to send the money.')]);
@@ -173,6 +166,7 @@ class PayoutController extends Controller
             'title' => $event->title,
             'ended_at' => ($event->ends_at ?? $event->starts_at)->toIso8601String(),
             'state' => $state->value,
+            'owed_to_buyers' => in_array($state, [EventPayoutState::CancellationRequested, EventPayoutState::Cancelled], true) ? $this->payouts->owedToBuyers($event) : 0,
             'can_request' => in_array($state, [EventPayoutState::NotRequested, EventPayoutState::Rejected], true) && $event->isPayable() && $breakdown->payable() > 0,
             // Settled events have nothing new to work out; their statement has the figures.
             'breakdown' => $breakdown->lastEntryId > 0 ? [
@@ -183,6 +177,7 @@ class PayoutController extends Controller
                 'ulid' => $payout->ulid,
                 'amount' => $payout->amount,
                 'status' => $payout->status->value,
+                'is_cancellation' => $payout->is_cancellation,
                 'account' => $payout->account?->fullLabel(),
                 'requested' => $payout->requested_by !== null,
                 'created_at' => $payout->created_at->toIso8601String(),

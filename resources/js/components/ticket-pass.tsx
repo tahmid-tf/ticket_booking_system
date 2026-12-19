@@ -16,6 +16,7 @@ export interface TicketPassData {
     code: string | null;
     short_code: string | null;
     status: 'valid' | 'used' | 'void' | 'transferred';
+    event_cancelled: boolean;
     event_slug: string;
     event_title: string;
     starts_at: string;
@@ -144,7 +145,9 @@ export function TicketPass({ ticket }: { ticket: TicketPassData }) {
     const isLive = isRotating || (ticket.code !== null && ticket.short_code !== null);
     const [enlarged, setEnlarged] = useState(false);
     const statusBadge =
-        ticket.status === 'used' ? (
+        ticket.event_cancelled ? (
+            <Badge className="bg-white/95 text-destructive">{t('Event cancelled')}</Badge>
+        ) : ticket.status === 'used' ? (
             <Badge className="bg-white/95 text-emerald-700">{t('Checked in')}</Badge>
         ) : ticket.status === 'valid' ? (
             <Badge className="bg-white/20 text-white">{ticket.is_past ? t('Not used') : t('Ready to scan')}</Badge>
@@ -213,7 +216,7 @@ export function TicketPass({ ticket }: { ticket: TicketPassData }) {
                     </>
                 ) : (
                     <p className="rounded-2xl bg-muted p-6 text-center text-sm font-medium text-muted-foreground">
-                        {ticket.status === 'transferred' ? t('This ticket was transferred and no longer works.') : t('This ticket is no longer valid.')}
+                        {ticket.event_cancelled ? t('This event has been cancelled, so this ticket no longer works.') : ticket.status === 'transferred' ? t('This ticket was transferred and no longer works.') : t('This ticket is no longer valid.')}
                     </p>
                 )}
             </div>

@@ -1,15 +1,13 @@
-import { Head, Link, router, useForm, usePage, useRemember } from '@inertiajs/react';
+import { Head, Link, router, useRemember } from '@inertiajs/react';
 import { CalendarDays, Copy, MoreHorizontal, Pencil, Plus, ScanLine, Trash2, XCircle } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { EventCardCover, EventPlace, PriceTag } from '@/components/event-card';
 import { FrozenBadge } from '@/components/organizer/scanner-accounts';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { Field, Input, NativeSelect } from '@/components/ui/input';
+import { Input, NativeSelect } from '@/components/ui/input';
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '@/components/ui/menu';
-import { Dialog, DialogContent } from '@/components/ui/overlay';
 import { Badge, Card, EmptyState } from '@/components/ui/primitives';
 import { useTrans } from '@/hooks/use-trans';
-import type { SharedProps } from '@/types';
 import OrganizerLayout from '@/layouts/organizer-layout';
 import { formatDateRange } from '@/lib/dates';
 import type { EventCardData } from '@/lib/discovery';
@@ -21,6 +19,9 @@ interface EventRow extends EventCardData {
     capacity: number;
     sold: number;
     review_notes: string | null;
+    can_cancel: boolean;
+    /** Waiting for an admin to confirm or reject the cancellation. */
+    cancellation_requested: boolean;
     can_delete: boolean;
     scanners: { id: number; name: string; frozen: boolean }[];
 }
@@ -36,44 +37,11 @@ function matches(event: EventRow, filters: typeof NO_FILTERS): boolean {
     return text.includes(filters.search.trim().toLowerCase()) && (filters.status === '' || event.status === filters.status) && (filters.when === '' || (filters.when === 'past') === isPast);
 }
 
-function CancelDialog({ event, onClose }: { event: EventRow | null; onClose: () => void }) {
-    const { t } = useTrans();
-    const form = useForm({ reason: '' });
-
-    const submit = () => {
-        if (event) {
-            form.post(route('organizer.events.cancel', event.ulid), { onSuccess: () => { form.reset(); onClose(); } });
-        }
-    };
-
-    return (
-        <Dialog open={event !== null} onOpenChange={(open) => !open && onClose()}>
-            <DialogContent title={t('Cancel :title?', { title: event?.title ?? '' })} description={t('Sales stop now and every ticket holder is refunded in full, including fees. This cannot be undone.')} className="max-w-lg">
-                <div className="grid gap-4">
-                    <Field label={t('Reason (sent to ticket holders)')} htmlFor="cancel-reason" error={form.errors.reason}>
-                        <textarea id="cancel-reason" rows={4} value={form.data.reason} onChange={(e) => form.setData('reason', e.target.value)} className="w-full rounded-lg border border-input bg-background p-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25" />
-                    </Field>
-                    <div className="flex justify-end gap-2">
-                        <Button type="button" variant="outline" onClick={onClose}>
-                            {t('Keep the event')}
-                        </Button>
-                        <Button type="button" variant="destructive" onClick={submit} disabled={form.processing || form.data.reason.trim().length < 10}>
-                            {t('Cancel event and refund')}
-                        </Button>
-                    </div>
-                </div>
-            </DialogContent>
-        </Dialog>
-    );
-}
-
 export default function EventsIndex({ events, canManage }: { events: EventRow[]; canManage: boolean }) {
     const { t, locale } = useTrans();
     const [filters, setFilters] = useRemember(NO_FILTERS, 'organizer-events-filters');
     const visible = events.filter((event) => matches(event, filters));
     const statuses = (Object.keys(STATUS_LABEL) as EventStatus[]).filter((status) => events.some((event) => event.status === status));
-    const [cancelling, setCancelling] = useState<EventRow | null>(null);
-    const canCancel = usePage<SharedProps>().props.refunds_enabled;
 
     const remove = (event: EventRow) => {
         if (window.confirm(t('Delete the draft :title?', { title: event.title }))) {
@@ -129,14 +97,13 @@ export default function EventsIndex({ events, canManage }: { events: EventRow[];
             {visible.length > 0 && (
                 <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] gap-4">
                     {visible.map((event) => {
-                        const live = event.status === 'published' || event.status === 'in_review';
                         const percent = event.capacity > 0 ? Math.round((event.sold / event.capacity) * 100) : 0;
 
                         return (
                             <Card key={event.ulid} className="group relative flex flex-col overflow-hidden rounded-2xl transition-shadow focus-within:ring-2 focus-within:ring-ring hover:shadow-lg">
                                 <EventCardCover event={event}>
                                     <span className="flex rounded-full bg-background/95 shadow-sm">
-                                        <Badge variant={STATUS_BADGE[event.status]}>{t(STATUS_LABEL[event.status])}</Badge>
+                                        {event.cancellation_requested ? <Badge variant="warning">{t('Cancellation under review')}</Badge> : <Badge variant={STATUS_BADGE[event.status]}>{t(STATUS_LABEL[event.status])}</Badge>}
                                     </span>
                                 </EventCardCover>
                                 <div className="flex flex-1 flex-col gap-1.5 p-4">
@@ -173,7 +140,7 @@ export default function EventsIndex({ events, canManage }: { events: EventRow[];
                                                     <MoreHorizontal />
                                                 </MenuTrigger>
                                                 <MenuContent>
-                                                    {event.status !== 'cancelled' && event.status !== 'ended' && (
+                                                    {event.status !== 'cancelled' && event.status !== 'ended' && !event.cancellation_requested && (
                                                         <MenuItem onSelect={() => router.visit(route('organizer.events.edit', [event.ulid, 'basics']))}>
                                                             <Pencil /> {t('Edit')}
                                                         </MenuItem>
@@ -181,8 +148,8 @@ export default function EventsIndex({ events, canManage }: { events: EventRow[];
                                                     <MenuItem onSelect={() => router.post(route('organizer.events.duplicate', event.ulid))}>
                                                         <Copy /> {t('Duplicate')}
                                                     </MenuItem>
-                                                    {live && canCancel && (
-                                                        <MenuItem onSelect={() => setCancelling(event)} className="text-destructive">
+                                                    {event.can_cancel && (
+                                                        <MenuItem onSelect={() => router.visit(route('organizer.events.cancellation', event.ulid))} className="text-destructive">
                                                             <XCircle /> {t('Cancel event')}
                                                         </MenuItem>
                                                     )}
@@ -201,7 +168,6 @@ export default function EventsIndex({ events, canManage }: { events: EventRow[];
                     })}
                 </div>
             )}
-            <CancelDialog event={cancelling} onClose={() => setCancelling(null)} />
         </>
     );
 }

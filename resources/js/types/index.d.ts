@@ -40,7 +40,6 @@ export interface SharedProps {
     realtime: boolean;
     show_pricing: boolean;
     /** Refunds (by hand and when an event is cancelled) are switched on. */
-    refunds_enabled: boolean;
     locale: Locale;
     locales: Record<Locale, string>;
     translations: Record<string, string>;
