@@ -2,119 +2,92 @@
 
 namespace App\Http\Controllers\Organizer;
 
+use App\Enums\EventPayoutState;
 use App\Enums\PayoutAccountType;
+use App\Enums\PayoutStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Organizer\StorePayoutAccountRequest;
-use App\Models\LedgerEntry;
+use App\Models\Event;
 use App\Models\Organization;
 use App\Models\Payout;
-use App\Models\PayoutAccount;
 use App\Models\Settlement;
-use App\Support\Money;
+use App\Support\Payouts\EventPayouts;
+use App\Support\Payouts\PayoutCalculator;
 use App\Support\Payouts\PayoutException;
 use App\Support\Payouts\PayoutLedger;
+use App\Support\Payouts\PayoutWorking;
 use App\Support\Payouts\SettlementStatement;
 use App\Support\PhoneNumber;
-use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Traits\Localizable;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 /**
- * The organizer's payout centre: balance, settlements, payouts and the ledger.
+ * The organizer's payouts: what each finished event earned, requesting the
+ * money, and what came of every request.
  */
 class PayoutController extends Controller
 {
-    use Localizable;
-
-    public function __construct(private PayoutLedger $ledger) {}
+    public function __construct(private PayoutLedger $ledger, private PayoutCalculator $calculator, private EventPayouts $payouts) {}
 
     public function index(Request $request): Response
     {
         $organization = $this->organization($request);
         Gate::authorize('managePayouts', $organization);
 
-        $plan = $organization->currentPlan();
-        $defaultAccount = $organization->payoutAccounts()->where('is_default', true)->latest('id')->first();
+        $account = $organization->payoutAccounts()->where('is_default', true)->latest('id')->first();
 
         return Inertia::render('organizer/payouts/index', [
-            'summary' => $this->ledger->summary($organization),
-            'schedule' => [
-                'delay_days' => $plan?->payout_delay_days ?? 5,
-                'weekly' => $this->ledger->paysWeekly($organization),
-                'reserve_percent' => PayoutLedger::RESERVE_BPS / 100,
-                'minimum' => PayoutLedger::MINIMUM_PAYOUT,
+            'summary' => [
+                ...$this->ledger->summary($organization),
+                'paid' => (int) $organization->payouts()->where('status', PayoutStatus::Paid)->sum('amount'),
             ],
-            'accounts' => $organization->payoutAccounts()->whereNotNull('verified_at')->orderByDesc('is_default')->get()->map(fn (PayoutAccount $account) => [
-                'id' => $account->id,
-                'label' => trim($account->account_name.' · '.$account->display_hint, ' ·'),
-            ]),
-            'defaultAccount' => $defaultAccount ? [
-                'type' => $defaultAccount->type->value,
-                'account_name' => $defaultAccount->account_name,
-                'display_hint' => $defaultAccount->display_hint,
-                'verified' => $defaultAccount->verified_at !== null,
+            'account' => $account ? [
+                'type' => $account->type->value,
+                'account_name' => $account->account_name,
+                'label' => $account->fullLabel(),
+                'details' => $account->describe(),
             ] : null,
             'accountNameSuggestion' => $organization->legal_name ?? $organization->name,
-            'hasOpenRequest' => $organization->payouts()->whereNull('settlement_id')->whereIn('status', ['pending', 'processing'])->exists(),
-            'settlements' => $organization->settlements()->with('event:id,title')->latest('id')->limit(50)->get()->map(fn (Settlement $settlement) => [
-                'ulid' => $settlement->ulid,
-                'event' => $settlement->event?->title,
-                'period_end' => $settlement->period_end->toIso8601String(),
-                'gross' => $settlement->gross,
-                'deductions' => $settlement->gross - $settlement->net,
-                'net' => $settlement->net,
-                'status' => $settlement->status->value,
-            ]),
-            'payouts' => $organization->payouts()->with('account')->latest('id')->limit(50)->get()->map(fn (Payout $payout) => [
-                'ulid' => $payout->ulid,
-                'amount' => $payout->amount,
-                'account' => $payout->account?->display_hint ?? $payout->account?->account_name,
-                'status' => $payout->status->value,
-                'reference' => $payout->reference,
-                'failure_reason' => $payout->failure_reason,
-                'requested' => $payout->settlement_id === null,
-                'created_at' => $payout->created_at->toIso8601String(),
-                'paid_at' => $payout->paid_at?->toIso8601String(),
-            ]),
-            'ledger' => $organization->ledgerEntries()->with('event:id,title')->latest('id')->limit(30)->get()->map(fn (LedgerEntry $entry) => [
-                'id' => $entry->id,
-                'type' => $entry->type->value,
-                'description' => $entry->description ?? $entry->event?->title,
-                'amount' => $entry->amount,
-                'balance_after' => $entry->balance_after,
-                'created_at' => $entry->created_at->toIso8601String(),
-            ]),
+            'isVerified' => $organization->isVerified(),
+            'events' => EventPayouts::events()
+                ->where('organization_id', $organization->id)
+                ->with(['latestPayout', 'payouts' => fn ($query) => $query->with(['account', 'media', 'settlement:id,ulid'])->latest('id')])
+                ->orderByRaw('coalesce(ends_at, starts_at) desc')
+                ->paginate(15)
+                ->through(fn (Event $event) => $this->presentEvent($event->setRelation('organization', $organization))),
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    /**
+     * Ask for one finished event's money.
+     */
+    public function store(Request $request, Event $event): RedirectResponse
     {
         $organization = $this->organization($request);
+        abort_unless($event->organization_id === $organization->id, 404);
         Gate::authorize('managePayouts', $organization);
 
-        $validated = $request->validate([
-            'payout_account_id' => ['required', 'integer'],
-            'amount' => ['required', 'decimal:0,2', 'min:1'],
-        ]);
+        $validated = $request->validate(['note' => ['nullable', 'string', 'max:1000']]);
+        $account = $organization->payoutAccounts()->where('is_default', true)->latest('id')->first();
 
-        $account = $organization->payoutAccounts()->findOrFail($validated['payout_account_id']);
-
-        try {
-            $payout = $this->ledger->request($organization, $account, Money::fromTaka((string) $validated['amount']), $request->user());
-        } catch (PayoutException $exception) {
-            throw ValidationException::withMessages(['amount' => $exception->getMessage()]);
+        if ($account === null) {
+            throw ValidationException::withMessages(['payout' => __('Add a payout account first, so we know where to send the money.')]);
         }
 
-        activity('payouts')->causedBy($request->user())->performedOn($payout)->log('payout_requested');
+        try {
+            $this->payouts->request($event, $account, $request->user(), $validated['note'] ?? null);
+        } catch (PayoutException $exception) {
+            throw ValidationException::withMessages(['payout' => $exception->getMessage()]);
+        }
 
-        return back()->with('success', __('Payout requested. Our finance team usually sends it within one working day.'));
+        return back()->with('success', __('Payout requested. We will review it and let you know.'));
     }
 
     /**
@@ -131,42 +104,96 @@ class PayoutController extends Controller
         } else {
             $wallet = PhoneNumber::normalize($request->string('wallet_number'));
             $details = ['wallet_number' => $wallet];
-            $hint = ucfirst($type->value).' ••'.substr($wallet, -3);
+            $hint = ($type === PayoutAccountType::Bkash ? 'bKash' : 'Nagad').' ••'.substr($wallet, -3);
         }
 
         DB::transaction(function () use ($organization, $request, $type, $details, $hint) {
             $organization->payoutAccounts()->where('is_default', true)->update(['is_default' => false]);
-            $organization->payoutAccounts()->create([
+            $account = $organization->payoutAccounts()->create([
                 'type' => $type,
                 'account_name' => $request->string('account_name'),
                 'details' => $details,
                 'display_hint' => $hint,
                 'is_default' => true,
             ]);
+
+            // A request still waiting is paid to the new account, never to the one just replaced.
+            $organization->payouts()->open()->update(['payout_account_id' => $account->id]);
         });
 
         activity('organizer')->causedBy($request->user())->performedOn($organization)
             ->withProperties(['account' => $hint])->log('payout_account_added');
 
-        return back()->with('success', __('Payout account saved. We check it before the first payout.'));
+        return back()->with('success', __('Payout account saved.'));
     }
 
-    public function statement(Request $request, Settlement $settlement): HttpResponse
+    /**
+     * The transaction copy an admin attached to a payout.
+     */
+    public function proof(Request $request, Payout $payout): SymfonyResponse
+    {
+        $organization = $this->organization($request);
+        abort_unless($payout->organization_id === $organization->id, 404);
+        Gate::authorize('managePayouts', $organization);
+        abort_if(($proof = $payout->proof()) === null, 404);
+
+        return $proof->toInlineResponse($request);
+    }
+
+    /**
+     * How a finished event's payout is worked out, as a PDF.
+     */
+    public function calculation(Request $request, string $event, SettlementStatement $statement): HttpResponse
+    {
+        $organization = $this->organization($request);
+        Gate::authorize('managePayouts', $organization);
+
+        return $statement->downloadCalculation(EventPayouts::events()->where('organization_id', $organization->id)->where('ulid', $event)->firstOrFail());
+    }
+
+    public function statement(Request $request, Settlement $settlement, SettlementStatement $statement): HttpResponse
     {
         $organization = $this->organization($request);
         abort_unless($settlement->organization_id === $organization->id, 404);
         Gate::authorize('managePayouts', $organization);
 
-        $settlement->loadMissing(['organization', 'event', 'payouts']);
-        $statement = SettlementStatement::for($settlement);
+        return $statement->download($settlement);
+    }
 
-        // Statements are issued in English (the PDF font has no Bangla glyphs).
-        $pdf = $this->withLocale('en', fn () => Pdf::loadView('invoices.settlement', ['settlement' => $settlement, 'statement' => $statement])->output());
+    /**
+     * @return array<string, mixed>
+     */
+    private function presentEvent(Event $event): array
+    {
+        $breakdown = $this->calculator->forEvent($event);
+        $state = $this->payouts->state($event, $breakdown);
 
-        return response($pdf, 200, [
-            'Content-Type' => 'application/pdf',
-            'Content-Disposition' => 'attachment; filename="'.$statement['number'].'.pdf"',
-        ]);
+        return [
+            'ulid' => $event->ulid,
+            'title' => $event->title,
+            'ended_at' => ($event->ends_at ?? $event->starts_at)->toIso8601String(),
+            'state' => $state->value,
+            'can_request' => in_array($state, [EventPayoutState::NotRequested, EventPayoutState::Rejected], true) && $event->isPayable() && $breakdown->payable() > 0,
+            // Settled events have nothing new to work out; their statement has the figures.
+            'breakdown' => $breakdown->lastEntryId > 0 ? [
+                'payable' => $breakdown->payable(),
+                'sections' => (new PayoutWorking)->sections($breakdown, forOrganizer: true),
+            ] : null,
+            'payouts' => $event->payouts->map(fn (Payout $payout) => [
+                'ulid' => $payout->ulid,
+                'amount' => $payout->amount,
+                'status' => $payout->status->value,
+                'account' => $payout->account?->fullLabel(),
+                'requested' => $payout->requested_by !== null,
+                'created_at' => $payout->created_at->toIso8601String(),
+                'answered_at' => ($payout->paid_at ?? $payout->rejected_at)?->toIso8601String(),
+                'note' => $payout->request_note,
+                'reference' => $payout->reference,
+                'remarks' => $payout->remarks,
+                'has_proof' => $payout->proof() !== null,
+                'settlement' => $payout->settlement?->ulid,
+            ])->values(),
+        ];
     }
 
     private function organization(Request $request): Organization

@@ -2,138 +2,161 @@
 
 namespace App\Filament\Resources\Payouts;
 
-use App\Enums\PayoutStatus;
+use App\Enums\EventPayoutState;
 use App\Filament\Concerns\RestrictedToFinanceAdmins;
-use App\Filament\Concerns\TranslatesModelLabels;
 use App\Filament\Resources\Payouts\Pages\ListPayouts;
-use App\Filament\Support\BillingFields;
-use App\Models\Payout;
-use App\Support\Audit\AuditTrail;
+use App\Filament\Resources\Payouts\Pages\ViewPayout;
+use App\Models\Event;
 use App\Support\Money;
-use App\Support\Payouts\PayoutException;
-use App\Support\Payouts\PayoutLedger;
+use App\Support\Payouts\EventPayouts;
+use App\Support\Payouts\PayoutBreakdown;
+use App\Support\Payouts\PayoutCalculator;
 use BackedEnum;
-use Filament\Actions\Action;
-use Filament\Forms\Components\Textarea;
-use Filament\Forms\Components\TextInput;
-use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
+use Filament\Support\Enums\FontWeight;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Auth\Access\Response;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use UnitEnum;
+use WeakMap;
 
 /**
- * Payouts waiting to be sent. Finance transfers the money by bank or bKash,
- * then records the transaction reference here, which books it on the ledger.
+ * Payouts by finished event: requests to review, and events that ended
+ * without one. Opening an event shows the full calculation to check before
+ * paying or rejecting.
  */
 class PayoutResource extends Resource
 {
     use RestrictedToFinanceAdmins {
         canAccess as financeCanAccess;
     }
-    use TranslatesModelLabels;
 
-    /**
-     * Hidden until the admin money pages are switched on (features.admin_money).
-     */
-    public static function canAccess(): bool
-    {
-        return config('features.admin_money') && static::financeCanAccess();
-    }
+    protected static ?string $model = Event::class;
 
-    protected static ?string $model = Payout::class;
+    protected static ?string $slug = 'payouts';
 
     protected static ?int $navigationSort = 1;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedBanknotes;
 
+    /** @var WeakMap<Event, PayoutBreakdown>|null */
+    private static ?WeakMap $breakdowns = null;
+
+    /**
+     * Hidden while payouts are switched off (features.organizer_payouts).
+     */
+    public static function canAccess(): bool
+    {
+        return config('features.organizer_payouts') && static::financeCanAccess();
+    }
+
+    /**
+     * Finance staff review payouts without being event reviewers, so the event
+     * policy does not apply here. Nothing about the event can be changed.
+     */
+    public static function getAuthorizationResponse(string|UnitEnum $action, ?Model $record = null): Response
+    {
+        return in_array($action, ['viewAny', 'view'], true) && static::canAccess() ? Response::allow() : Response::deny();
+    }
+
     public static function getNavigationLabel(): string
     {
-        return __('Payouts to send');
+        return __('Payouts');
+    }
+
+    public static function getModelLabel(): string
+    {
+        return __('payout');
+    }
+
+    public static function getPluralModelLabel(): string
+    {
+        return __('Payouts');
     }
 
     public static function getNavigationBadge(): ?string
     {
-        $open = Payout::whereIn('status', [PayoutStatus::Pending, PayoutStatus::Processing])->count();
+        $requests = EventPayouts::events(EventPayoutState::Requested)->count();
 
-        return $open > 0 ? (string) $open : null;
+        return $requests > 0 ? (string) $requests : null;
+    }
+
+    public static function getNavigationBadgeTooltip(): ?string
+    {
+        return __('Requests to review');
+    }
+
+    /**
+     * @return Builder<Event>
+     */
+    public static function getEloquentQuery(): Builder
+    {
+        return EventPayouts::events();
     }
 
     public static function table(Table $table): Table
     {
         return $table
-            ->defaultSort('id', 'desc')
-            ->modifyQueryUsing(fn ($query) => $query->with(['organization', 'account', 'settlement.event']))
+            ->modifyQueryUsing(fn (Builder $query) => $query->with(['organization', 'latestPayout', 'payouts'])->orderByRaw('coalesce(events.ends_at, events.starts_at) desc'))
+            ->recordUrl(fn (Event $record) => static::getUrl('view', ['record' => $record]))
             ->columns([
-                TextColumn::make('organization.name')->label(__('Organizer'))->searchable(),
-                TextColumn::make('settlement.event.title')->label(__('Settlement for'))->placeholder(__('Requested by organizer'))->wrap(),
-                BillingFields::moneyColumn('amount'),
-                TextColumn::make('account.type')->label(__('Method'))->badge(),
-                TextColumn::make('account.display_hint')->label(__('Account')),
-                TextColumn::make('settlement.status')->label(__('Settlement'))->badge()->placeholder('—'),
-                TextColumn::make('status')->badge()->sortable(),
-                TextColumn::make('reference')->placeholder('—')->toggleable(),
-                TextColumn::make('created_at')->label(__('Created'))->since()->sortable(),
+                TextColumn::make('title')
+                    ->label(__('Event'))
+                    ->description(fn (Event $record) => $record->organization?->name)
+                    ->weight(FontWeight::SemiBold)
+                    ->searchable(query: fn (Builder $query, string $search) => $query->where(fn (Builder $query) => $query
+                        ->where('events.title', 'like', "%{$search}%")
+                        ->orWhereHas('organization', fn (Builder $organization) => $organization->where('name', 'like', "%{$search}%"))))
+                    ->wrap(),
+                TextColumn::make('ended')
+                    ->label(__('Ended'))
+                    ->state(fn (Event $record) => $record->ends_at ?? $record->starts_at)
+                    ->dateTime('j M Y', config('brand.display_timezone'))
+                    ->description(fn (Event $record) => ($record->ends_at ?? $record->starts_at)?->diffForHumans()),
+                TextColumn::make('state')
+                    ->label(__('Status'))
+                    ->state(fn (Event $record) => app(EventPayouts::class)->state($record, self::breakdown($record)))
+                    ->badge(),
+                TextColumn::make('requested')
+                    ->label(__('Requested'))
+                    ->state(fn (Event $record) => $record->latestPayout?->requested_by === null ? null : $record->latestPayout->created_at)
+                    ->since()
+                    ->placeholder('—'),
+                TextColumn::make('paid')
+                    ->label(__('Paid'))
+                    ->state(fn (Event $record) => (int) $record->payouts->whereNotNull('paid_at')->sum('amount'))
+                    ->formatStateUsing(fn (int $state) => $state === 0 ? '—' : Money::format($state))
+                    ->alignEnd(),
+                TextColumn::make('due')
+                    ->label(__('To pay'))
+                    ->state(fn (Event $record) => self::breakdown($record)->net > 0 ? max(0, self::breakdown($record)->payable()) : 0)
+                    ->formatStateUsing(fn (int $state) => $state === 0 ? '—' : Money::format($state))
+                    ->weight(FontWeight::Bold)
+                    ->alignEnd(),
             ])
-            ->filters([
-                SelectFilter::make('status')->options(PayoutStatus::class)->default(PayoutStatus::Pending->value),
-            ])
-            ->recordActions([
-                Action::make('details')
-                    ->label(__('Account details'))
-                    ->icon('heroicon-o-eye')
-                    ->modalSubmitAction(false)
-                    ->modalContent(function (Payout $record) {
-                        // Bank and wallet numbers are sensitive: record who looked.
-                        activity('payouts')->causedBy(auth()->user())->performedOn($record)->log('payout_account_viewed');
-
-                        return view('filament.payout-account', ['payout' => $record]);
-                    })
-                    ->visible(fn (Payout $record) => $record->isOpen()),
-                Action::make('paid')
-                    ->label(__('Mark paid'))
-                    ->icon('heroicon-o-check-circle')
-                    ->color('success')
-                    ->schema([TextInput::make('reference')->label(__('Bank or bKash transaction reference'))->required()->maxLength(120)])
-                    ->visible(fn (Payout $record) => $record->isOpen())
-                    ->action(function (Payout $record, array $data, Action $action) {
-                        try {
-                            app(PayoutLedger::class)->markPaid($record, $data['reference'], auth()->user());
-                        } catch (PayoutException $exception) {
-                            Notification::make()->title($exception->getMessage())->danger()->send();
-                            $action->halt();
-                        }
-
-                        activity('payouts')->causedBy(auth()->user())->performedOn($record)->withProperties(['reference' => $data['reference']])->log('payout_paid');
-                        AuditTrail::record($record->organization, auth()->user(), 'admin.payout.paid', $record, ['amount' => Money::format($record->amount), 'reference' => $data['reference']], byAdmin: true);
-                        Notification::make()->title(__('Payout recorded.'))->success()->send();
-                    }),
-                Action::make('failed')
-                    ->label(__('Mark failed'))
-                    ->icon('heroicon-o-x-circle')
-                    ->color('danger')
-                    ->schema([Textarea::make('reason')->label(__('What went wrong (shown to the organizer)'))->required()->maxLength(500)])
-                    ->visible(fn (Payout $record) => $record->isOpen())
-                    ->action(function (Payout $record, array $data) {
-                        app(PayoutLedger::class)->markFailed($record, $data['reason'], auth()->user());
-                        activity('payouts')->causedBy(auth()->user())->performedOn($record)->withProperties(['reason' => $data['reason']])->log('payout_failed');
-                        AuditTrail::record($record->organization, auth()->user(), 'admin.payout.failed', $record, ['amount' => Money::format($record->amount), 'reason' => $data['reason']], byAdmin: true);
-
-                        Notification::make()->title(__('Payout marked as failed. The money is available to the organizer again.'))->warning()->send();
-                    }),
-            ]);
+            ->emptyStateIcon(Heroicon::OutlinedBanknotes)
+            ->emptyStateHeading(__('Nothing here'))
+            ->emptyStateDescription(__('Finished events with ticket sales appear on this page.'));
     }
 
-    public static function canCreate(): bool
+    /**
+     * A row reads its figures in several columns; work them out once.
+     */
+    private static function breakdown(Event $event): PayoutBreakdown
     {
-        return false;
+        self::$breakdowns ??= new WeakMap;
+
+        return self::$breakdowns[$event] ??= app(PayoutCalculator::class)->forEvent($event);
     }
 
     public static function getPages(): array
     {
         return [
             'index' => ListPayouts::route('/'),
+            'view' => ViewPayout::route('/{record}'),
         ];
     }
 }

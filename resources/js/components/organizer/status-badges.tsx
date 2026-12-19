@@ -62,6 +62,7 @@ export function MoneyStatusBadge({ status }: { status: string }) {
         refunded: [t('Refunded'), 'secondary'],
         cancelled: [t('Cancelled'), 'secondary'],
         failed: [t('Failed'), 'destructive'],
+        rejected: [t('Rejected'), 'destructive'],
         queued: [t('Sending'), 'warning'],
         sent: [t('Sent'), 'success'],
     };

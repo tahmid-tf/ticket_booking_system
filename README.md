@@ -98,7 +98,7 @@ composer dev
 
 Open <http://localhost:8000>.
 
-In a second terminal, run the scheduler. It releases expired ticket holds every minute, reconciles payments, ends finished events and creates settlements:
+In a second terminal, run the scheduler. It releases expired ticket holds every minute, reconciles payments and ends finished events:
 
 ```bash
 php artisan schedule:work
@@ -150,7 +150,6 @@ Created by the seeder in the `local` environment only. Every demo password is `p
 | `holds:release` | every minute | Frees tickets and seats from checkouts that ran out of time |
 | `payments:reconcile` | every 5 minutes | Re-checks unfinished payments for buyers who never returned from the gateway |
 | `events:mark-ended` | every 15 minutes | Marks finished events as ended |
-| `settlements:create` | hourly | Settles events whose payout delay has passed and queues payouts for approval |
 | `billing:renew-subscriptions` | hourly | Renews organizer plans and handles the grace period |
 | `waiting-rooms:prune` | daily | Removes old waiting room entries |
 | `horizon:snapshot` | every 5 minutes | Horizon metrics (only when the queue runs on Redis) |
@@ -179,14 +178,14 @@ Everything is configured through `.env`. `.env.example` lists every variable for
 
 ### Feature switches
 
-Some finished parts of the product are switched off until they are ready to launch (`config/features.php`). A switched-off feature is hidden from menus and its pages and actions return *not found*. All default to `false`.
+Some finished parts of the product are switched off until they are ready to launch (`config/features.php`). A switched-off feature is hidden from menus and its pages and actions return *not found*. All default to `false`, except payouts.
 
 | Variable | Turns on |
 |---|---|
 | `FEATURE_REFUNDS` | Organizer refunds (the Refund button on an order and the *Refunds* manager permission) and cancelling a live event, which refunds every buyer |
-| `FEATURE_ADMIN_MONEY` | *Payouts to send* and *Refunds to send* in the admin panel |
+| `FEATURE_ADMIN_MONEY` | *Refunds to send* in the admin panel |
 | `FEATURE_ADMIN_EVENT_CANCEL` | *Cancel event* in the admin event review (also needs `FEATURE_REFUNDS`) |
-| `FEATURE_ORGANIZER_PAYOUTS` | The organizer Payouts page |
+| `FEATURE_ORGANIZER_PAYOUTS` | Payouts: the organizer Payouts page and the admin review page (on by default) |
 | `FEATURE_ORGANIZER_BILLING` | The organizer Billing page and plans |
 | `FEATURE_PUBLIC_PRICING` | The public pricing page and fee calculator |
 | `FEATURE_GATES` | Entry gates on the check-in pages |
@@ -212,7 +211,7 @@ Some finished parts of the product are switched off until they are ready to laun
 3. **Event wizard** (four steps, autosaved): basics → when and where (write the address, pick a saved place or paste a Google Maps link) → seats and prices (VIP, normal and any other type) → review and publish. Verified organizers publish straight away; others go to admin review.
 4. **Sell:** buyers check out; tickets go out by email, SMS and wallet pass. Organizers can also add **custom entries** — free tickets for guests and sponsors, issued in batches with a remark and who added them, kept out of the sales figures.
 5. **Event day:** staff check people in at `/organizer/check-in` by camera or ticket number; check-ins stop once the event ends, and every scan is kept in *Check-in history* with who scanned it.
-6. **Get paid:** after the payout delay a settlement is created hourly. The organizer Payouts page and the admin *Payouts to send* page are behind feature switches until payouts launch.
+6. **Get paid:** once the event has ended, the owner or finance member requests its payout on the *Payouts* page. In the admin panel, *Payouts* shows the request with the full calculation and checks. The admin sends the money and records it with the transaction copy (PDF or photo), or rejects the request with remarks; the organizer is told by email either way. Events that ended without a request are listed too, and can be paid directly.
 
 ### Organizer team
 
@@ -280,7 +279,7 @@ Printable PDF tickets (QR + Code128), ticket emails with the PDF attached and SM
 The scanner app at `/scan`: register a device, pick event and gate, download the ticket list and scan without signal by camera, handheld scanner or manual entry, with full-screen green/red/amber results, sound and vibration. Device tokens, delta sync and a server referee where the earliest valid scan wins. Organizer check-in dashboard with gates, device management and a live entry-rate chart.
 
 ### Phase 10 — Organizer back office and payouts · `a419b21`
-Sales dashboard and charts, orders with full fee breakdowns and refunds, attendee list with CSV export and email/SMS messaging (with a cost preview), promo code reports, and the payout centre: balances, per-event settlements, payout requests, statements and VAT invoice PDFs. Settlements are created hourly and approved by finance in the admin panel.
+Sales dashboard and charts, orders with full fee breakdowns and refunds, attendee list with CSV export and email/SMS messaging (with a cost preview), promo code reports, and the payout centre: balances, per-event settlements, payout requests, statements and VAT invoice PDFs. (Payouts were later changed to one reviewed request per finished event.)
 
 ### Phase 11 — Platform administration · `10301ad`
 Staff accounts and roles, logged and restricted sign-in as an organizer, event moderation, finance workflows for settlements, payouts and refunds (each money action needs a reason and is audited), platform metrics, payment, webhook, email and SMS logs, an activity log viewer, editable site pages and home page announcements.

@@ -83,7 +83,6 @@ Runs every minute (`schedule:run`). What it does (`routes/console.php`):
 | `holds:release` | every minute | Frees seats and tickets from abandoned checkouts. |
 | `payments:reconcile` | every 5 minutes | Confirms payments whose buyer never returned from the gateway. |
 | `events:mark-ended` | every 15 minutes | Hides past events. |
-| `settlements:create` | hourly | Creates settlements after each event's payout delay. |
 | `billing:renew-subscriptions` | hourly | Renews organizer plans and issues invoices. |
 | `waiting-rooms:prune` | daily | Deletes old queue entries. |
 | `horizon:snapshot` | every 5 minutes | Horizon metrics (only when queues are on Redis). |

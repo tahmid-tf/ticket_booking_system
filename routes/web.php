@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\AdminModeController;
 use App\Http\Controllers\Admin\KycDocumentController;
+use App\Http\Controllers\Admin\PayoutProofController;
 use App\Http\Controllers\Auth\OrganizerRegistrationController;
 use App\Http\Controllers\Auth\OtpLoginController;
 use App\Http\Controllers\Auth\PhoneVerificationController;
@@ -48,6 +49,7 @@ use App\Http\Controllers\TicketActionController;
 use App\Http\Controllers\TicketController;
 use App\Http\Controllers\WaitingRoomController;
 use App\Http\Controllers\Webhooks\BrevoWebhookController;
+use App\Http\Middleware\EnsureAdminTwoFactor;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -197,7 +199,9 @@ Route::middleware(['auth', 'phone.verified'])->group(function () {
 
             Route::middleware('feature:organizer_payouts')->group(function () {
                 Route::get('/payouts', [PayoutController::class, 'index'])->name('payouts.index');
-                Route::post('/payouts', [PayoutController::class, 'store'])->middleware('throttle:5,10')->name('payouts.store');
+                Route::post('/payouts/{event:ulid}/request', [PayoutController::class, 'store'])->middleware('throttle:10,10')->name('payouts.store');
+                Route::get('/payouts/{event}/calculation', [PayoutController::class, 'calculation'])->name('payouts.calculation');
+                Route::get('/payouts/{payout:ulid}/transaction-copy', [PayoutController::class, 'proof'])->name('payouts.proof');
                 Route::post('/payouts/account', [PayoutController::class, 'storeAccount'])->middleware('throttle:5,10')->name('payouts.account.store');
                 Route::get('/settlements/{settlement:ulid}/statement', [PayoutController::class, 'statement'])->name('settlements.statement');
             });
@@ -270,6 +274,15 @@ Route::middleware(['auth', 'phone.verified'])->group(function () {
         });
     });
 
+    Route::get('/admin/payouts/{event}/calculation', [PayoutProofController::class, 'calculation'])
+        ->middleware([EnsureAdminTwoFactor::class, 'feature:organizer_payouts'])
+        ->name('admin.payouts.calculation');
+    Route::get('/admin/payouts/{payout:ulid}/transaction-copy', PayoutProofController::class)
+        ->middleware([EnsureAdminTwoFactor::class, 'feature:organizer_payouts'])
+        ->name('admin.payouts.proof');
+    Route::get('/admin/payouts/{payout:ulid}/statement', [PayoutProofController::class, 'statement'])
+        ->middleware([EnsureAdminTwoFactor::class, 'feature:organizer_payouts'])
+        ->name('admin.payouts.statement');
     Route::get('/admin/kyc/{organization}/{document}', KycDocumentController::class)
         ->middleware('two-factor')
         ->name('admin.kyc.download');

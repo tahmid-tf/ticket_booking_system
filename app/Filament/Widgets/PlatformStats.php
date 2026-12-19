@@ -37,9 +37,9 @@ class PlatformStats extends StatsOverviewWidget
             Stat::make(__('VAT on fees'), Money::format($metrics->vat($from, $now))),
             Stat::make(__('Active events'), number_format($metrics->activeEvents())),
             Stat::make(__('Organizers to verify'), number_format($metrics->kycQueue())),
-            ...(config('features.admin_money') ? [
-                Stat::make(__('Payouts to send'), Money::format($payouts['amount']))
-                    ->description(trans_choice('{0} None waiting|{1} :count payout|[2,*] :count payouts', $payouts['count'], ['count' => $payouts['count']])),
+            ...(config('features.organizer_payouts') ? [
+                Stat::make(__('Payout requests'), Money::format($payouts['amount']))
+                    ->description(trans_choice('{0} None waiting|{1} :count to review|[2,*] :count to review', $payouts['count'], ['count' => $payouts['count']])),
             ] : []),
         ];
     }

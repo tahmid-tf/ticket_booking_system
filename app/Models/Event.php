@@ -19,6 +19,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Str;
 use Spatie\MediaLibrary\HasMedia;
@@ -227,6 +228,22 @@ class Event extends Model implements HasMedia
     }
 
     /**
+     * @return HasMany<Payout, $this>
+     */
+    public function payouts(): HasMany
+    {
+        return $this->hasMany(Payout::class);
+    }
+
+    /**
+     * @return HasOne<Payout, $this>
+     */
+    public function latestPayout(): HasOne
+    {
+        return $this->hasOne(Payout::class)->latestOfMany();
+    }
+
+    /**
      * @return HasMany<Ticket, $this>
      */
     public function tickets(): HasMany
@@ -369,6 +386,31 @@ class Event extends Model implements HasMedia
             && $this->starts_at->isAfter($at)
             && ($this->sales_start_at === null || $this->sales_start_at->lte($at))
             && ($this->sales_end_at === null || $this->sales_end_at->gt($at));
+    }
+
+    /**
+     * Finished events whose money can be paid out: hasEnded() as a query.
+     * Cancelled events are left out, as their money goes back to buyers.
+     *
+     * @param  Builder<Event>  $query
+     */
+    #[Scope]
+    protected function payable(Builder $query): void
+    {
+        $query->where(fn (Builder $query) => $query
+            ->where('events.status', EventStatus::Ended)
+            ->orWhere(fn (Builder $query) => $query
+                ->where('events.status', EventStatus::Published)
+                ->where(fn (Builder $query) => $query
+                    ->where('events.ends_at', '<', now())
+                    ->orWhere(fn (Builder $query) => $query
+                        ->whereNull('events.ends_at')
+                        ->where('events.starts_at', '<', now(config('brand.display_timezone'))->startOfDay()->utc())))));
+    }
+
+    public function isPayable(): bool
+    {
+        return in_array($this->status, [EventStatus::Published, EventStatus::Ended], true) && $this->hasEnded();
     }
 
     /**

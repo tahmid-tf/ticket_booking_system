@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Organizations;
 
 use App\Enums\KycStatus;
+use App\Filament\Support\ConfirmStep;
 use App\Models\Organization;
 use App\Support\Admin\AdminMode;
 use App\Support\Audit\AuditTrail;
@@ -15,6 +16,8 @@ use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Wizard\Step;
 
 /**
  * Everything an admin does to one organization, shared by the list and the
@@ -64,36 +67,46 @@ final class OrganizationActions
                 'gateway_fee' => $record->gateway_fee_bps === null ? null : $record->gateway_fee_bps / 100,
                 'apply_to_events_on_sale' => false,
             ])
-            ->schema([
-                TextInput::make('service_charge')
-                    ->label(__('Service charge per ticket'))
-                    ->prefix('৳')
-                    ->numeric()
-                    ->minValue(0)
-                    ->maxValue(100000)
-                    ->step(0.01)
-                    ->placeholder(fn () => (int) config('fees.service_charge') / 100)
-                    ->helperText(fn () => __('Default: :amount', ['amount' => Money::format((int) config('fees.service_charge'))])),
-                TextInput::make('gateway_fee')
-                    ->label(__('Gateway fee'))
-                    ->suffix('%')
-                    ->numeric()
-                    ->minValue(0)
-                    ->maxValue(20)
-                    ->step(0.01)
-                    ->placeholder(fn () => (int) config('fees.gateway_fee_bps') / 100)
-                    ->helperText(fn () => __('Default: :rate%', ['rate' => (int) config('fees.gateway_fee_bps') / 100])),
-                Toggle::make('apply_to_events_on_sale')
-                    ->label(__('Also change prices of events already on sale'))
-                    ->helperText(__('Off: only events published from now on use the new fees. Paid orders never change.')),
+            ->modalSubmitActionLabel(__('Yes, save fees'))
+            ->steps([
+                Step::make('fees')->label(__('Fees'))->schema([
+                    TextInput::make('service_charge')
+                        ->label(__('Service charge per ticket'))
+                        ->prefix('৳')
+                        ->numeric()
+                        ->minValue(0)
+                        ->maxValue(100000)
+                        ->step(0.01)
+                        ->placeholder(fn () => (int) config('fees.service_charge') / 100)
+                        ->helperText(fn () => __('Default: :amount', ['amount' => Money::format((int) config('fees.service_charge'))])),
+                    TextInput::make('gateway_fee')
+                        ->label(__('Gateway fee'))
+                        ->suffix('%')
+                        ->numeric()
+                        ->minValue(0)
+                        ->maxValue(20)
+                        ->step(0.01)
+                        ->placeholder(fn () => (int) config('fees.gateway_fee_bps') / 100)
+                        ->helperText(fn () => __('Default: :rate%', ['rate' => (int) config('fees.gateway_fee_bps') / 100])),
+                    Toggle::make('apply_to_events_on_sale')
+                        ->label(__('Also change prices of events already on sale'))
+                        ->helperText(__('Off: only events published from now on use the new fees. Paid orders never change.')),
+                ]),
+                ConfirmStep::make(function (Organization $record, Get $get) {
+                    $after = (clone $record)->fill(self::typedFees($get('service_charge'), $get('gateway_fee')));
+
+                    return [
+                        __('Organizer') => $record->name,
+                        __('Service charge per ticket') => Money::format($record->serviceCharge()).' → '.Money::format($after->serviceCharge()),
+                        __('Gateway fee') => ($record->gatewayFeeBps() / 100).'% → '.($after->gatewayFeeBps() / 100).'%',
+                        __('Events already on sale') => $get('apply_to_events_on_sale') ? __('Prices change now') : __('Keep their prices'),
+                    ];
+                }, __('Buyers pay the new fees from their next purchase. Paid orders never change.')),
             ])
             ->action(function (Organization $record, array $data) {
                 $before = ['service_charge' => $record->serviceCharge(), 'gateway_fee_bps' => $record->gatewayFeeBps()];
 
-                $record->update([
-                    'service_charge' => blank($data['service_charge']) ? null : Money::fromTaka(number_format((float) $data['service_charge'], 2, '.', '')),
-                    'gateway_fee_bps' => blank($data['gateway_fee']) ? null : (int) round((float) $data['gateway_fee'] * 100),
-                ]);
+                $record->update(self::typedFees($data['service_charge'], $data['gateway_fee']));
 
                 $updated = $data['apply_to_events_on_sale'] ? OrganizationFees::applyToEventsOnSale($record) : 0;
 
@@ -110,6 +123,24 @@ final class OrganizationActions
                     ->success()
                     ->send();
             });
+    }
+
+    /**
+     * Fees as typed, in paisa and basis points; null uses the platform default.
+     *
+     * @return array{service_charge: int|null, gateway_fee_bps: int|null}
+     */
+    private static function typedFees(int|float|string|null $serviceCharge, int|float|string|null $gatewayFee): array
+    {
+        return [
+            'service_charge' => blank($serviceCharge) ? null : self::typedAmount($serviceCharge),
+            'gateway_fee_bps' => blank($gatewayFee) ? null : (int) round((float) $gatewayFee * 100),
+        ];
+    }
+
+    private static function typedAmount(int|float|string|null $taka): int
+    {
+        return Money::fromTaka(number_format((float) $taka, 2, '.', ''));
     }
 
     public static function approveKyc(): Action
@@ -158,13 +189,27 @@ final class OrganizationActions
             ->color('gray')
             ->visible(fn () => (bool) auth()->user()?->hasAnyRole(['super_admin', 'admin', 'finance']))
             ->modalDescription(fn (Organization $record) => __('Current balance: :amount', ['amount' => Money::format($record->balance())]))
-            ->schema([
-                Radio::make('direction')->label(__('Type'))->options(['credit' => __('Credit (add money)'), 'debit' => __('Debit (take money)')])->default('credit')->required(),
-                TextInput::make('amount')->label(__('Amount in taka'))->numeric()->minValue(0.01)->step(0.01)->prefix('৳')->required(),
-                Textarea::make('reason')->label(__('Reason (shown on the organizer\'s statement)'))->required()->maxLength(255),
+            ->modalSubmitActionLabel(__('Yes, change balance'))
+            ->steps([
+                Step::make('adjustment')->label(__('Balance adjustment'))->schema([
+                    Radio::make('direction')->label(__('Type'))->options(['credit' => __('Credit (add money)'), 'debit' => __('Debit (take money)')])->default('credit')->required(),
+                    TextInput::make('amount')->label(__('Amount in taka'))->numeric()->minValue(0.01)->step(0.01)->prefix('৳')->required(),
+                    Textarea::make('reason')->label(__('Reason (shown on the organizer\'s statement)'))->required()->maxLength(255),
+                ]),
+                ConfirmStep::make(function (Organization $record, Get $get) {
+                    $paisa = self::typedAmount($get('amount'));
+                    $balance = $record->balance();
+
+                    return [
+                        __('Organizer') => $record->name,
+                        $get('direction') === 'debit' ? __('Take from balance') : __('Add to balance') => Money::format($paisa),
+                        __('Balance') => Money::format($balance).' → '.Money::format($get('direction') === 'debit' ? $balance - $paisa : $balance + $paisa),
+                        __('Reason') => $get('reason'),
+                    ];
+                }, __('This changes what the organizer is paid next. It cannot be deleted, only corrected with another adjustment.')),
             ])
             ->action(function (Organization $record, array $data) {
-                $paisa = Money::fromTaka(number_format((float) $data['amount'], 2, '.', ''));
+                $paisa = self::typedAmount($data['amount']);
                 app(PayoutLedger::class)->adjust($record, $data['direction'] === 'debit' ? -$paisa : $paisa, $data['reason'], auth()->user());
                 AuditTrail::record($record, auth()->user(), 'admin.balance.adjust', $record, [
                     'type' => $data['direction'],

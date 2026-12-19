@@ -2,40 +2,48 @@
 
 namespace App\Filament\Resources\Payouts\Pages;
 
+use App\Enums\EventPayoutState;
 use App\Filament\Resources\Payouts\PayoutResource;
-use App\Support\Payouts\PayoutTransferExport;
-use Filament\Actions\Action;
-use Filament\Notifications\Notification;
+use App\Support\Payouts\EventPayouts;
 use Filament\Resources\Pages\ListRecords;
-use Symfony\Component\HttpFoundation\StreamedResponse;
+use Filament\Schemas\Components\Tabs\Tab;
+use Illuminate\Database\Eloquent\Builder;
 
 class ListPayouts extends ListRecords
 {
     protected static string $resource = PayoutResource::class;
 
-    protected function getHeaderActions(): array
+    public function getTabs(): array
     {
         return [
-            Action::make('export')
-                ->label(__('Export for transfer'))
-                ->icon('heroicon-o-arrow-down-tray')
-                ->requiresConfirmation()
-                ->modalDescription(fn () => trans_choice(
-                    '{0} No payouts are ready to send.|{1} Download 1 payout ready to send. It moves to Processing until you mark it paid or failed.|[2,*] Download :count payouts ready to send. They move to Processing until you mark them paid or failed.',
-                    $count = app(PayoutTransferExport::class)->ready()->count(),
-                    ['count' => $count],
-                ))
-                ->action(function (): ?StreamedResponse {
-                    $csv = app(PayoutTransferExport::class)->export(auth()->user());
-
-                    if ($csv === null) {
-                        Notification::make()->title(__('No payouts are ready to send.'))->warning()->send();
-
-                        return null;
-                    }
-
-                    return response()->streamDownload(fn () => print ($csv), 'payouts-'.now(config('brand.display_timezone'))->format('Y-m-d-His').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
-                }),
+            'requested' => $this->stateTab(__('Requests'), EventPayoutState::Requested, 'warning'),
+            'not_requested' => $this->stateTab(__('Ended, not requested'), EventPayoutState::NotRequested, 'info'),
+            'rejected' => $this->stateTab(__('Rejected'), EventPayoutState::Rejected, 'danger'),
+            'paid' => $this->stateTab(__('Paid'), EventPayoutState::Paid),
+            'all' => Tab::make(__('All')),
         ];
+    }
+
+    /**
+     * Requests first; when there are none, the events nobody asked for yet.
+     */
+    public function getDefaultActiveTab(): string|int|null
+    {
+        return EventPayouts::events(EventPayoutState::Requested)->doesntExist() && EventPayouts::events(EventPayoutState::NotRequested)->exists()
+            ? 'not_requested'
+            : 'requested';
+    }
+
+    /**
+     * @param  string|null  $countColor  shows how many are waiting
+     */
+    private function stateTab(string $label, EventPayoutState $state, ?string $countColor = null): Tab
+    {
+        $tab = Tab::make($label)
+            ->modifyQueryUsing(fn (Builder $query) => $query->whereIn('events.id', EventPayouts::events($state)->select('events.id')));
+
+        return $countColor === null ? $tab : $tab
+            ->badge(fn () => EventPayouts::events($state)->count() ?: null)
+            ->badgeColor($countColor);
     }
 }

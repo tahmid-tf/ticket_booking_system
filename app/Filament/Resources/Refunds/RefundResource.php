@@ -7,6 +7,7 @@ use App\Filament\Concerns\ChecksStaffRoles;
 use App\Filament\Concerns\TranslatesModelLabels;
 use App\Filament\Resources\Refunds\Pages\ManageRefunds;
 use App\Filament\Support\BillingFields;
+use App\Filament\Support\ConfirmStep;
 use App\Models\Refund;
 use App\Support\Audit\AuditTrail;
 use App\Support\Checkout\CheckoutException;
@@ -17,6 +18,8 @@ use Filament\Actions\Action;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Wizard\Step;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
@@ -37,7 +40,7 @@ class RefundResource extends Resource
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedArrowUturnLeft;
 
     /**
-     * Hidden until the admin money pages are switched on (features.admin_money).
+     * Hidden until the admin refunds page is switched on (features.admin_money).
      */
     public static function canAccess(): bool
     {
@@ -87,7 +90,17 @@ class RefundResource extends Resource
                     ->color('success')
                     ->visible(fn (Refund $record) => $record->status === RefundStatus::Pending && ChecksStaffRoles::canMoveMoney())
                     ->modalDescription(__('Send the money to the buyer first, then record the transfer reference.'))
-                    ->schema([TextInput::make('reference')->label(__('Transfer reference'))->required()->maxLength(100)])
+                    ->modalSubmitActionLabel(__('Yes, mark refunded'))
+                    ->steps([
+                        Step::make('refund')->label(__('Refund'))->schema([
+                            TextInput::make('reference')->label(__('Transfer reference'))->required()->maxLength(100),
+                        ]),
+                        ConfirmStep::make(fn (Refund $record, Get $get) => [
+                            __('Amount') => Money::format($record->amount),
+                            __('Buyer') => $record->order?->buyer_name,
+                            __('Transfer reference') => $get('reference'),
+                        ], __('Only continue if the money has really been sent. This cannot be undone.')),
+                    ])
                     ->action(function (Refund $record, array $data, Action $action) {
                         try {
                             app(Refunds::class)->markSentManually($record, $data['reference'], auth()->user());

@@ -17,13 +17,13 @@ class PayoutAccountFactory extends Factory
      */
     public function definition(): array
     {
-        $wallet = fake()->numerify('017########');
+        $wallet = '+88'.fake()->numerify('017########');
 
         return [
             'organization_id' => Organization::factory(),
             'type' => PayoutAccountType::Bkash,
             'account_name' => fake()->name(),
-            'details' => ['wallet' => $wallet],
+            'details' => ['wallet_number' => $wallet],
             'display_hint' => 'bKash ••'.substr($wallet, -3),
             'is_default' => true,
         ];

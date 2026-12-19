@@ -57,7 +57,7 @@ class DashboardTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page->where('organization.features', ['payouts' => false, 'billing' => false, 'refunds' => false]));
         $this->get(route('organizer.payouts.index'))->assertNotFound();
-        $this->post(route('organizer.payouts.store'))->assertNotFound();
+        $this->post(route('organizer.payouts.store', Event::factory()->create()->ulid))->assertNotFound();
         $this->get(route('organizer.billing'))->assertNotFound();
         $this->post(route('organizer.billing.plan'), ['plan' => 'growth'])->assertNotFound();
     }

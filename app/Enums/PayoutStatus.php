@@ -11,6 +11,7 @@ enum PayoutStatus: string implements HasColor, HasLabel
     case Processing = 'processing';
     case Paid = 'paid';
     case Failed = 'failed';
+    case Rejected = 'rejected';
 
     /**
      * @return list<string>
@@ -27,6 +28,7 @@ enum PayoutStatus: string implements HasColor, HasLabel
             self::Processing => __('Processing'),
             self::Paid => __('Paid'),
             self::Failed => __('Failed'),
+            self::Rejected => __('Rejected'),
         };
     }
 
@@ -36,7 +38,7 @@ enum PayoutStatus: string implements HasColor, HasLabel
             self::Pending => 'warning',
             self::Processing => 'info',
             self::Paid => 'success',
-            self::Failed => 'danger',
+            self::Failed, self::Rejected => 'danger',
         };
     }
 }

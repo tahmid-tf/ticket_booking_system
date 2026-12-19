@@ -1,6 +1,6 @@
 import { useForm } from '@inertiajs/react';
 import { Landmark, Smartphone } from 'lucide-react';
-import type { FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/input';
 import { Dialog, DialogContent } from '@/components/ui/overlay';
@@ -10,8 +10,23 @@ import { cn } from '@/lib/utils';
 export interface DefaultPayoutAccount {
     type: 'bank' | 'bkash' | 'nagad';
     account_name: string;
-    display_hint: string;
-    verified: boolean;
+    /** One line with the full number, e.g. "bKash 01712345678". */
+    label: string;
+    details: { label: string; value: string }[];
+}
+
+/** The account's details, each with its name. */
+export function PayoutAccountDetails({ details, className }: { details: DefaultPayoutAccount['details']; className?: string }) {
+    return (
+        <dl className={cn('grid gap-x-8 gap-y-3 text-sm sm:grid-cols-2', className)}>
+            {details.map(({ label, value }) => (
+                <div key={label} className="min-w-0">
+                    <dt className="text-xs text-muted-foreground">{label}</dt>
+                    <dd className="font-semibold break-words tabular-nums">{value}</dd>
+                </div>
+            ))}
+        </dl>
+    );
 }
 
 interface Props {
@@ -19,9 +34,11 @@ interface Props {
     accountNameSuggestion: string;
     open: boolean;
     onOpenChange: (open: boolean) => void;
+    /** Runs once a new account is saved, e.g. to go on to the payout request. */
+    onSaved?: () => void;
 }
 
-export function PayoutAccountDialog({ account, accountNameSuggestion, open, onOpenChange }: Props) {
+export function PayoutAccountDialog({ account, accountNameSuggestion, open, onOpenChange, onSaved }: Props) {
     const { t } = useTrans();
     const form = useForm({
         type: account?.type ?? 'bkash',
@@ -33,14 +50,29 @@ export function PayoutAccountDialog({ account, accountNameSuggestion, open, onOp
         wallet_number: '',
     });
 
-    const submit = (event: FormEvent) => {
+    const [confirming, setConfirming] = useState(false);
+
+    // First check the form, then ask: a wrong number here sends real money to the wrong place.
+    const review = (event: FormEvent) => {
         event.preventDefault();
+        form.clearErrors();
+        setConfirming(true);
+    };
+
+    const changeOpen = (next: boolean) => {
+        setConfirming(false);
+        onOpenChange(next);
+    };
+
+    const save = () => {
         form.post(route('organizer.payouts.account.store'), {
             preserveScroll: true,
             onSuccess: () => {
                 form.reset('bank_name', 'branch', 'account_number', 'routing_number', 'wallet_number');
-                onOpenChange(false);
+                changeOpen(false);
+                onSaved?.();
             },
+            onError: () => setConfirming(false),
         });
     };
 
@@ -50,14 +82,62 @@ export function PayoutAccountDialog({ account, accountNameSuggestion, open, onOp
         { value: 'bank', label: t('Bank account'), icon: Landmark },
     ] as const;
 
-    return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent title={t('Where should we send your money?')} description={t('Ticket revenue is paid here after each event, on your plan’s payout schedule.')}>
-                <form onSubmit={submit} className="grid gap-5">
-                    {account && (
-                        <p className="rounded-lg bg-muted p-3 text-sm">
-                            {t('Current account:')} <span className="font-semibold">{account.display_hint}</span>. {t('Saving a new one replaces it.')}
+    const typeLabel = types.find((type) => type.value === form.data.type)?.label;
+    const details: [string, string][] = [
+        [t('Account type'), typeLabel ?? ''],
+        [t('Account holder name'), form.data.account_name],
+        ...(form.data.type === 'bank'
+            ? ([
+                  [t('Bank name'), form.data.bank_name],
+                  [t('Branch'), form.data.branch],
+                  [t('Account number'), form.data.account_number],
+                  [t('Routing number'), form.data.routing_number],
+              ] as [string, string][])
+            : ([[t('Wallet number'), form.data.wallet_number]] as [string, string][])),
+    ];
+
+    if (confirming) {
+        return (
+            <Dialog open={open} onOpenChange={changeOpen}>
+                <DialogContent title={t('Send your payouts to this account?')} description={t('Check every digit. Money sent to a wrong account may not come back.')}>
+                    <div className="grid gap-5 text-sm">
+                        <dl className="divide-y rounded-xl border px-4">
+                            {details.map(([label, value]) => (
+                                <div key={label} className="flex items-start justify-between gap-6 py-2.5">
+                                    <dt className="shrink-0 text-muted-foreground">{label}</dt>
+                                    <dd className="min-w-0 text-right font-semibold break-words">{value}</dd>
+                                </div>
+                            ))}
+                        </dl>
+                        <p className="text-muted-foreground">
+                            {account
+                                ? t('It replaces :account, also for a payout that is under review.', { account: account.label })
+                                : t('You can change it later.')}
                         </p>
+                        <div className="grid gap-2 sm:grid-cols-2">
+                            <Button type="button" size="lg" variant="outline" disabled={form.processing} onClick={() => setConfirming(false)}>
+                                {t('Back')}
+                            </Button>
+                            <Button type="button" size="lg" disabled={form.processing} onClick={save}>
+                                {t('Yes, save account')}
+                            </Button>
+                        </div>
+                    </div>
+                </DialogContent>
+            </Dialog>
+        );
+    }
+
+    return (
+        <Dialog open={open} onOpenChange={changeOpen}>
+            <DialogContent title={t('Where should we send your money?')} description={t('We send each event’s payout here after you request it.')}>
+                <form onSubmit={review} className="grid gap-5">
+                    {account && (
+                        <section className="rounded-xl bg-muted p-4">
+                            <h3 className="text-sm font-semibold">{t('Your current account')}</h3>
+                            <PayoutAccountDetails details={account.details} className="mt-3" />
+                            <p className="mt-3 border-t pt-3 text-xs text-muted-foreground">{t('Fill in the form below to replace it with a new account.')}</p>
+                        </section>
                     )}
                     <div className="grid gap-4">
                         <fieldset>
@@ -103,8 +183,8 @@ export function PayoutAccountDialog({ account, accountNameSuggestion, open, onOp
                         )}
                         <p className="text-xs text-muted-foreground">{t('Account details are encrypted and only used for payouts.')}</p>
                     </div>
-                    <Button type="submit" size="lg" disabled={form.processing}>
-                        {t('Save payout account')}
+                    <Button type="submit" size="lg">
+                        {t('Continue')}
                     </Button>
                 </form>
             </DialogContent>

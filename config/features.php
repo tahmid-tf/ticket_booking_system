@@ -12,9 +12,10 @@
 
 return [
 
-    'organizer_payouts' => (bool) env('FEATURE_ORGANIZER_PAYOUTS', false),
+    // Payouts after an event: the organizer's Payouts page and the admin's Payouts review.
+    'organizer_payouts' => (bool) env('FEATURE_ORGANIZER_PAYOUTS', true),
 
-    // Admin panel: Payouts to send and Refunds to send.
+    // Admin panel: Refunds to send.
     'admin_money' => (bool) env('FEATURE_ADMIN_MONEY', false),
 
     // Admin panel: Cancel event in Event review.

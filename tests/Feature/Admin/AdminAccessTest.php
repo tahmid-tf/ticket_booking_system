@@ -46,14 +46,15 @@ class AdminAccessTest extends TestCase
         $this->get($path)->assertStatus($status);
     }
 
-    public function test_payouts_and_refunds_are_hidden_until_switched_on(): void
+    public function test_payouts_and_refunds_are_hidden_while_switched_off(): void
     {
+        config(['features.organizer_payouts' => false, 'features.admin_money' => false]);
         $this->signInAsStaff('super_admin');
 
         $this->get('/admin/payouts')->assertForbidden();
         $this->get('/admin/refunds')->assertForbidden();
         $this->get('/admin')->assertOk()
-            ->assertDontSee('Payouts to send')
+            ->assertDontSee('/admin/payouts')
             ->assertDontSee('Refunds to send');
     }
 
@@ -63,7 +64,7 @@ class AdminAccessTest extends TestCase
         $this->signInAsStaff('super_admin');
 
         $this->get('/admin')->assertOk()
-            ->assertSee('Payouts to send')
+            ->assertSee('/admin/payouts')
             ->assertSee('Refunds to send');
     }
 }

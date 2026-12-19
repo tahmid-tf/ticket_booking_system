@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\PayoutAccountType;
+use App\Support\PhoneNumber;
 use Database\Factories\PayoutAccountFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -37,5 +38,52 @@ class PayoutAccount extends Model
     public function organization(): BelongsTo
     {
         return $this->belongsTo(Organization::class);
+    }
+
+    /**
+     * The account in one line with its full number, e.g. "bKash 01712345678".
+     * Only for people allowed to see it; use display_hint everywhere else.
+     */
+    public function fullLabel(): string
+    {
+        $number = $this->details['account_number'] ?? $this->walletNumber();
+
+        return $number === null ? $this->display_hint : "{$this->provider()} {$number}";
+    }
+
+    /**
+     * Every detail with its name, in full.
+     *
+     * @return list<array{label: string, value: string}>
+     */
+    public function describe(): array
+    {
+        $rows = [
+            __('Account type') => $this->type === PayoutAccountType::Bank ? __('Bank account') : $this->provider(),
+            __('Account holder name') => $this->account_name,
+            __('Bank name') => $this->details['bank_name'] ?? null,
+            __('Branch') => $this->details['branch'] ?? null,
+            __('Account number') => $this->details['account_number'] ?? null,
+            __('Routing number') => $this->details['routing_number'] ?? null,
+            __('Wallet number') => $this->walletNumber(),
+        ];
+
+        return collect($rows)->filter()->map(fn (string $value, string $label) => ['label' => $label, 'value' => $value])->values()->all();
+    }
+
+    private function provider(): string
+    {
+        return match ($this->type) {
+            PayoutAccountType::Bkash => 'bKash',
+            PayoutAccountType::Nagad => 'Nagad',
+            PayoutAccountType::Bank => $this->details['bank_name'] ?? __('Bank account'),
+        };
+    }
+
+    private function walletNumber(): ?string
+    {
+        $wallet = $this->details['wallet_number'] ?? null;
+
+        return $wallet === null ? null : PhoneNumber::local($wallet);
     }
 }

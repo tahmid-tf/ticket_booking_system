@@ -5,13 +5,28 @@ namespace App\Models;
 use App\Enums\PayoutStatus;
 use App\Models\Concerns\HasPublicUlid;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Spatie\MediaLibrary\HasMedia;
+use Spatie\MediaLibrary\InteractsWithMedia;
+use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
-#[Fillable(['organization_id', 'settlement_id', 'payout_account_id', 'requested_by', 'processed_by', 'amount', 'status', 'reference', 'failure_reason', 'paid_at'])]
-class Payout extends Model
+/**
+ * Money for one finished event: requested by the organizer, or sent by an
+ * admin without a request. An admin pays it with a transaction copy or
+ * rejects it with remarks.
+ */
+#[Fillable(['organization_id', 'event_id', 'settlement_id', 'payout_account_id', 'requested_by', 'processed_by', 'amount', 'status', 'request_note', 'remarks', 'reference', 'failure_reason', 'paid_at', 'rejected_at'])]
+class Payout extends Model implements HasMedia
 {
-    use HasPublicUlid;
+    use HasPublicUlid, InteractsWithMedia;
+
+    /** The bank slip or wallet receipt that proves the transfer. */
+    public const PROOF = 'proof';
+
+    public const PROOF_TYPES = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
 
     /**
      * @return array<string, string>
@@ -22,12 +37,54 @@ class Payout extends Model
             'status' => PayoutStatus::class,
             'amount' => 'integer',
             'paid_at' => 'datetime',
+            'rejected_at' => 'datetime',
         ];
     }
 
     public function isOpen(): bool
     {
         return in_array($this->status, [PayoutStatus::Pending, PayoutStatus::Processing], true);
+    }
+
+    /**
+     * @param  Builder<Payout>  $query
+     */
+    #[Scope]
+    protected function open(Builder $query): void
+    {
+        $query->whereIn('payouts.status', [PayoutStatus::Pending, PayoutStatus::Processing]);
+    }
+
+    /**
+     * Transaction copies show bank details, so they stay on the private disk.
+     */
+    public function registerMediaCollections(): void
+    {
+        $this->addMediaCollection(self::PROOF)
+            ->singleFile()
+            ->useDisk('local')
+            ->acceptsMimeTypes(self::PROOF_TYPES);
+    }
+
+    public function proof(): ?Media
+    {
+        return $this->getFirstMedia(self::PROOF);
+    }
+
+    /**
+     * @return BelongsTo<Event, $this>
+     */
+    public function event(): BelongsTo
+    {
+        return $this->belongsTo(Event::class)->withTrashed();
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function processor(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'processed_by');
     }
 
     /**
@@ -59,6 +116,6 @@ class Payout extends Model
      */
     public function account(): BelongsTo
     {
-        return $this->belongsTo(PayoutAccount::class, 'payout_account_id');
+        return $this->belongsTo(PayoutAccount::class, 'payout_account_id')->withTrashed();
     }
 }
