@@ -15,14 +15,14 @@ export function Input({ className, type = 'text', ...props }: ComponentProps<'in
 }
 
 export function Label({ className, ...props }: ComponentProps<'label'>) {
-    return <label className={cn('text-sm font-medium leading-none', className)} {...props} />;
+    return <label className={cn('text-sm font-medium leading-tight', className)} {...props} />;
 }
 
 export function NativeSelect({ className, children, ...props }: ComponentProps<'select'>) {
     return (
         <select
             className={cn(
-                'h-11 w-full appearance-none rounded-lg border border-input bg-background bg-[url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%23888%27 stroke-width=%272%27%3E%3Cpath d=%27m6 9 6 6 6-6%27/%3E%3C/svg%3E")] bg-[length:1rem] bg-[right_0.75rem_center] bg-no-repeat pr-9 pl-3.5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25 sm:text-sm',
+                'h-11 w-full appearance-none rounded-lg border border-input bg-background select-chevron pr-9 pl-3.5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25 sm:text-sm',
                 className,
             )}
             {...props}

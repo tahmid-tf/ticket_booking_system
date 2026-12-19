@@ -84,7 +84,7 @@ export function StepFooter({ step, ulid, status, onContinue, continueLabel, busy
 export function CheckboxRow({ checked, onChange, label, hint, disabled }: { checked: boolean; onChange: (checked: boolean) => void; label: string; hint?: string; disabled?: boolean }) {
     return (
         <label className={cn('flex items-start gap-3 text-sm', disabled && 'opacity-60')}>
-            <input type="checkbox" className="mt-0.5 size-4 accent-primary" checked={checked} disabled={disabled} onChange={(event) => onChange(event.target.checked)} />
+            <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-primary" checked={checked} disabled={disabled} onChange={(event) => onChange(event.target.checked)} />
             <span>
                 <span className="font-medium">{label}</span>
                 {hint && <span className="mt-0.5 block text-muted-foreground">{hint}</span>}

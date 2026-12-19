@@ -3,6 +3,7 @@ import { CalendarClock, Download, FileText } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Badge, Card, EmptyState } from '@/components/ui/primitives';
+import { useConfirm } from '@/hooks/use-confirm';
 import { useTrans } from '@/hooks/use-trans';
 import OrganizerLayout from '@/layouts/organizer-layout';
 import { formatLongDate } from '@/lib/dates';
@@ -54,8 +55,17 @@ export default function Billing({ current, plans, invoices }: BillingProps) {
     const [pending, setPending] = useState<string | null>(null);
     const openInvoice = invoices.find((invoice) => invoice.payable);
 
+    const { confirm, confirmation } = useConfirm();
+
     const choose = (plan: BillingPlan) => {
-        if (plan.outcome === 'scheduled' && !window.confirm(t('Switch to :plan on :date? You keep your current plan until then.', { plan: t(plan.name), date: plan.effective_at ? date(plan.effective_at) : '' }))) {
+        if (plan.outcome === 'scheduled') {
+            confirm({
+                title: t('Switch to :plan on :date?', { plan: t(plan.name), date: plan.effective_at ? date(plan.effective_at) : '' }),
+                description: t('You keep your current plan until then.'),
+                action: t('Yes, switch plan'),
+                visit: (options) => router.post(route('organizer.billing.plan'), { plan: plan.slug }, options),
+            });
+
             return;
         }
 
@@ -176,6 +186,7 @@ export default function Billing({ current, plans, invoices }: BillingProps) {
                     )}
                 </section>
             </div>
+            {confirmation}
         </>
     );
 }

@@ -6,6 +6,7 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/input';
 import { Card, StatCard } from '@/components/ui/primitives';
 import { useLiveReload } from '@/hooks/use-realtime';
+import { useConfirm } from '@/hooks/use-confirm';
 import { useTrans } from '@/hooks/use-trans';
 import OrganizerLayout from '@/layouts/organizer-layout';
 import { formatEventDate, formatTime } from '@/lib/dates';
@@ -147,6 +148,20 @@ function GateForm({ eventUlid, ticketTypes, gate, onDone }: { eventUlid: string;
 function GatesCard({ event, gates, ticketTypes, canManage }: Pick<Props, 'event' | 'ticketTypes' | 'canManage'> & { gates: GateRow[] }) {
     const { t } = useTrans();
     const [editing, setEditing] = useState<number | null>(null);
+    const { confirm, confirmation } = useConfirm();
+
+    const remove = (gate: GateRow) =>
+        confirm({
+            title: t('Remove gate ":name"?', { name: gate.name }),
+            description: t('Scanners can no longer pick it.'),
+            action: (
+                <>
+                    <Trash2 /> {t('Yes, remove')}
+                </>
+            ),
+            destructive: true,
+            visit: (options) => router.delete(route('organizer.check-in.gates.destroy', [event.ulid, gate.id]), options),
+        });
     const typeName = (id: number) => ticketTypes.find((type) => type.id === id)?.name ?? '';
 
     return (
@@ -180,7 +195,7 @@ function GatesCard({ event, gates, ticketTypes, canManage }: Pick<Props, 'event'
                                             variant="ghost"
                                             size="icon"
                                             aria-label={t('Remove :name', { name: gate.name })}
-                                            onClick={() => confirm(t('Remove gate ":name"?', { name: gate.name })) && router.delete(route('organizer.check-in.gates.destroy', [event.ulid, gate.id]), { preserveScroll: true })}
+                                            onClick={() => remove(gate)}
                                         >
                                             <Trash2 />
                                         </Button>
@@ -193,6 +208,7 @@ function GatesCard({ event, gates, ticketTypes, canManage }: Pick<Props, 'event'
             )}
 
             {canManage && <GateForm eventUlid={event.ulid} ticketTypes={ticketTypes} />}
+            {confirmation}
         </Card>
     );
 }

@@ -335,6 +335,19 @@ class EventCancellationTest extends TestCase
         $this->assertNull(PayoutResource::getNavigationBadge());
     }
 
+    public function test_the_order_page_says_the_event_is_cancelled(): void
+    {
+        $this->account();
+        $order = $this->buyThroughSandbox($this->event);
+        $this->get(route('orders.show', $order))->assertInertia(fn (Assert $page) => $page->where('event.is_cancelled', false));
+
+        $this->ask();
+        $this->confirm($this->reviewed());
+
+        $this->get(route('orders.show', $order))
+            ->assertInertia(fn (Assert $page) => $page->component('checkout/success')->where('event.is_cancelled', true));
+    }
+
     public function test_tickets_of_a_cancelled_event_lose_their_code(): void
     {
         $this->account();

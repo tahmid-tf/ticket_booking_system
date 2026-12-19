@@ -2,6 +2,7 @@ import { Head, Link, router } from '@inertiajs/react';
 import { ScanLine, Smartphone } from 'lucide-react';
 import { buttonVariants, Button } from '@/components/ui/button';
 import { Badge, Card, EmptyState } from '@/components/ui/primitives';
+import { useConfirm } from '@/hooks/use-confirm';
 import { useTrans } from '@/hooks/use-trans';
 import OrganizerLayout from '@/layouts/organizer-layout';
 import { formatEventDate, formatTime } from '@/lib/dates';
@@ -24,12 +25,22 @@ interface Device {
 
 export default function CheckInIndex({ events, devices, canManage, scanUrl }: { events: EventRow[]; devices: Device[] | null; canManage: boolean; scanUrl: string | null }) {
     const { t, locale } = useTrans();
+    const { confirm, confirmation } = useConfirm();
+
+    const revoke = (device: Device) =>
+        confirm({
+            title: t('Revoke ":name"?', { name: device.name }),
+            description: t('It stops scanning right away.'),
+            action: t('Yes, revoke'),
+            destructive: true,
+            visit: (options) => router.delete(route('organizer.scanner-devices.revoke', device.ulid), options),
+        });
 
     return (
         <OrganizerLayout title={t('Check-in')}>
             <Head title={t('Check-in')} />
 
-            <div className="grid gap-6">
+            <div className="grid grid-cols-1 gap-6">
                 {scanUrl && (
                     <Card className="flex flex-wrap items-center justify-between gap-4 p-6">
                         <div>
@@ -43,7 +54,7 @@ export default function CheckInIndex({ events, devices, canManage, scanUrl }: { 
                     </Card>
                 )}
 
-                <section aria-labelledby="events-heading" className="grid gap-3">
+                <section aria-labelledby="events-heading" className="grid grid-cols-1 gap-3">
                     <h2 id="events-heading" className="text-lg font-semibold">
                         {t('Events')}
                     </h2>
@@ -62,8 +73,8 @@ export default function CheckInIndex({ events, devices, canManage, scanUrl }: { 
                                                 {formatEventDate(event.starts_at, locale)} · {formatTime(event.starts_at, locale)}
                                             </p>
                                         </div>
-                                        <div className="w-48">
-                                            <p className="text-right text-sm tabular-nums">
+                                        <div className="w-full sm:w-48">
+                                            <p className="text-sm tabular-nums sm:text-right">
                                                 {t(':in of :total checked in', { in: event.checked_in.toLocaleString(), total: event.tickets_total.toLocaleString() })}
                                             </p>
                                             <div className="mt-1 h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}>
@@ -100,11 +111,7 @@ export default function CheckInIndex({ events, devices, canManage, scanUrl }: { 
                                             <Badge variant="destructive">{t('Revoked')}</Badge>
                                         ) : (
                                             canManage && (
-                                                <Button
-                                                    variant="outline"
-                                                    size="sm"
-                                                    onClick={() => confirm(t('Revoke ":name"? It will stop scanning right away.', { name: device.name })) && router.delete(route('organizer.scanner-devices.revoke', device.ulid), { preserveScroll: true })}
-                                                >
+                                                <Button variant="outline" size="sm" onClick={() => revoke(device)}>
                                                     {t('Revoke')}
                                                 </Button>
                                             )
@@ -116,6 +123,7 @@ export default function CheckInIndex({ events, devices, canManage, scanUrl }: { 
                     </section>
                 )}
             </div>
+            {confirmation}
         </OrganizerLayout>
     );
 }

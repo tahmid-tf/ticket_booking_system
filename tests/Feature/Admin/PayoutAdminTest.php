@@ -62,19 +62,18 @@ class PayoutAdminTest extends TestCase
         $this->assertSame('1', PayoutResource::getNavigationBadge());
     }
 
-    public function test_the_review_page_shows_the_calculation_and_hides_the_account_number(): void
+    public function test_the_review_page_shows_the_calculation_and_the_full_account(): void
     {
         $event = $this->endedEvent(300_000);
         $this->request($event, 'Please hurry');
         $staff = $this->signInAsStaff('finance');
 
-        $page = Livewire::test(ViewPayout::class, ['record' => $event->getRouteKey()])
+        Livewire::test(ViewPayout::class, ['record' => $event->getRouteKey()])
             ->assertSee('৳3,000.00')
             ->assertSee('Please hurry')
-            ->assertSee('bKash ••678')
-            ->assertDontSee('+8801712345678');
+            ->assertSeeInOrder(['Account type', 'bKash', 'Account holder name', 'Wallet number', '01712345678'])
+            ->assertDontSee('••');
 
-        $page->call('revealAccount')->assertSee('+8801712345678');
         $this->assertSame($staff->id, Activity::where('description', 'payout_account_viewed')->sole()->causer_id);
     }
 
@@ -122,7 +121,7 @@ class PayoutAdminTest extends TestCase
         Livewire::test(ViewPayout::class, ['record' => $event->getRouteKey()])
             ->mountAction('pay')
             ->setActionData(['reference' => 'BKASH-77', 'proof' => UploadedFile::fake()->image('slip.jpg')])
-            ->assertMountedActionModalSee(['৳3,000.00', $event->organization->name, 'bKash ••678', 'BKASH-77', 'slip.jpg', 'This cannot be undone', 'Yes, record payment']);
+            ->assertMountedActionModalSee(['৳3,000.00', $event->organization->name, 'bKash 01712345678', 'BKASH-77', 'slip.jpg', 'This cannot be undone', 'Yes, record payment']);
 
         $this->assertSame(0, Payout::count());
     }

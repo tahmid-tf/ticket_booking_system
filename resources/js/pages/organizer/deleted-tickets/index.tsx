@@ -119,7 +119,7 @@ export default function DeletedTickets({ deletions, filters, events, canRestore 
                     <EmptyState icon={<Trash2 />} title={filters.search || filters.event ? t('No deleted tickets match') : t('No tickets deleted yet')} body={t('Tickets deleted from an order appear here.')} />
                 ) : (
                     <Card className="overflow-hidden">
-                        <div className="overflow-x-auto">
+                        <div className="relative overflow-x-auto">
                             <table className="w-full min-w-[64rem] text-sm">
                                 <thead className="border-b bg-muted/40 text-left text-muted-foreground">
                                     <tr>
@@ -141,7 +141,7 @@ export default function DeletedTickets({ deletions, filters, events, canRestore 
                                                 <span className="block text-xs">{formatTime(row.deleted_at, locale)}</span>
                                             </td>
                                             <td className="px-4 py-3">
-                                                <span className="font-mono text-xs font-semibold">{row.ticket_number}</span>
+                                                <span className="font-mono text-xs font-semibold whitespace-nowrap">{row.ticket_number}</span>
                                                 <span className="block text-xs text-muted-foreground">
                                                     {row.ticket_type}
                                                     {row.seat && ` · ${t('Seat :seat', { seat: row.seat })}`}

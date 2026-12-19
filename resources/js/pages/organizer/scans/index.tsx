@@ -97,7 +97,7 @@ export default function ScansIndex({ scans, filters, events }: Props) {
                     <EmptyState icon={<ScanLine />} title={isFiltered ? t('No check-ins match') : t('No check-ins yet')} body={isFiltered ? undefined : t('Every ticket you scan or check in by hand appears here.')} />
                 ) : (
                     <Card className="overflow-hidden">
-                        <div className="overflow-x-auto">
+                        <div className="relative overflow-x-auto">
                             <table className="w-full min-w-[52rem] text-sm">
                                 <thead className="border-b bg-muted/40 text-left text-muted-foreground">
                                     <tr>

@@ -250,7 +250,7 @@ export default function Home({ feed, city, cities, banner }: HomeProps) {
                                         style={{ background: `linear-gradient(135deg, oklch(0.55 0.17 ${category.hue}), oklch(0.38 0.15 ${(category.hue + 40) % 360}))` }}
                                     >
                                         <span className="font-semibold">{category.name}</span>
-                                        <span className="text-xs text-white/85">{t(':count events', { count: category.count })}</span>
+                                        <span className="text-xs text-white/85">{t(category.count === 1 ? ':count event' : ':count events', { count: category.count })}</span>
                                     </Link>
                                 </li>
                             ))}

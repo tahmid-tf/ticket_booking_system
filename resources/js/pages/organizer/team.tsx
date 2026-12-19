@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Field, Input, NativeSelect } from '@/components/ui/input';
 import { Badge, Card } from '@/components/ui/primitives';
 import { initials } from '@/components/user-menu';
+import { useConfirm } from '@/hooks/use-confirm';
 import { useTrans } from '@/hooks/use-trans';
 import OrganizerLayout from '@/layouts/organizer-layout';
 import { formatEventDate } from '@/lib/dates';
@@ -104,11 +105,20 @@ export default function Team({ members, invitations, scannerAccounts, managerAcc
 
     const changeRole = (member: Member, role: Role) => router.patch(route('organizer.team.members.update', member.id), { role }, { preserveScroll: true });
 
-    const remove = (member: Member) => {
-        if (window.confirm(t('Remove :name from the team?', { name: member.name }))) {
-            router.delete(route('organizer.team.members.destroy', member.id), { preserveScroll: true });
-        }
-    };
+    const { confirm, confirmation } = useConfirm();
+
+    const remove = (member: Member) =>
+        confirm({
+            title: t('Remove :name from the team?', { name: member.name }),
+            description: t('They can no longer open your organizer panel.'),
+            action: (
+                <>
+                    <Trash2 /> {t('Yes, remove')}
+                </>
+            ),
+            destructive: true,
+            visit: (options) => router.delete(route('organizer.team.members.destroy', member.id), options),
+        });
 
     /** Nothing to manage while you are the only person on the team. */
     const hasTeammates = members.some((member) => !member.is_you);
@@ -202,6 +212,7 @@ export default function Team({ members, invitations, scannerAccounts, managerAcc
                     </Card>
                 )}
             </div>
+            {confirmation}
         </>
     );
 }

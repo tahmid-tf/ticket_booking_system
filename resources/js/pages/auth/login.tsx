@@ -143,12 +143,12 @@ export default function Login({ status, forOrganizer }: { status?: string | null
         >
             {status && <p className="mb-4 rounded-lg bg-success/10 p-3 text-sm text-success">{status}</p>}
             <Tabs defaultValue="password">
-                <TabsList className="mb-6 grid w-full grid-cols-2">
-                    <TabsTrigger value="code">
-                        <Smartphone className="size-4" /> {t('Use SMS code')}
+                <TabsList className="mb-6 grid h-auto w-full grid-cols-2">
+                    <TabsTrigger value="code" className="h-auto min-h-8 py-1 whitespace-normal">
+                        <Smartphone className="size-4 shrink-0" /> {t('Use SMS code')}
                     </TabsTrigger>
-                    <TabsTrigger value="password">
-                        <KeyRound className="size-4" /> {t('Use password')}
+                    <TabsTrigger value="password" className="h-auto min-h-8 py-1 whitespace-normal">
+                        <KeyRound className="size-4 shrink-0" /> {t('Use password')}
                     </TabsTrigger>
                 </TabsList>
                 <TabsContent value="code">

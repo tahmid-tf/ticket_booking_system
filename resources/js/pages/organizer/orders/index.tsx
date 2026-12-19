@@ -58,7 +58,7 @@ export default function OrdersIndex({ orders, filters, events, canAddCustomEntri
             <div className="grid gap-4">
                 <div className="flex flex-wrap items-center gap-2">
                     <form
-                        className="flex min-w-[16rem] flex-1 gap-2"
+                        className="flex min-w-[16rem] flex-1 gap-2 lg:basis-full"
                         onSubmit={(e: FormEvent) => {
                             e.preventDefault();
                             apply({});
@@ -100,7 +100,7 @@ export default function OrdersIndex({ orders, filters, events, canAddCustomEntri
                     <EmptyState icon={<Ticket />} title={filters.search || filters.event || filters.status || filters.tickets ? t('No orders match') : t('No orders yet')} body={t('Paid and refunded orders appear here.')} />
                 ) : (
                     <Card className="overflow-hidden">
-                        <div className="overflow-x-auto">
+                        <div className="relative overflow-x-auto">
                             <table className="w-full min-w-[48rem] text-sm">
                                 <thead className="border-b bg-muted/40 text-left text-muted-foreground">
                                     <tr>
@@ -130,11 +130,13 @@ export default function OrdersIndex({ orders, filters, events, canAddCustomEntri
                                                 {order.buyer ?? '—'}
                                                 {order.contact && <span className="block text-xs text-muted-foreground">{order.contact}</span>}
                                             </td>
-                                            <td className="max-w-[14rem] truncate px-4 py-3">{order.event}</td>
+                                            <td className="max-w-[12rem] truncate px-4 py-3" title={order.event}>
+                                                {order.event}
+                                            </td>
                                             <td className="px-4 py-3">
-                                                <ul className="flex max-w-[14rem] flex-wrap gap-1.5" aria-label={t(':count tickets', { count: order.tickets })}>
+                                                <ul className="flex max-w-[11rem] flex-wrap gap-1.5" aria-label={t(':count tickets', { count: order.tickets })}>
                                                     {order.ticket_numbers.map((ticket) => (
-                                                        <li key={ticket.number} className="inline-flex items-center gap-1">
+                                                        <li key={ticket.number} className="inline-flex items-center gap-1 whitespace-nowrap">
                                                             <span className={cn('font-mono text-xs font-semibold', (ticket.status === 'deleted' || ticket.status === 'void') && 'text-muted-foreground line-through')}>{ticket.number}</span>
                                                             {ticket.status === 'deleted' && <Badge variant="destructive">{t('Deleted')}</Badge>}
                                                             {ticket.status === 'void' && <Badge variant="secondary">{t('Void')}</Badge>}
@@ -149,7 +151,8 @@ export default function OrdersIndex({ orders, filters, events, canAddCustomEntri
                                             <td className="px-4 py-3 text-muted-foreground">
                                                 {order.paid_at && (
                                                     <>
-                                                        {formatEventDate(order.paid_at, locale)} {formatTime(order.paid_at, locale)}
+                                                        <span className="block whitespace-nowrap">{formatEventDate(order.paid_at, locale)}</span>
+                                                        <span className="block text-xs whitespace-nowrap">{formatTime(order.paid_at, locale)}</span>
                                                         {order.custom_entry ? (
                                                             <span className="mt-1 block">
                                                                 <CustomEntryLabel by={order.entered_by} />

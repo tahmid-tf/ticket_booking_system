@@ -7,6 +7,7 @@ import { Menu, MenuContent, MenuItem, MenuTrigger } from '@/components/ui/menu';
 import { Dialog, DialogContent } from '@/components/ui/overlay';
 import { Badge, Card } from '@/components/ui/primitives';
 import { initials } from '@/components/user-menu';
+import { useConfirm } from '@/hooks/use-confirm';
 import { useTrans } from '@/hooks/use-trans';
 import { formatEventDate } from '@/lib/dates';
 import { cn } from '@/lib/utils';
@@ -251,7 +252,7 @@ function NewLoginsDialog({ logins }: { logins: ScannerLogin[] }) {
     return (
         <Dialog open={open} onOpenChange={setOpen}>
             <DialogContent title={t('Scanner logins created')} description={t('Copy these passwords now. They are not shown again, but you can set a new one any time.')} className="max-w-2xl">
-                <div className="overflow-x-auto rounded-lg border">
+                <div className="relative overflow-x-auto rounded-lg border">
                     <table className="w-full min-w-[30rem] text-sm">
                         <thead className="bg-muted/50 text-left text-muted-foreground">
                             <tr>
@@ -287,18 +288,33 @@ function NewLoginsDialog({ logins }: { logins: ScannerLogin[] }) {
  */
 export function useStaffAccountActions(deleteMessage: string) {
     const { t } = useTrans();
+    const { confirm, confirmation } = useConfirm();
 
     return {
-        remove: (account: StaffAccount) => {
-            if (window.confirm(t(deleteMessage, { name: account.name }))) {
-                router.delete(route('organizer.team.accounts.destroy', account.id), { preserveScroll: true });
-            }
-        },
-        freeze: (account: StaffAccount) => {
-            if (window.confirm(t('Freeze :name? Whoever is using it is signed out and cannot sign in until you unfreeze it.', { name: account.name }))) {
-                router.post(route('organizer.team.accounts.freeze', account.id), {}, { preserveScroll: true });
-            }
-        },
+        confirmation,
+        remove: (account: StaffAccount) =>
+            confirm({
+                title: t('Delete :name?', { name: account.name }),
+                description: deleteMessage,
+                action: (
+                    <>
+                        <Trash2 /> {t('Yes, delete account')}
+                    </>
+                ),
+                destructive: true,
+                visit: (options) => router.delete(route('organizer.team.accounts.destroy', account.id), options),
+            }),
+        freeze: (account: StaffAccount) =>
+            confirm({
+                title: t('Freeze :name?', { name: account.name }),
+                description: t('Whoever is using it is signed out and cannot sign in until you unfreeze it.'),
+                action: (
+                    <>
+                        <Snowflake /> {t('Yes, freeze account')}
+                    </>
+                ),
+                visit: (options) => router.post(route('organizer.team.accounts.freeze', account.id), {}, options),
+            }),
         unfreeze: (account: StaffAccount) => router.delete(route('organizer.team.accounts.unfreeze', account.id), { preserveScroll: true }),
         restore: (account: StaffAccount) => router.post(route('organizer.team.accounts.restore', account.id), {}, { preserveScroll: true }),
     };
@@ -343,7 +359,7 @@ export function ScannerAccounts({ accounts, newLogins, canManage }: { accounts: 
     const [generating, setGenerating] = useState(false);
     const active = accounts.filter((account) => account.deleted_at === null);
     const deleted = accounts.filter((account) => account.deleted_at !== null);
-    const { remove, freeze, unfreeze, restore } = useStaffAccountActions('Delete :name? They are signed out and can no longer scan. You can restore the account later.');
+    const { remove, freeze, unfreeze, restore, confirmation } = useStaffAccountActions(t('They are signed out and can no longer scan. You can restore the account later.'));
 
     const [confirmingGenerate, setConfirmingGenerate] = useState(false);
     const generate = () =>
@@ -356,9 +372,9 @@ export function ScannerAccounts({ accounts, newLogins, canManage }: { accounts: 
     return (
         <Card className="overflow-hidden">
             <div className="flex flex-wrap items-center gap-3 border-b px-6 py-4">
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 basis-64">
                     <h2 className="flex items-center gap-2 font-semibold">
-                        <ScanLine className="size-4" aria-hidden /> {t('Scanner accounts')} <span className="text-muted-foreground">({active.length})</span>
+                        <ScanLine className="size-4 shrink-0" aria-hidden /> {t('Scanner accounts')} <span className="text-muted-foreground">({active.length})</span>
                     </h2>
                     <p className="mt-0.5 text-sm text-muted-foreground">{t('Shared logins for gate staff. They can only check tickets in at the events you assign them to.')}</p>
                 </div>
@@ -457,6 +473,7 @@ export function ScannerAccounts({ accounts, newLogins, canManage }: { accounts: 
                 />
             )}
             {settingPassword && <PasswordDialog account={settingPassword} onClose={() => setSettingPassword(null)} />}
+            {confirmation}
             {newLogins.length > 0 && <NewLoginsDialog key={newLogins.map((login) => login.email).join()} logins={newLogins} />}
         </Card>
     );

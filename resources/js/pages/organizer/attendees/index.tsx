@@ -308,7 +308,7 @@ export default function AttendeesIndex({ events, event, filters, tickets, checkI
 
                     {tickets && tickets.data.length > 0 ? (
                         <Card className="overflow-hidden">
-                            <div className="overflow-x-auto">
+                            <div className="relative overflow-x-auto">
                                 <table className="w-full min-w-[48rem] text-sm">
                                     <thead className="border-b bg-muted/40 text-left text-muted-foreground">
                                         <tr>

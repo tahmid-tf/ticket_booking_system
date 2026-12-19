@@ -164,7 +164,7 @@ export default function OrganizerDashboard({ kpis, daily, ticketTypes, upcoming,
                     {recentOrders.length === 0 ? (
                         <p className="px-5 pb-5 text-sm text-muted-foreground">{t('Orders appear here as soon as someone buys.')}</p>
                     ) : (
-                        <div className="overflow-x-auto">
+                        <div className="relative overflow-x-auto">
                             <table className="w-full min-w-[40rem] text-sm">
                                 <thead className="border-y bg-muted/40 text-left text-muted-foreground">
                                     <tr>

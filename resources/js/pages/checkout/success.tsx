@@ -29,7 +29,7 @@ type OrderPageProps = {
         pdf_url: string | null;
         tickets: OrderTicket[];
     };
-    event: { slug: string; title: string; starts_at: string | null; ends_at: string | null; venue: string | null; address: string | null; city: string | null };
+    event: { slug: string; title: string; starts_at: string | null; ends_at: string | null; venue: string | null; address: string | null; city: string | null; is_cancelled: boolean };
 };
 
 /** Google Calendar "add event" link; dates in UTC basic format. */
@@ -83,6 +83,7 @@ function PendingPayment() {
 
 export default function OrderShow({ order, event }: OrderPageProps) {
     const { t, locale } = useTrans();
+    const heading = event.is_cancelled ? t('This event has been cancelled') : t("You're going!");
     const isPaid = order.status === 'paid' || order.status === 'partially_refunded';
     const awaitingPayment = order.status === 'pending' && order.payment_status === 'initiated';
     const calendar = calendarUrl(event);
@@ -131,14 +132,14 @@ export default function OrderShow({ order, event }: OrderPageProps) {
 
     return (
         <>
-            <Head title={t("You're going!")} />
+            <Head title={heading} />
 
             <div className="mx-auto max-w-lg px-4 py-14">
                 <div className="text-center">
                     <motion.div initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 260, damping: 18 }}>
-                        <CheckCircle2 className="mx-auto size-16 text-success" aria-hidden />
+                        {event.is_cancelled ? <XCircle className="mx-auto size-16 text-destructive" aria-hidden /> : <CheckCircle2 className="mx-auto size-16 text-success" aria-hidden />}
                     </motion.div>
-                    <h1 className="mt-6 text-3xl font-bold tracking-tight">{t("You're going!")}</h1>
+                    <h1 className="mt-6 text-3xl font-bold tracking-tight">{heading}</h1>
                     <p className="mt-2 text-muted-foreground">
                         {event.title}
                         {when && ` · ${when}`}
@@ -170,19 +171,21 @@ export default function OrderShow({ order, event }: OrderPageProps) {
                 </Card>
 
                 <p className="mt-4 text-center text-sm text-muted-foreground">
-                    {t('Your tickets will be sent to :email and :phone.', { email: order.buyer_email ?? '', phone: order.buyer_phone ?? '' })}
+                    {event.is_cancelled
+                        ? t(order.total > 0 ? 'Your tickets no longer work. The organizer refunds your ticket price.' : 'Your tickets no longer work.')
+                        : t('Your tickets will be sent to :email and :phone.', { email: order.buyer_email ?? '', phone: order.buyer_phone ?? '' })}
                 </p>
 
                 <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-center">
                     <a href={order.tickets_url ?? route('tickets.index')} className={cn(buttonVariants({ size: 'lg' }))}>
                         <Ticket /> {t('View my tickets')}
                     </a>
-                    {order.pdf_url && (
+                    {order.pdf_url && !event.is_cancelled && (
                         <a href={order.pdf_url} target="_blank" rel="noopener" className={cn(buttonVariants({ size: 'lg', variant: 'outline' }))}>
                             <Download /> {t('PDF')}
                         </a>
                     )}
-                    {calendar && (
+                    {calendar && !event.is_cancelled && (
                         <a href={calendar} target="_blank" rel="noopener noreferrer" className={cn(buttonVariants({ size: 'lg', variant: 'outline' }))}>
                             <CalendarPlus /> {t('Add to calendar')}
                         </a>

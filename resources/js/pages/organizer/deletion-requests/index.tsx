@@ -118,7 +118,7 @@ export default function DeletionRequests({ requests, canDecide }: Props) {
                     <EmptyState icon={<Inbox />} title={t('No deletion requests')} body={t('Requests from managers appear here.')} />
                 ) : (
                     <Card className="overflow-hidden">
-                        <div className="overflow-x-auto">
+                        <div className="relative overflow-x-auto">
                             <table className="w-full min-w-[60rem] text-sm">
                                 <thead className="border-b bg-muted/40 text-left text-muted-foreground">
                                     <tr>
@@ -138,7 +138,7 @@ export default function DeletionRequests({ requests, canDecide }: Props) {
                                                 <span className="block text-xs text-muted-foreground">{when(row.requested_at)}</span>
                                             </td>
                                             <td className="px-4 py-3">
-                                                <span className="font-mono text-xs font-semibold">{row.ticket_number}</span>
+                                                <span className="font-mono text-xs font-semibold whitespace-nowrap">{row.ticket_number}</span>
                                                 <span className="block text-xs text-muted-foreground">{[row.holder, row.ticket_type].filter(Boolean).join(' · ')}</span>
                                             </td>
                                             <td className="max-w-[12rem] truncate px-4 py-3">{row.event}</td>
@@ -152,7 +152,7 @@ export default function DeletionRequests({ requests, canDecide }: Props) {
                                             <td className="max-w-[18rem] px-4 py-3 whitespace-pre-line">{row.reason}</td>
                                             <td className="px-4 py-3">
                                                 {row.status === 'pending' ? (
-                                                    <div className="flex flex-wrap items-center gap-2">
+                                                    <div className="flex items-center gap-2">
                                                         <Badge variant="warning">{t('Waiting')}</Badge>
                                                         {canDecide && (
                                                             <>

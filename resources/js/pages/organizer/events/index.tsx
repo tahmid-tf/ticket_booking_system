@@ -7,6 +7,7 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { Input, NativeSelect } from '@/components/ui/input';
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '@/components/ui/menu';
 import { Badge, Card, EmptyState } from '@/components/ui/primitives';
+import { useConfirm } from '@/hooks/use-confirm';
 import { useTrans } from '@/hooks/use-trans';
 import OrganizerLayout from '@/layouts/organizer-layout';
 import { formatDateRange } from '@/lib/dates';
@@ -43,11 +44,20 @@ export default function EventsIndex({ events, canManage }: { events: EventRow[];
     const visible = events.filter((event) => matches(event, filters));
     const statuses = (Object.keys(STATUS_LABEL) as EventStatus[]).filter((status) => events.some((event) => event.status === status));
 
-    const remove = (event: EventRow) => {
-        if (window.confirm(t('Delete the draft :title?', { title: event.title }))) {
-            router.delete(route('organizer.events.destroy', event.ulid));
-        }
-    };
+    const { confirm, confirmation } = useConfirm();
+
+    const remove = (event: EventRow) =>
+        confirm({
+            title: t('Delete the draft :title?', { title: event.title }),
+            description: t('Everything you filled in for this event is removed. You cannot bring it back.'),
+            action: (
+                <>
+                    <Trash2 /> {t('Yes, delete draft')}
+                </>
+            ),
+            destructive: true,
+            visit: (options) => router.delete(route('organizer.events.destroy', event.ulid), options),
+        });
 
     return (
         <>
@@ -168,6 +178,7 @@ export default function EventsIndex({ events, canManage }: { events: EventRow[];
                     })}
                 </div>
             )}
+            {confirmation}
         </>
     );
 }

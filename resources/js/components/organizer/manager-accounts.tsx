@@ -85,14 +85,14 @@ export function ManagerAccounts({ accounts, canManage }: { accounts: StaffAccoun
     const [settingPassword, setSettingPassword] = useState<StaffAccount | null>(null);
     const active = accounts.filter((account) => account.deleted_at === null);
     const deleted = accounts.filter((account) => account.deleted_at !== null);
-    const { remove, freeze, unfreeze, restore } = useStaffAccountActions('Delete :name? They are signed out and can no longer see your organization. You can restore the account later.');
+    const { remove, freeze, unfreeze, restore, confirmation } = useStaffAccountActions(t('They are signed out and can no longer see your organization. You can restore the account later.'));
 
     return (
         <Card className="overflow-hidden">
             <div className="flex flex-wrap items-center gap-3 border-b px-6 py-4">
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 basis-64">
                     <h2 className="flex items-center gap-2 font-semibold">
-                        <ShieldCheck className="size-4" aria-hidden /> {t('Manager accounts')} <span className="text-muted-foreground">({active.length})</span>
+                        <ShieldCheck className="size-4 shrink-0" aria-hidden /> {t('Manager accounts')} <span className="text-muted-foreground">({active.length})</span>
                     </h2>
                     <p className="mt-0.5 text-sm text-muted-foreground">{t('View-only logins for your office staff. They can add custom entries and ask you to delete tickets.')}</p>
                 </div>
@@ -156,6 +156,7 @@ export function ManagerAccounts({ accounts, canManage }: { accounts: StaffAccoun
             <CreateManagerDialog open={creating} onClose={() => setCreating(false)} />
             {editing && <EditDialog account={editing} title={t('Edit manager account')} description={t('The login email stays the same.')} onClose={() => setEditing(null)} />}
             {settingPassword && <PasswordDialog account={settingPassword} onClose={() => setSettingPassword(null)} />}
+            {confirmation}
         </Card>
     );
 }

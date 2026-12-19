@@ -74,7 +74,7 @@ function QuestionInput({ question, id, value, error, onChange }: { question: Que
         return (
             <div>
                 <label htmlFor={id} className="flex items-start gap-2 text-sm">
-                    <input id={id} type="checkbox" className="mt-0.5 size-4 accent-primary" checked={value === true} onChange={(e) => onChange(e.target.checked)} />
+                    <input id={id} type="checkbox" className="mt-0.5 size-4 shrink-0 accent-primary" checked={value === true} onChange={(e) => onChange(e.target.checked)} />
                     <span>{label}</span>
                 </label>
                 {error && <p className="mt-1 text-sm text-destructive">{error}</p>}

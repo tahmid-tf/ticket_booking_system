@@ -15,13 +15,6 @@
     $at = fn ($date) => $date?->timezone($zone)->translatedFormat('j M Y, g:i a');
     $icon = fn (Heroicon $icon) => \Filament\Support\generate_icon_html($icon, size: IconSize::Small);
     $problems = collect($checks)->where('ok', false)->count();
-    $accountLabels = [
-        'bank_name' => __('Bank'),
-        'branch' => __('Branch'),
-        'account_number' => __('Account number'),
-        'routing_number' => __('Routing number'),
-        'wallet_number' => __('Wallet number'),
-    ];
     $card = 'rounded-xl border border-gray-200 bg-white p-5 dark:border-white/10 dark:bg-gray-900';
     $heading = 'text-base font-semibold text-gray-950 dark:text-white';
     $muted = 'text-gray-500 dark:text-gray-400';
@@ -112,7 +105,7 @@
                                 {{ $payout->requested_by ? __($payout->is_cancellation ? 'Cancellation requested by :name on :date' : 'Requested by :name on :date', ['name' => $payout->requester?->name ?? __('a removed team member'), 'date' => $at($payout->created_at)]) : __('Paid without a request') }}
                             </p>
                             @if ($payout->status === PayoutStatus::Paid)
-                                <p class="{{ $muted }}">{{ __($payout->is_cancellation ? 'Cancellation confirmed by :name on :date' : 'Paid by :name on :date', ['name' => $payout->processor?->name ?? '—', 'date' => $at($payout->paid_at)]) }}@if ($payout->amount > 0 && $payout->account) · {{ $payout->account->display_hint }}@endif</p>
+                                <p class="{{ $muted }}">{{ __($payout->is_cancellation ? 'Cancellation confirmed by :name on :date' : 'Paid by :name on :date', ['name' => $payout->processor?->name ?? '—', 'date' => $at($payout->paid_at)]) }}@if ($payout->amount > 0 && $payout->account) · {{ $payout->account->fullLabel() }}@endif</p>
                                 @if (filled($payout->reference))
                                     <p class="{{ $muted }}">{{ __('Reference') }}: <span class="font-mono text-gray-950 dark:text-white">{{ $payout->reference }}</span></p>
                                 @endif
@@ -168,19 +161,10 @@
             <h2 class="{{ $heading }}">{{ __('Payout account') }}</h2>
             @if ($account)
                 <dl class="mt-3 grid gap-2.5">
-                    <div><dt class="{{ $muted }}">{{ __('Account name') }}</dt><dd class="font-medium">{{ $account->account_name }}</dd></div>
-                    @if ($showAccount)
-                        @foreach ($account->details ?? [] as $key => $value)
-                            <div><dt class="{{ $muted }}">{{ $accountLabels[$key] ?? $key }}</dt><dd class="font-mono select-all">{{ $value }}</dd></div>
-                        @endforeach
-                    @else
-                        <div><dt class="{{ $muted }}">{{ __('Account') }}</dt><dd class="font-medium">{{ $account->display_hint }}</dd></div>
-                    @endif
+                    @foreach ($account->describe() as $detail)
+                        <div><dt class="{{ $muted }}">{{ $detail['label'] }}</dt><dd class="font-medium break-words select-all">{{ $detail['value'] }}</dd></div>
+                    @endforeach
                 </dl>
-                @unless ($showAccount)
-                    <x-filament::button color="gray" size="sm" class="mt-4" wire:click="revealAccount">{{ __('Show full number') }}</x-filament::button>
-                    <p class="mt-2 text-xs {{ $muted }}">{{ __('Viewing it is recorded.') }}</p>
-                @endunless
             @else
                 <p class="mt-2 {{ $muted }}">{{ __('The organizer has not added one yet.') }}</p>
             @endif

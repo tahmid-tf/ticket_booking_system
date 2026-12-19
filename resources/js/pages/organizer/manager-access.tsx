@@ -6,6 +6,7 @@ import { FrozenBadge } from '@/components/organizer/scanner-accounts';
 import { Button } from '@/components/ui/button';
 import { Badge, Card, EmptyState } from '@/components/ui/primitives';
 import { initials } from '@/components/user-menu';
+import { useConfirm } from '@/hooks/use-confirm';
 import { useTrans } from '@/hooks/use-trans';
 import { cn } from '@/lib/utils';
 import OrganizerLayout from '@/layouts/organizer-layout';
@@ -138,14 +139,33 @@ export default function ManagerAccess({ managers, permissions }: { managers: Man
         return needle === '' ? managers : managers.filter((manager) => `${manager.name} ${manager.email ?? ''}`.toLowerCase().includes(needle));
     }, [managers, query]);
 
-    const select = (id: number) => {
-        if (id === selected?.id || (dirty && !window.confirm(t('You have unsaved changes. Leave them?')))) {
-            return;
-        }
+    const { confirm, confirmation } = useConfirm();
 
+    const open = (id: number) => {
         setDirty(false);
         setSelectedId(id);
         document.getElementById('manager-access-editor')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    };
+
+    const select = (id: number) => {
+        if (id === selected?.id) {
+            return;
+        }
+
+        if (!dirty) {
+            open(id);
+
+            return;
+        }
+
+        confirm({
+            title: t('Leave without saving?'),
+            description: t('Your changes to the access of :name are lost.', { name: selected.name }),
+            action: t('Leave without saving'),
+            dismiss: t('Keep editing'),
+            destructive: true,
+            run: () => open(id),
+        });
     };
 
     return (
@@ -229,6 +249,7 @@ export default function ManagerAccess({ managers, permissions }: { managers: Man
                     </div>
                 )}
             </div>
+            {confirmation}
         </OrganizerLayout>
     );
 }

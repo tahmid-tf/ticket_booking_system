@@ -264,7 +264,7 @@ export default function EventShow({ event, isPreview, related }: { event: Public
                     <section className="mt-10">
                         <h2 className="text-xl font-bold">{t('Organizer')}</h2>
                         <Card className="mt-3 flex flex-wrap items-center gap-4 p-4">
-                            <Link href={route('organizers.show', event.organizer.slug)} className="flex min-w-0 flex-1 items-center gap-4">
+                            <Link href={route('organizers.show', event.organizer.slug)} className="flex min-w-0 flex-1 basis-52 items-center gap-4">
                                 {event.organizer.logo_url ? (
                                     <img src={event.organizer.logo_url} alt="" className="size-12 rounded-full object-cover" loading="lazy" width={48} height={48} />
                                 ) : (
@@ -278,7 +278,7 @@ export default function EventShow({ event, isPreview, related }: { event: Public
                                         {event.organizer.verified && <BadgeCheck className="size-4 shrink-0 text-primary" aria-label={t('Verified')} />}
                                     </p>
                                     <p className="text-sm text-muted-foreground">
-                                        {t(':count events hosted', { count: event.organizer.events_count })} · {t(':count followers', { count: event.organizer.followers_count })}
+                                        {t(event.organizer.events_count === 1 ? ':count event hosted' : ':count events hosted', { count: event.organizer.events_count })} · {t(event.organizer.followers_count === 1 ? ':count follower' : ':count followers', { count: event.organizer.followers_count })}
                                     </p>
                                 </div>
                             </Link>

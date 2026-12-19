@@ -78,7 +78,19 @@ html[lang='bn'] .fi-body {
 }
 
 .fi-topbar-end {
-    @apply order-3 gap-x-1;
+    @apply order-3 shrink-0 gap-x-1;
+}
+
+/* On phones the search is an icon that opens when tapped, so the title and the menu fit. */
+@media (max-width: 39.99rem) {
+    .fi-topbar .fi-global-search-field .fi-input {
+        /* Reaches under the icon, so tapping the icon focuses it. */
+        @apply -ms-9 w-9 cursor-pointer ps-9 pe-0 transition-[width] placeholder:text-transparent;
+    }
+
+    .fi-topbar .fi-global-search-field:focus-within .fi-input {
+        @apply w-40 cursor-text pe-3 placeholder:text-gray-400;
+    }
 }
 
 /* The page heading now lives in the header, as in the organizer panel. */
@@ -218,9 +230,49 @@ html[lang='bn'] .fi-body {
     @apply shadow-none ring-gray-200 dark:bg-gray-950 dark:ring-gray-700;
 }
 
-/* Buttons: the organizer's bolder labels. */
+/* Buttons: the organizer's bolder labels, and white text on solid colours in light mode too. */
 .fi-btn {
     @apply font-semibold;
+}
+
+.fi-btn.fi-color-primary:not(.fi-outlined),
+.fi-btn.fi-color-success:not(.fi-outlined) {
+    @apply bg-primary-600 text-white hover:bg-primary-700 dark:bg-primary-600 dark:text-white dark:hover:bg-primary-500;
+
+    & > .fi-icon {
+        @apply text-white;
+    }
+}
+
+.fi-btn.fi-color-success:not(.fi-outlined) {
+    @apply bg-success-700 hover:bg-success-800 dark:bg-success-700 dark:hover:bg-success-600;
+}
+
+/* A filter count only when something is filtered, not a red "0". */
+.fi-ta-ctn:not(:has(.fi-ta-filter-indicators)) .fi-ta-filters-dropdown .fi-icon-btn-badge-ctn,
+.fi-ta-ctn:not(:has(.fi-ta-filter-indicators)) .fi-ta-filters-trigger-action-ctn .fi-icon-btn-badge-ctn {
+    display: none;
+}
+
+/* No empty row above the search box on phones. */
+.fi-ta-header-toolbar > .fi-ta-actions:not(:has(*)) {
+    display: none;
+}
+
+/* Wide tables scroll sideways; the row buttons stay in view. */
+@media (min-width: 48rem) {
+    .fi-ta-cell:last-child:has(> .fi-ta-actions) {
+        @apply sticky end-0 z-1 bg-white dark:bg-gray-900;
+    }
+
+    /* Solid versions of the see-through header and hover colours above. */
+    .fi-ta-actions-header-cell:last-child {
+        @apply sticky end-0 z-1 bg-gray-50 dark:bg-[oklch(0.248_0.01_260)];
+    }
+
+    .fi-ta-row:hover > .fi-ta-cell:last-child:has(> .fi-ta-actions) {
+        @apply bg-gray-50 dark:bg-[oklch(0.224_0.01_260)];
+    }
 }
 
 /* Popups and menus: bordered panels on the card colour. */

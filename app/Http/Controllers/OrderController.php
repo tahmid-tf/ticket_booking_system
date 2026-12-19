@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\EventStatus;
 use App\Enums\PaymentStatus;
 use App\Models\Order;
 use App\Models\Payment;
@@ -60,6 +61,7 @@ class OrderController extends Controller
                 'venue' => $event->is_online ? null : $event->venue?->name,
                 'address' => $event->venue?->address,
                 'city' => $event->city?->localizedName(app()->getLocale()),
+                'is_cancelled' => $event->status === EventStatus::Cancelled,
             ],
         ]);
     }

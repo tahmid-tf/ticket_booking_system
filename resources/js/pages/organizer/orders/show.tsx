@@ -79,7 +79,7 @@ function RefundDialog({ order, open, onOpenChange }: { order: Order; open: boole
 
                     {form.data.type === 'full' && fees > 0 && (
                         <label className="flex items-start gap-3 text-sm">
-                            <input type="checkbox" className="mt-0.5 size-4 accent-primary" checked={form.data.include_fees} onChange={(e) => form.setData('include_fees', e.target.checked)} />
+                            <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-primary" checked={form.data.include_fees} onChange={(e) => form.setData('include_fees', e.target.checked)} />
                             <span>
                                 {t('Also refund the booking fees (:amount)', { amount: formatMoney(fees, { locale }) })}
                                 <span className="block text-muted-foreground">{t('Fees come out of your earnings, not the buyer\'s refund.')}</span>
@@ -162,7 +162,7 @@ export default function OrderShow({ order, canRefund, canDeleteTickets, canReque
                         )}
                         <Card className="overflow-hidden">
                             <h2 className="p-5 pb-3 font-semibold">{t('Tickets')}</h2>
-                            <div className="overflow-x-auto">
+                            <div className="relative overflow-x-auto">
                                 <table className="w-full min-w-[36rem] text-sm">
                                     <thead className="border-y bg-muted/40 text-left text-muted-foreground">
                                         <tr>

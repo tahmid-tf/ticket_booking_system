@@ -163,7 +163,7 @@ export default function CancelEvent({ event, tickets, youReceive, owedToBuyers, 
                     </Field>
                 </Card>
 
-                <div className="flex flex-wrap justify-end gap-2">
+                <div className="grid gap-2 sm:flex sm:justify-end">
                     <Link href={route('organizer.events.index')} className={buttonVariants({ variant: 'outline', size: 'lg' })}>
                         {t('Keep the event')}
                     </Link>

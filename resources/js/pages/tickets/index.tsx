@@ -204,7 +204,8 @@ function TicketList({ tickets }: { tickets: TicketPassData[] }) {
                                     <p className="line-clamp-1 font-semibold">{first.event_title}</p>
                                     <p className="text-sm text-muted-foreground">{formatEventDate(first.starts_at, locale)}</p>
                                     <div className="mt-2 flex flex-wrap gap-1.5">
-                                        <Badge variant="outline">{t(':count tickets', { count: event.tickets.length })}</Badge>
+                                        {first.event_cancelled && <Badge variant="destructive">{t('Cancelled')}</Badge>}
+                                        <Badge variant="outline">{t(event.tickets.length === 1 ? ':count ticket' : ':count tickets', { count: event.tickets.length })}</Badge>
                                         {used > 0 && <Badge variant="success">{t(':count checked in', { count: used })}</Badge>}
                                     </div>
                                 </button>
@@ -215,7 +216,7 @@ function TicketList({ tickets }: { tickets: TicketPassData[] }) {
             )}
 
             <div className={cn(events.length === 1 && 'lg:col-span-2')}>
-                <TicketPager tickets={active.tickets} renderBelow={(ticket) => !ticket.is_past && <TicketActions ticket={ticket} />} />
+                <TicketPager tickets={active.tickets} renderBelow={(ticket) => !ticket.is_past && !ticket.event_cancelled && <TicketActions ticket={ticket} />} />
             </div>
         </div>
     );

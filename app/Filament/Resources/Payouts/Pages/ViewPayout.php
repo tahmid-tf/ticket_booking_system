@@ -40,10 +40,6 @@ class ViewPayout extends ViewRecord
 {
     protected static string $resource = PayoutResource::class;
 
-    /** Whether the full account number is on screen. */
-    #[Locked]
-    public bool $showAccount = false;
-
     /** The figures as they were when the admin opened the page; paying checks they still hold. */
     #[Locked]
     public string $reviewed = '';
@@ -53,6 +49,7 @@ class ViewPayout extends ViewRecord
         parent::mount($record);
 
         $this->rememberReviewed();
+        $this->recordAccountViewed();
     }
 
     public function getTitle(): string
@@ -219,15 +216,12 @@ class ViewPayout extends ViewRecord
     }
 
     /**
-     * Bank and wallet numbers are sensitive: record who looked.
+     * The page shows the bank or wallet number in full: record who looked.
      */
-    public function revealAccount(): void
+    private function recordAccountViewed(): void
     {
-        abort_unless(PayoutResource::canAccess(), 403);
-
         if (($account = $this->account()) !== null) {
             activity('payouts')->causedBy(auth()->user())->performedOn($account)->log('payout_account_viewed');
-            $this->showAccount = true;
         }
     }
 
@@ -253,7 +247,6 @@ class ViewPayout extends ViewRecord
             'isCancellation' => $isCancellation,
             'owedToBuyers' => $isCancellation || $event->status === EventStatus::Cancelled ? app(EventPayouts::class)->owedToBuyers($event) : 0,
             'account' => $account,
-            'showAccount' => $this->showAccount,
             'checks' => $isDue || $isCancellation ? app(PayoutChecks::class)->for($event, $breakdown, $account) : [],
             // The open request is shown at the top of the page.
             'history' => $event->payouts()->whereNotIn('id', $event->payouts()->open()->select('id'))->with(['account', 'requester', 'processor', 'media'])->latest('id')->get(),
@@ -317,7 +310,7 @@ class ViewPayout extends ViewRecord
     {
         $account = $this->account();
 
-        return $account === null ? null : "{$account->account_name} ({$account->display_hint})";
+        return $account === null ? null : "{$account->account_name} ({$account->fullLabel()})";
     }
 
     private function openRequest(): ?Payout
@@ -344,6 +337,5 @@ class ViewPayout extends ViewRecord
     {
         $this->event()->refresh()->unsetRelation('latestPayout')->unsetRelation('payouts');
         $this->rememberReviewed();
-        $this->showAccount = false;
     }
 }

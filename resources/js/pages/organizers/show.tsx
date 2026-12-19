@@ -45,13 +45,13 @@ export default function OrganizerShow({ organizer, events }: { organizer: Organi
                             {organizer.verified && <BadgeCheck className="size-7 shrink-0 text-primary" aria-label={t('Verified organizer')} />}
                         </h1>
                         <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted-foreground">
-                            <span>{t(':count followers', { count: organizer.followers_count })}</span>
+                            <span>{t(organizer.followers_count === 1 ? ':count follower' : ':count followers', { count: organizer.followers_count })}</span>
                             <span aria-hidden>·</span>
                             <span>{t(':count upcoming', { count: events.length })}</span>
                             {organizer.past_events_count > 0 && (
                                 <>
                                     <span aria-hidden>·</span>
-                                    <span>{t(':count past events', { count: organizer.past_events_count })}</span>
+                                    <span>{t(organizer.past_events_count === 1 ? ':count past event' : ':count past events', { count: organizer.past_events_count })}</span>
                                 </>
                             )}
                             <span aria-hidden>·</span>

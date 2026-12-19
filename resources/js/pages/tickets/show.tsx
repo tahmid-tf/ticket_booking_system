@@ -21,6 +21,7 @@ type TicketLinkProps = {
 export default function TicketLink({ tickets, reference, pdfUrl }: TicketLinkProps) {
     const { t } = useTrans();
     const title = tickets.length === 1 ? tickets[0].event_title : t(':count tickets', { count: tickets.length });
+    const isCancelled = tickets.every((ticket) => ticket.event_cancelled);
 
     return (
         <>
@@ -52,9 +53,11 @@ export default function TicketLink({ tickets, reference, pdfUrl }: TicketLinkPro
                     />
                 </div>
 
-                <a href={pdfUrl} target="_blank" rel="noopener" className={cn(buttonVariants({ size: 'lg' }), 'mt-8 w-full')}>
-                    <Download /> {tickets.length === 1 ? t('Download PDF') : t('Download all as PDF')}
-                </a>
+                {!isCancelled && (
+                    <a href={pdfUrl} target="_blank" rel="noopener" className={cn(buttonVariants({ size: 'lg' }), 'mt-8 w-full')}>
+                        <Download /> {tickets.length === 1 ? t('Download PDF') : t('Download all as PDF')}
+                    </a>
+                )}
                 {tickets.some((ticket) => ticket.can_transfer) && (
                     <p className="mt-4 text-center text-sm text-muted-foreground">
                         {t('Want to transfer a ticket?')}{' '}
