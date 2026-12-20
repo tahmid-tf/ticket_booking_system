@@ -8,8 +8,8 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 /**
- * Drafts autosave, so only types and limits are checked here; what an event
- * needs before going on sale is in the publish checklist.
+ * Allow incomplete drafts during autosave. Check field formats and limits here, then check
+ * readiness in EventPublisher before publishing.
  */
 class UpdateBasicsRequest extends FormRequest
 {

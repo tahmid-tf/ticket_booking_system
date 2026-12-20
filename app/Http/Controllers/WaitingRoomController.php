@@ -13,12 +13,17 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * The virtual waiting room in front of a high-demand on-sale.
+ * Manage queue entry and admission before buyers can reserve tickets for a high-demand
+ * event.
  */
 class WaitingRoomController extends Controller
 {
     public function __construct(private WaitingRoom $room) {}
 
+    /**
+     * Restore the browser's existing queue position on refresh. Opening this page alone
+     * does not join the queue.
+     */
     public function show(Request $request, Event $event): Response|RedirectResponse
     {
         if (! $event->waiting_room || $event->status !== EventStatus::Published) {

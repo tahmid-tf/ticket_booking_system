@@ -14,6 +14,10 @@ class ListPayouts extends ListRecords
 {
     protected static string $resource = PayoutResource::class;
 
+    /**
+     * Group rejected cancellations with rejected payouts. The cancellation tab keeps
+     * completed cases visible but counts only requests awaiting review.
+     */
     public function getTabs(): array
     {
         return [

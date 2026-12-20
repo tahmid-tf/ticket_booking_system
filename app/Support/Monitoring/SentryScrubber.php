@@ -29,6 +29,10 @@ class SentryScrubber
         '/\b\d{12}\b/',
     ];
 
+    /**
+     * Remove the user identity and scrub exception messages, request data and breadcrumbs
+     * before sending the error report.
+     */
     public static function beforeSend(Event $event, ?EventHint $hint = null): ?Event
     {
         if ($event->getMessage() !== null) {

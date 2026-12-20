@@ -48,6 +48,9 @@ class BuyerLimits
     }
 
     /**
+     * Count existing tickets and holds against the buyer's limit. When checking an open
+     * order, exclude it from that count before adding its requested quantity.
+     *
      * @throws CheckoutException when the buyer would go over the event's limit
      */
     public function ensure(Event $event, int $adding, ?int $userId, ?string $phone, ?string $email, ?int $exceptOrderId = null): void

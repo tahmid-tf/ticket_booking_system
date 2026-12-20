@@ -29,16 +29,10 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 
 /**
- * Paying organizers after their events: the organizer asks, an admin reviews
- * the calculation and either pays (with a transaction copy) or rejects (with
- * remarks). An admin can also pay without being asked.
- *
- * Cancelling an event works the same way before it ends: the organizer asks,
- * sales stop, and an admin sends the ticket money and confirms, or rejects.
- * The organizer refunds the buyers; the platform keeps its fees.
- *
- * Every step locks the organization row first, like the ledger does, so two
- * people can never pay the same event twice.
+ * Review payouts for finished events and cancellation requests for upcoming events. On
+ * cancellation, sales stop and the organizer returns the ticket money to buyers. The
+ * platform keeps its fees. Lock the organization before updating its ledger so concurrent
+ * reviews cannot pay the same balance twice.
  */
 class EventPayouts
 {
@@ -160,6 +154,8 @@ class EventPayouts
     /**
      * Cancels the event for good and records the ticket money sent to the
      * organizer. Without money to send, no reference or copy is needed.
+     * Notify buyers directly here. Dispatching EventCancelled would also
+     * trigger platform refunds for money the organizer is returning.
      */
     public function confirmCancellation(Event $event, User $admin, string $reviewed, ?string $reference = null, ?UploadedFile $proof = null, ?string $remarks = null): Payout
     {
@@ -250,6 +246,10 @@ class EventPayouts
         return $breakdown->fingerprint().':'.($this->accountFor($event)?->id ?? 'none');
     }
 
+    /**
+     * Show open requests first for events still under review. Once an event becomes
+     * payable, an earlier rejected cancellation no longer determines its payout status.
+     */
     public function state(Event $event, PayoutBreakdown $breakdown): EventPayoutState
     {
         $latest = $event->latestPayout;
@@ -379,6 +379,10 @@ class EventPayouts
         return $breakdown;
     }
 
+    /**
+     * Record the ledger boundary with the settlement so later refunds and adjustments can
+     * be included in a subsequent payout.
+     */
     private function settle(Event $event, PayoutBreakdown $breakdown, User $admin): Settlement
     {
         $previous = Settlement::where('event_id', $event->id)->orderByDesc('last_ledger_entry_id')->first();

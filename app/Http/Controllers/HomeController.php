@@ -11,6 +11,10 @@ use Illuminate\Support\Facades\Cookie;
 use Inertia\Inertia;
 use Inertia\Response;
 
+/**
+ * Build the home feed for the visitor's preferred city and include the current
+ * announcement and search filters.
+ */
 class HomeController extends Controller
 {
     public const CITY_COOKIE = 'city';
@@ -51,7 +55,7 @@ class HomeController extends Controller
     }
 
     /**
-     * ?city= picks a city and remembers it for a year; otherwise the remembered one.
+     * Remember the city selected through ?city= for a year and reuse it on later visits.
      */
     private function preferredCity(Request $request): ?City
     {

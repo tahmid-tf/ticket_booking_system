@@ -32,6 +32,9 @@ interface Props {
 
 const POLL_MS = 5000;
 
+/**
+ * Join the waiting room and check the buyer's place until the event admits them.
+ */
 export default function QueueShow({ event, queueOpensAt, salesOpenAt, isActive, status: initialStatus, admissionMinutes, turnstileSiteKey }: Props) {
     const { t, locale } = useTrans();
     const [status, setStatus] = useState<QueueStatus | null>(initialStatus);
@@ -41,6 +44,10 @@ export default function QueueShow({ event, queueOpensAt, salesOpenAt, isActive, 
 
     useEffect(() => setStatus(initialStatus), [initialStatus]);
 
+    /**
+     * Allow only one join request while the queue page is open. Clear the guard after a
+     * validation error so the buyer can retry.
+     */
     const join = useCallback(
         (token: string | null) => {
             if (joinedOnce.current) {

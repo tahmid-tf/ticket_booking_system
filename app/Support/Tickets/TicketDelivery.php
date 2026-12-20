@@ -118,6 +118,10 @@ class TicketDelivery
         ]).' '.($code ? __('Code :code.', ['code' => $code]).' ' : '').__('View: :link', ['link' => $link]));
     }
 
+    /**
+     * Save the provider message ID for delivery updates. Log failures and rethrow them so
+     * the delivery job can retry.
+     */
     private function sendMail(string $to, TicketsMail $mail, Order|Ticket $related): void
     {
         $log = EmailLog::create([
@@ -148,6 +152,10 @@ class TicketDelivery
         }
     }
 
+    /**
+     * Remove the optional angle brackets so outgoing mail and delivery webhooks use the
+     * same message ID.
+     */
     public static function messageId(?string $id): ?string
     {
         return $id === null ? null : trim($id, '<> ');

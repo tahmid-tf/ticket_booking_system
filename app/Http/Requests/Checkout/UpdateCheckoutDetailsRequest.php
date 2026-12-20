@@ -18,6 +18,9 @@ use Illuminate\Validation\Rule;
 class UpdateCheckoutDetailsRequest extends FormRequest
 {
     /**
+     * Count individual tickets across all order lines. Validate shared questions once and
+     * repeat attendee questions for every ticket position.
+     *
      * @return array<string, mixed>
      */
     public function rules(): array
@@ -53,6 +56,9 @@ class UpdateCheckoutDetailsRequest extends FormRequest
     }
 
     /**
+     * Use the organizer's question labels in validation messages so buyers can find the
+     * field even when the form key contains a numeric ID.
+     *
      * @return array<string, string>
      */
     public function attributes(): array
@@ -67,6 +73,9 @@ class UpdateCheckoutDetailsRequest extends FormRequest
     }
 
     /**
+     * Normalize the buyer's contact details and keep only answers to questions that belong
+     * to this event.
+     *
      * @return array{name: string, email: string, phone: string, attendees: list<string|null>, answers: array<string, mixed>}
      */
     public function details(): array
@@ -100,6 +109,9 @@ class UpdateCheckoutDetailsRequest extends FormRequest
     }
 
     /**
+     * A required checkbox must be checked. Other required questions need a value that
+     * passes the rules for their field type.
+     *
      * @return list<mixed>
      */
     private function answerRules(EventQuestion $question): array

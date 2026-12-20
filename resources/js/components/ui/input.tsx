@@ -32,6 +32,10 @@ export function NativeSelect({ className, children, ...props }: ComponentProps<'
     );
 }
 
+/**
+ * Connect the label to the child input using its ID. Show a validation error in place of
+ * the hint until the field is corrected.
+ */
 export function Field({ label, hint, error, children, htmlFor }: { label: string; hint?: string; error?: string; htmlFor: string; children: React.ReactNode }) {
     return (
         <div className="grid min-w-0 grid-cols-1 gap-2">

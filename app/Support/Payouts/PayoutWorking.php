@@ -172,6 +172,9 @@ class PayoutWorking
     }
 
     /**
+     * Show the calculation only when its steps add up to the displayed amount. Deductions
+     * use the absolute value because the row already carries the sign.
+     *
      * @param  list<array{string, int}>  $steps  what is calculated, and its result
      * @return Row
      */

@@ -56,6 +56,10 @@ function Details({ details }: { details: AuditEntry['details'] }) {
     );
 }
 
+/**
+ * Show who changed the organization's records. Open an entry to inspect the submitted
+ * details.
+ */
 export default function AuditLog({ entries, filters }: Props) {
     const { t, locale } = useTrans();
     const [search, setSearch] = useState(filters.search);

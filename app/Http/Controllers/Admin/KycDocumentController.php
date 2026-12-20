@@ -13,6 +13,10 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class KycDocumentController extends Controller
 {
+    /**
+     * Limit downloads to known verification documents and log which reviewer opened each
+     * one.
+     */
     public function __invoke(Request $request, Organization $organization, string $document): Response
     {
         Gate::authorize('reviewKyc', $organization);

@@ -7,6 +7,10 @@ import { ThemeToggle } from '@/components/theme-toggle';
 import { Logo } from '@/layouts/public-layout';
 import { cn } from '@/lib/utils';
 
+/**
+ * Share the page frame across sign-in, registration and verification. Use the wider form
+ * area when collecting organizer details.
+ */
 export default function AuthLayout({ title, description, children, footer, wide = false }: { title: string; description?: string; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
     return (
         <div className="flex min-h-dvh flex-col bg-muted/30">

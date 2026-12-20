@@ -3,6 +3,10 @@ import { useEffect, useState } from 'react';
 import { useTrans } from '@/hooks/use-trans';
 import { cn } from '@/lib/utils';
 
+/**
+ * Switch between light and dark themes and remember the choice when browser storage is
+ * available.
+ */
 export function ThemeToggle({ className }: { className?: string }) {
     const { t } = useTrans();
     const [dark, setDark] = useState(false);

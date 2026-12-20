@@ -23,6 +23,9 @@ interface Device {
     revoked: boolean;
 }
 
+/**
+ * Open an event's check-in dashboard or revoke access for a registered gate device.
+ */
 export default function CheckInIndex({ events, devices, canManage, scanUrl }: { events: EventRow[]; devices: Device[] | null; canManage: boolean; scanUrl: string | null }) {
     const { t, locale } = useTrans();
     const { confirm, confirmation } = useConfirm();

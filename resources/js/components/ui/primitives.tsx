@@ -44,6 +44,10 @@ export function EmptyState({ icon, title, body, action }: { icon: ReactNode; tit
     );
 }
 
+/**
+ * Show a metric and its optional change. The caller decides whether a change is positive
+ * because a lower value can be better for some metrics.
+ */
 export function StatCard({ label, value, delta, icon }: { label: string; value: string; delta?: { value: string; positive: boolean }; icon?: ReactNode }) {
     return (
         <Card className="p-4 sm:p-5">

@@ -8,6 +8,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
+/**
+ * Keep a version of a venue's layout and the seats generated from it. Events can keep
+ * their original seats when the designer saves a new version.
+ */
 #[Fillable(['venue_id', 'name', 'version', 'layout', 'seat_count'])]
 class SeatMap extends Model
 {

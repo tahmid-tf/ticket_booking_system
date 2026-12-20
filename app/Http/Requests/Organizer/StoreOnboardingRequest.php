@@ -14,6 +14,10 @@ class StoreOnboardingRequest extends FormRequest
 {
     use ValidatesKycDetails;
 
+    /**
+     * Allow a first-time organizer to start setup. Resuming setup for an existing
+     * organization requires permission to edit its details.
+     */
     public function authorize(): bool
     {
         $organization = $this->user()->resolveCurrentOrganization();

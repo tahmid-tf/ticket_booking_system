@@ -28,6 +28,10 @@ export interface FormatMoneyOptions {
     symbol?: boolean;
 }
 
+/**
+ * Split integer paisa into taka and the two-digit remainder before applying local grouping.
+ * Hiding decimals drops the remainder without rounding up.
+ */
 export function formatMoney(paisa: number, options: FormatMoneyOptions = {}): string {
     const { locale = 'en', symbol = true } = options;
     const negative = paisa < 0;

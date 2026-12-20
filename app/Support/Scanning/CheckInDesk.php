@@ -48,6 +48,9 @@ class CheckInDesk
     }
 
     /**
+     * Lock the ticket before deciding whether to admit the holder. Save the decision and
+     * ticket change together so simultaneous scans cannot both check someone in.
+     *
      * @param  callable(Ticket, CarbonImmutable): bool  $isCurrentCode
      */
     private function record(Event $event, User $by, string $code, ?Ticket $ticket, callable $isCurrentCode): ScanLog

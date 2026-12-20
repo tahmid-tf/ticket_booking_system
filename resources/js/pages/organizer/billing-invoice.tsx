@@ -28,6 +28,9 @@ interface InvoiceProps {
     sandbox: boolean;
 }
 
+/**
+ * Show the charges on a subscription invoice and let the organizer pay an open invoice.
+ */
 export default function BillingInvoice({ invoice, gateways, sandbox }: InvoiceProps) {
     const { t, locale } = useTrans();
     const money = (paisa: number) => formatMoney(paisa, { locale });

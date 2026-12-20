@@ -10,8 +10,8 @@ use Illuminate\Contracts\Events\ShouldDispatchAfterCommit;
 use Illuminate\Foundation\Events\Dispatchable;
 
 /**
- * Seats of an event were held, released or freed by a refund. Open seat
- * pickers reload the taken seats; the payload names no seats or buyers.
+ * Ask open seat maps to refresh availability after a hold, release or refund. The public
+ * event carries no seat or buyer details.
  */
 class SeatsChanged implements ShouldBroadcast, ShouldDispatchAfterCommit
 {

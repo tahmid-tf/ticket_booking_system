@@ -16,6 +16,10 @@ use Throwable;
  */
 class CheckApplicationHealth
 {
+    /**
+     * Test a database query, a cache write and read, and access to the default queue. The
+     * queue check measures connectivity only.
+     */
     public function handle(DiagnosingHealth $event): void
     {
         $this->check('database', fn () => DB::select('select 1'));
@@ -29,6 +33,10 @@ class CheckApplicationHealth
         $this->check('queue', fn () => Queue::connection()->size('default'));
     }
 
+    /**
+     * Report the original exception for diagnosis and give the health endpoint a short
+     * error naming the unavailable service.
+     */
     private function check(string $service, callable $probe): void
     {
         try {

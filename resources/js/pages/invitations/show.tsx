@@ -13,6 +13,9 @@ interface InvitationData {
     addressedToYou: boolean | null;
 }
 
+/**
+ * Show a team invitation and let the invited user accept it after signing in.
+ */
 export default function InvitationShow({ token, invitation }: { token: string; invitation: InvitationData | null }) {
     const { t } = useTrans();
     const { auth } = usePage<SharedProps>().props;

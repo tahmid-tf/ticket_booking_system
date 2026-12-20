@@ -2,6 +2,10 @@
 
 namespace App\Enums;
 
+/**
+ * Define a user's role within one organization. Platform staff roles are assigned
+ * separately.
+ */
 enum OrganizationRole: string
 {
     case Owner = 'owner';

@@ -27,6 +27,10 @@ export function formatDateRange(startsAt: string, endsAt: string | null | undefi
     return `${moment(startsAt)} – ${endsSameDay ? formatTime(endsAt, locale) : moment(endsAt)}`;
 }
 
+/**
+ * Format the day and month separately for event cards. Both use Dhaka time so the date
+ * matches the event page even for visitors abroad.
+ */
 export function dateParts(iso: string, locale: Locale): { day: string; month: string } {
     const date = new Date(iso);
 

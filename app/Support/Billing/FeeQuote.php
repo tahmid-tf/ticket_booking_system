@@ -25,6 +25,10 @@ final readonly class FeeQuote
         public ?int $expectedAttendees = null,
     ) {}
 
+    /**
+     * Use the expected audience when pricing part of an event. Otherwise, use the combined
+     * quantity of the quoted ticket types.
+     */
     public function attendees(): int
     {
         return $this->expectedAttendees ?? array_sum(array_map(fn (TicketLine $ticket) => $ticket->quantity, $this->tickets));

@@ -11,6 +11,10 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class EnsureFeatureIsEnabled
 {
+    /**
+     * Return a 404 when a feature is off so a saved link cannot open a page hidden from
+     * navigation.
+     */
     public function handle(Request $request, Closure $next, string $feature): Response
     {
         abort_unless((bool) config("features.{$feature}"), 404);

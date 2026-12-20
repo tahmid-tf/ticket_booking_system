@@ -75,6 +75,10 @@ class TicketDeletionController extends Controller
         ]);
     }
 
+    /**
+     * Verify that the ticket belongs to this order and organization before recording the
+     * deletion. Any payment refund is a separate action.
+     */
     public function destroy(Request $request, Order $order, Ticket $ticket, TicketDeleter $deleter): RedirectResponse
     {
         $organization = $this->organization($request);

@@ -98,6 +98,10 @@ function FindByPhone({ lookupPhone, compact = false }: { lookupPhone: string | n
     );
 }
 
+/**
+ * Collect the new holder's contact details and keep the form open on errors. A successful
+ * transfer replaces the original ticket.
+ */
 function TransferDialog({ ticket, open, onOpenChange }: { ticket: TicketPassData; open: boolean; onOpenChange: (open: boolean) => void }) {
     const { t } = useTrans();
     const form = useForm({ name: '', phone: '', email: '' });
@@ -222,6 +226,10 @@ function TicketList({ tickets }: { tickets: TicketPassData[] }) {
     );
 }
 
+/**
+ * Find tickets by verified phone number and group them by event so buyers can switch passes
+ * at the gate.
+ */
 export default function TicketsIndex({ tickets, phones, lookupPhone }: TicketsProps) {
     const { t } = useTrans();
     const upcoming = tickets.filter((ticket) => !ticket.is_past);

@@ -108,12 +108,20 @@ function EventRail({ events, priorityCount = 0 }: { events: EventCardData[]; pri
     );
 }
 
+/**
+ * Rank cities with known coordinates by approximate distance. Scale longitude by latitude
+ * because a degree of longitude covers less ground farther from the equator.
+ */
 function nearestCity(cities: CityOption[], latitude: number, longitude: number): CityOption | undefined {
     const distance = (city: CityOption) => (city.latitude! - latitude) ** 2 + ((city.longitude! - longitude) * Math.cos((latitude * Math.PI) / 180)) ** 2;
 
     return cities.filter((city) => city.latitude !== null && city.longitude !== null).sort((a, b) => distance(a) - distance(b))[0];
 }
 
+/**
+ * Help visitors find events by city and category. The selected city also applies on their
+ * next visit.
+ */
 export default function Home({ feed, city, cities, banner }: HomeProps) {
     const { t } = useTrans();
     const showPricing = usePage<SharedProps>().props.show_pricing;
@@ -123,6 +131,10 @@ export default function Home({ feed, city, cities, banner }: HomeProps) {
         router.get(route('home'), { city: slug ?? '' }, { preserveScroll: true, only: ['feed', 'city'] });
     };
 
+    /**
+     * Find the closest city on the device and send its slug to the site. The browser
+     * coordinates stay local.
+     */
     const locate = () => {
         if (!('geolocation' in navigator)) {
             toast.error(t('Location is not available on this device.'));

@@ -39,6 +39,10 @@ function Row({ label, children, strong = false }: { label: string; children: Rea
     );
 }
 
+/**
+ * A whole-order refund releases unused tickets. A partial refund returns the entered amount
+ * and leaves ticket status unchanged.
+ */
 function RefundDialog({ order, open, onOpenChange }: { order: Order; open: boolean; onOpenChange: (open: boolean) => void }) {
     const { t, locale } = useTrans();
     const form = useForm<{ type: 'full' | 'partial'; include_fees: boolean; amount: string; reason: string }>({ type: 'full', include_fees: true, amount: '', reason: '' });
@@ -109,6 +113,10 @@ function RefundDialog({ order, open, onOpenChange }: { order: Order; open: boole
 
 type OrderTicket = Order['tickets'][number];
 
+/**
+ * Review one order and its tickets. Ticket deletion and payment refunds are separate
+ * actions.
+ */
 export default function OrderShow({ order, canRefund, canDeleteTickets, canRequestDeletion }: { order: Order; canRefund: boolean; canDeleteTickets: boolean; canRequestDeletion: boolean }) {
     const showsTicketActions = canDeleteTickets || canRequestDeletion;
     const { t, locale } = useTrans();

@@ -31,6 +31,10 @@ interface Props {
     events: { ulid: string; title: string }[];
 }
 
+/**
+ * Review accepted and refused scans across events, including who was working the gate at the
+ * time.
+ */
 export default function ScansIndex({ scans, filters, events }: Props) {
     const { t, locale } = useTrans();
     const [search, setSearch] = useState(filters.search);
@@ -41,6 +45,10 @@ export default function ScansIndex({ scans, filters, events }: Props) {
         router.get(route('organizer.scans.index'), Object.fromEntries(Object.entries(next).filter(([, value]) => value !== '')), { preserveState: true, preserveScroll: true, replace: true });
     };
 
+    /**
+     * Start time sorting with the newest scans and other columns in ascending order.
+     * Selecting the same column again reverses it.
+     */
     const sortBy = (sort: Sort) => {
         const first = sort === 'time' ? 'desc' : 'asc';
         apply({ sort, direction: filters.sort !== sort ? first : filters.direction === 'asc' ? 'desc' : 'asc' });

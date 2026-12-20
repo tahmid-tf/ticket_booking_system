@@ -15,9 +15,8 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * One form creates the account, its organization and the verification papers.
- * After the SMS code the papers go to review and the dashboard opens. The
- * password is optional: sign-in also works with an SMS code.
+ * Create the organizer account and collect verification documents together. Send the
+ * documents for review once the organizer verifies their phone by SMS.
  */
 class OrganizerRegistrationController extends Controller
 {
@@ -30,6 +29,10 @@ class OrganizerRegistrationController extends Controller
         return Inertia::render('auth/register-organizer');
     }
 
+    /**
+     * Save the owner, organization and documents together. Sign the owner in after the
+     * transaction so phone verification can continue in the same session.
+     */
     public function store(RegisterOrganizerRequest $request): RedirectResponse
     {
         $user = DB::transaction(function () use ($request) {

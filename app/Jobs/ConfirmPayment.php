@@ -10,9 +10,9 @@ use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Queue\Attributes\Queue;
 
 /**
- * Re-verify a payment with its gateway and apply the result. Safe to run any
- * number of times (PaymentProcessor::apply is idempotent), so webhooks and the
- * reconciler can both dispatch it and failures simply retry.
+ * Ask the gateway for the payment status and apply it to the order. Webhooks and
+ * reconciliation can both queue this job because PaymentProcessor handles repeat
+ * confirmations.
  */
 #[Queue('payments')]
 class ConfirmPayment implements ShouldBeUnique, ShouldQueue
@@ -26,6 +26,10 @@ class ConfirmPayment implements ShouldBeUnique, ShouldQueue
 
     public function __construct(public Payment $payment) {}
 
+    /**
+     * Deduplicate queued confirmations by payment attempt. Two attempts on the same order
+     * may each need a separate gateway check.
+     */
     public function uniqueId(): string
     {
         return (string) $this->payment->id;

@@ -14,6 +14,10 @@ export interface Paginated<T> {
     next_page_url: string | null;
 }
 
+/**
+ * Use the previous and next URLs supplied by the server and preserve scroll position when
+ * switching pages.
+ */
 export function Pagination({ page, className }: { page: Paginated<unknown>; className?: string }) {
     const { t } = useTrans();
 

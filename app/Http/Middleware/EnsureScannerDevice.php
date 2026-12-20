@@ -8,11 +8,15 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Scanner API calls must come from a registered, unrevoked gate device token
- * (not a user session), so a lost phone can be cut off on its own.
+ * Require a registered device token for scanner requests. Revoking one lost device leaves
+ * the staff account and other scanners usable.
  */
 class EnsureScannerDevice
 {
+    /**
+     * Reject revoked devices and tokens without scanning access. Update the last-seen time
+     * at most once a minute to limit writes during busy check-in periods.
+     */
     public function handle(Request $request, Closure $next): Response
     {
         $device = $request->user();

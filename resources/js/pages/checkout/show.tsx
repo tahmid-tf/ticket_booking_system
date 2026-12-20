@@ -139,6 +139,10 @@ function DiscountDetails({ order }: { order: CheckoutOrder }) {
     );
 }
 
+/**
+ * Collect buyer and attendee details while the tickets are on hold. The event determines
+ * which questions and phone checks are required.
+ */
 export default function CheckoutShow({ order, event, questions, phoneVerified, gateways, sandbox, turnstileSiteKey }: CheckoutProps) {
     const [botToken, setBotToken] = useState<string | null>(null);
     const [botError, setBotError] = useState<string | null>(null);
@@ -187,6 +191,10 @@ export default function CheckoutShow({ order, event, questions, phoneVerified, g
         promo.post(route('checkout.promo', order.ulid), { preserveScroll: true, onSuccess: () => promo.reset() });
     };
 
+    /**
+     * Free orders still go through the checkout checks. Include a gateway only when there
+     * is a balance to pay.
+     */
     const pay = () => {
         const data = { ...(order.total > 0 ? { gateway } : {}), ...(botToken ? { 'cf-turnstile-response': botToken } : {}) };
 
@@ -198,6 +206,10 @@ export default function CheckoutShow({ order, event, questions, phoneVerified, g
     };
     const waitingForBotCheck = turnstileSiteKey !== null && botToken === null;
 
+    /**
+     * Keep shared answers under the order and individual answers at the attendee's
+     * position. OrderFulfiller uses that position when issuing each ticket.
+     */
     const setAnswer = (scope: 'order' | number, questionId: number, value: string | boolean) => {
         details.setData((data) => {
             if (scope === 'order') {

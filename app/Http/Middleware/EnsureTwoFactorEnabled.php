@@ -12,6 +12,10 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class EnsureTwoFactorEnabled
 {
+    /**
+     * Send users who still need to pair an authenticator to security settings and remember
+     * where they wanted to go.
+     */
     public function handle(Request $request, Closure $next): Response
     {
         if ($request->user() && ! $request->user()->hasTwoFactorEnabled()) {

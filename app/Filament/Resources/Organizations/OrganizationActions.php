@@ -20,8 +20,8 @@ use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Wizard\Step;
 
 /**
- * Everything an admin does to one organization, shared by the list and the
- * organization's page. Every change is written to the shared audit log.
+ * Share organization actions between the admin list and details page. Record changes in the
+ * audit log.
  */
 final class OrganizationActions
 {
@@ -53,6 +53,10 @@ final class OrganizationActions
             });
     }
 
+    /**
+     * Blank fields inherit platform defaults, while zero sets an explicit fee of zero.
+     * Existing listings keep their prices unless staff opt in to updating them.
+     */
     public static function fees(): Action
     {
         return Action::make('fees')
@@ -161,6 +165,10 @@ final class OrganizationActions
             });
     }
 
+    /**
+     * Require a reason the organizer can read when correcting the verification documents
+     * for another review.
+     */
     public static function rejectKyc(): Action
     {
         return Action::make('rejectKyc')

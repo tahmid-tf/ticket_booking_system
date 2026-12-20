@@ -37,6 +37,10 @@ class Ticket extends Model
 
     public const QR_PREFIX = 'T1';
 
+    /**
+     * Assign both the numeric barcode used by scanners and the event ticket number a holder
+     * can read to gate staff.
+     */
     protected static function booted(): void
     {
         static::creating(function (Ticket $ticket) {
@@ -45,6 +49,10 @@ class Ticket extends Model
         });
     }
 
+    /**
+     * Reserve barcodes of deleted tickets too. A restored ticket needs its original code to
+     * identify it uniquely.
+     */
     public static function generateShortCode(): string
     {
         do {
@@ -140,6 +148,8 @@ class Ticket extends Model
 
     /**
      * The scan that let this ticket in.
+     * Use the earliest valid scan time because an offline gate can report an
+     * earlier entry after another device has already synced.
      *
      * @return HasOne<ScanLog, $this>
      */
@@ -156,6 +166,10 @@ class Ticket extends Model
         return $this->hasMany(AttendeeAnswer::class);
     }
 
+    /**
+     * Check that the signature matches this ticket and event secret. The scanner still
+     * checks whether the ticket is eligible for entry.
+     */
     public function hasValidSignature(string $secret): bool
     {
         return hash_equals(self::sign($this->ulid, $secret), $this->signature);

@@ -61,6 +61,10 @@ class ScannerAssignmentController extends Controller
         ]);
     }
 
+    /**
+     * Replace all scanner assignments for this event after checking team membership and
+     * conflicts with other events.
+     */
     public function update(Request $request, Event $event): RedirectResponse
     {
         $organization = $this->organization($request);

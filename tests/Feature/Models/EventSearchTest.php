@@ -7,9 +7,8 @@ use Illuminate\Foundation\Testing\DatabaseTruncation;
 use Tests\TestCase;
 
 /**
- * Uses truncation, not transactions: InnoDB full-text indexes do not see
- * rows inserted in an uncommitted transaction. Tables are also truncated
- * after the test so committed rows never leak into transactional tests.
+ * Commit rows so InnoDB full-text searches can find them. Truncate the tables after each
+ * test to keep committed data out of later tests.
  */
 class EventSearchTest extends TestCase
 {

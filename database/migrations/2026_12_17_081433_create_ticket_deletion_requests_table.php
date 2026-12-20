@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * Managers cannot delete tickets: they ask, and an owner approves or rejects.
+     * Keep a request and decision history when a manager needs approval to delete a ticket.
      */
     public function up(): void
     {

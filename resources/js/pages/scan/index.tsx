@@ -81,6 +81,10 @@ function Setup({ organization, onRegistered }: { organization: ScanPageProps['or
     const [error, setError] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
 
+    /**
+     * Use the signed-in session to register this device, then save the returned token for
+     * subsequent scanner requests.
+     */
     const register = async (e: FormEvent) => {
         e.preventDefault();
         setBusy(true);
@@ -197,6 +201,10 @@ function ChooseEvent({ token, onChosen, onRevoked }: { token: string; onChosen: 
     );
 }
 
+/**
+ * Set up a gate device and check tickets even without a connection. Sync saved scans when
+ * the device reconnects.
+ */
 export default function ScanPage({ organization }: ScanPageProps) {
     const { t, locale } = useTrans();
     const [ready, setReady] = useState(false);
@@ -215,6 +223,10 @@ export default function ScanPage({ organization }: ScanPageProps) {
     const verdictRef = useRef<Verdict | null>(null);
     verdictRef.current = verdict;
 
+    /**
+     * Count admissions from the local ticket list so the dashboard still works offline. The
+     * queue length shows how many scans await upload.
+     */
     const refreshStats = useCallback(async () => {
         const [tickets, queue] = await Promise.all([allTickets(), queuedScans()]);
         setStats({ total: tickets.filter((ticket) => ticket.st === 'valid' || ticket.st === 'used').length, inside: tickets.filter((ticket) => ticket.st === 'used').length, pending: queue.length });
@@ -233,6 +245,10 @@ export default function ScanPage({ organization }: ScanPageProps) {
         void forget();
     }, [forget, t]);
 
+    /**
+     * Sync pending scans and refresh the selected gate from the server. Report conflicting
+     * admissions to staff and clear registration if the device was revoked.
+     */
     const runSync = useCallback(
         async (full = false) => {
             if (!token || !event || !navigator.onLine) {
@@ -297,6 +313,10 @@ export default function ScanPage({ organization }: ScanPageProps) {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [event?.ulid, token, online]);
 
+    /**
+     * Ignore repeated reads while a result is visible. Decide locally so the gate can keep
+     * moving while scans wait to sync.
+     */
     const handleCode = useCallback(
         async (code: string) => {
             if (!event || verdictRef.current || code.trim() === '') {
@@ -346,6 +366,10 @@ export default function ScanPage({ organization }: ScanPageProps) {
         return () => window.removeEventListener('keydown', onKey);
     }, [handleCode]);
 
+    /**
+     * Download the full ticket list for the chosen event. Resolve the selected gate again
+     * from that download so local checks use its current restrictions.
+     */
     const chooseEvent = async (choice: EventChoice, chosenGate: Gate | null) => {
         if (!token) {
             return;
@@ -372,6 +396,10 @@ export default function ScanPage({ organization }: ScanPageProps) {
         }
     };
 
+    /**
+     * Upload outstanding scans before switching events. Stay on the current event if any
+     * remain because loading another event clears the local queue.
+     */
     const changeEvent = async () => {
         await runSync();
 

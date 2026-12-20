@@ -3,8 +3,7 @@
 namespace App\Enums;
 
 /**
- * What an owner can let a manager change. Without any of these a manager only
- * views; owners always have all of them.
+ * List the actions an owner can grant to managers. Owners already have every permission.
  */
 enum ManagerPermission: string
 {

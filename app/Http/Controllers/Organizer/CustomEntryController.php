@@ -47,6 +47,10 @@ class CustomEntryController extends Controller
         ]);
     }
 
+    /**
+     * Check that the event still accepts guests and cash sales before adding the group
+     * through CustomEntries.
+     */
     public function store(StoreCustomEntriesRequest $request, Event $event, CustomEntries $customEntries): RedirectResponse
     {
         $organization = $this->organization($request);

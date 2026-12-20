@@ -8,8 +8,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
- * Static pages, pages still on mock data (tickets) and the shells of the
- * discovery pages. Discovery lives in tests/Feature/Discovery, checkout in tests/Feature/Checkout.
+ * Check which Inertia page each public URL opens and which browse filters it accepts.
+ * Discovery and checkout behavior have separate feature tests.
  */
 class PublicPagesTest extends TestCase
 {

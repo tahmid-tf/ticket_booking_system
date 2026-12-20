@@ -11,10 +11,18 @@ use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
+/**
+ * Validate the new account and organization documents together. Normalize the phone
+ * number and email before checking the submitted details.
+ */
 class RegisterOrganizerRequest extends FormRequest
 {
     use PasswordValidationRules, ValidatesKycDetails;
 
+    /**
+     * Normalize contact details before checking uniqueness so alternate spellings of a
+     * phone number or email match existing accounts.
+     */
     protected function prepareForValidation(): void
     {
         $this->merge([

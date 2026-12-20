@@ -28,6 +28,10 @@ use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
+/**
+ * Manage team invitations, membership roles and staff logins. Accounts created by the
+ * organization have their own controls for suspending and restoring access.
+ */
 class TeamController extends Controller
 {
     public function index(Request $request): Response
@@ -152,7 +156,8 @@ class TeamController extends Controller
     }
 
     /**
-     * Whoever uses a login changes, so the name and phone change too; the email stays.
+     * Update the name and phone when a shared account changes hands. Its sign-in email stays
+     * the same.
      */
     public function updateAccount(Request $request, int $account): RedirectResponse
     {
@@ -181,6 +186,10 @@ class TeamController extends Controller
         return back()->with('success', __('Account updated.'));
     }
 
+    /**
+     * Update the sign-in hash and the encrypted copy shared with the organizer together.
+     * Rotate the token used for remembered logins.
+     */
     public function updateAccountPassword(Request $request, int $account): RedirectResponse
     {
         $account = $this->staffAccount($request, $account);
@@ -267,6 +276,10 @@ class TeamController extends Controller
         return back()->with('success', __('Role updated.'));
     }
 
+    /**
+     * Remove this membership without deleting the person's account. Clear their selected
+     * organization if they were working in it.
+     */
     public function removeMember(Request $request, User $member): RedirectResponse
     {
         $organization = $this->organization($request);
@@ -329,6 +342,9 @@ class TeamController extends Controller
     }
 
     /**
+     * Apply the same last-owner check to both role changes and removals so someone can
+     * always manage the team.
+     *
      * @throws ValidationException when the member is the organization's only owner
      */
     private function ensureAnotherOwnerRemains(Organization $organization, User $member): void

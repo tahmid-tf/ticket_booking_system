@@ -46,6 +46,10 @@ class StripeGateway implements GatewayDriver
         return new CheckoutSession($session['id'], $session['url']);
     }
 
+    /**
+     * Treat a paid session as successful and an expired unpaid session as cancelled. Keep
+     * other sessions open for a later check.
+     */
     public function verify(string $gatewayReference): PaymentResult
     {
         $session = $this->http()->get('/checkout/sessions/'.urlencode($gatewayReference))->throw()->json();
@@ -81,6 +85,10 @@ class StripeGateway implements GatewayDriver
         return new RefundResult($status, $refund['id'] ?? null, $refund);
     }
 
+    /**
+     * Check the signature against the original request body before decoding it. Only
+     * checkout session events need payment verification here.
+     */
     public function parseWebhook(Request $request): ?WebhookNotice
     {
         $payload = $request->getContent();

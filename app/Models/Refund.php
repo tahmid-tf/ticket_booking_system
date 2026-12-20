@@ -8,6 +8,10 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+/**
+ * Track a refund from the initial request through gateway processing or manual payment.
+ * An order can have multiple partial refunds.
+ */
 #[Fillable(['order_id', 'payment_id', 'requested_by', 'amount', 'includes_fees', 'reason', 'status', 'gateway_refund_id', 'payload', 'processed_at'])]
 class Refund extends Model
 {

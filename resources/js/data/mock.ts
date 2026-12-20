@@ -1,8 +1,8 @@
 import type { EventCardData } from '@/lib/discovery';
 
 /**
- * Mock catalogue for Phase 1 screens. Replaced by real Inertia props in Phase 6.
- * Prices are paisa; buyer-facing prices are computed all-in via lib/fees.
+ * Sample events for the style guide. Prices are in paisa and dates move with the current day
+ * so examples stay upcoming.
  */
 
 export type CategoryId = 'concerts' | 'comedy' | 'festivals' | 'workshops' | 'conferences' | 'campus' | 'sports' | 'theatre';
@@ -50,8 +50,8 @@ export interface MockEvent {
 }
 
 /**
- * Rough all-in price for mock screens (Starter 6% + ৳10, bKash 1.5%, whole taka).
- * Real prices come from the server FeeCalculator once events are live (Phase 5).
+ * Estimate a whole-taka price for sample tickets. Live event prices come from the server's
+ * fee calculator.
  */
 function mockBuyerPrice(price: number): number {
     if (price === 0) {

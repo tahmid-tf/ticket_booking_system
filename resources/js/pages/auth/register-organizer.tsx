@@ -8,6 +8,10 @@ import { useTrans } from '@/hooks/use-trans';
 import AuthLayout from '@/layouts/auth-layout';
 import { focusFirstError } from '@/lib/focus-first-error';
 
+/**
+ * Collect the organizer's account details and verification documents in one form. Review
+ * starts after phone verification.
+ */
 export default function RegisterOrganizer() {
     const { t } = useTrans();
     const [legalNameEdited, setLegalNameEdited] = useState(false);

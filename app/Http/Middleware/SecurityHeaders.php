@@ -17,6 +17,10 @@ class SecurityHeaders
     /** Areas built on Livewire/Alpine, which needs inline and eval'd scripts. */
     private const LIVEWIRE_AREAS = ['admin', 'admin/*', 'livewire/*', 'livewire-*', 'horizon', 'horizon/*'];
 
+    /**
+     * Create the nonce before rendering so Vite can put the same value on script tags that
+     * the response policy allows.
+     */
     public function handle(Request $request, Closure $next): Response
     {
         $nonce = Vite::useCspNonce();
@@ -52,6 +56,10 @@ class SecurityHeaders
         return implode(', ', ['camera=(self)', 'geolocation=(self)', 'microphone=()', 'payment=()', 'usb=()', 'interest-cohort=()']);
     }
 
+    /**
+     * Choose script rules by page type. The admin panel uses Livewire and Alpine, while the
+     * public and organizer pages use a fresh nonce for inline scripts.
+     */
     private function contentSecurityPolicy(Request $request, string $nonce): string
     {
         $livewire = $request->is(...self::LIVEWIRE_AREAS);
@@ -114,6 +122,9 @@ class SecurityHeaders
     }
 
     /**
+     * Allow a WebSocket connection only for the configured Reverb host when Reverb is the
+     * active broadcaster.
+     *
      * @return list<string>
      */
     private function realtimeOrigins(): array

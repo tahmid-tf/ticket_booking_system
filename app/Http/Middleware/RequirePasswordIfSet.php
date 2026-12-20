@@ -11,6 +11,10 @@ use Illuminate\Auth\Middleware\RequirePassword;
  */
 class RequirePasswordIfSet extends RequirePassword
 {
+    /**
+     * Let users who registered by SMS set their first password. Once a password exists, the
+     * usual confirmation timeout applies.
+     */
     public function handle($request, Closure $next, $redirectToRoute = null, $passwordTimeoutSeconds = null)
     {
         if ($request->user()->password === null) {

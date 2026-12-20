@@ -38,6 +38,9 @@ function matches(event: EventRow, filters: typeof NO_FILTERS): boolean {
     return text.includes(filters.search.trim().toLowerCase()) && (filters.status === '' || event.status === filters.status) && (filters.when === '' || (filters.when === 'past') === isPast);
 }
 
+/**
+ * Group the organizer's events by status. Drafts without dates appear with upcoming events.
+ */
 export default function EventsIndex({ events, canManage }: { events: EventRow[]; canManage: boolean }) {
     const { t, locale } = useTrans();
     const [filters, setFilters] = useRemember(NO_FILTERS, 'organizer-events-filters');

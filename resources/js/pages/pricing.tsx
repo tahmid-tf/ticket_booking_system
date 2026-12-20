@@ -43,6 +43,10 @@ function Row({ label, value, strong, negative, hint, details }: { label: string;
     );
 }
 
+/**
+ * Compare estimated fees and payouts across plans using the same ticket prices and
+ * quantities.
+ */
 export default function Pricing({ plans, addons, defaults, initial }: PricingProps) {
     const { t, locale } = useTrans();
     const money = (paisa: number) => formatMoney(paisa, { locale });
@@ -53,6 +57,10 @@ export default function Pricing({ plans, addons, defaults, initial }: PricingPro
     const firstRun = useRef(true);
     const inputKey = JSON.stringify(data);
 
+    /**
+     * Use the initial quote from the server on first render. After an edit, wait for typing
+     * to pause and cancel any previous calculation before requesting the next one.
+     */
     useEffect(() => {
         if (firstRun.current) {
             firstRun.current = false;

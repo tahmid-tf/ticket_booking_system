@@ -126,6 +126,10 @@ function ManagerCard({ manager, permissions, onDirtyChange }: { manager: Manager
 /** Above this many managers the list gets a search box. */
 const SEARCH_FROM = 6;
 
+/**
+ * Let an owner choose which actions each manager can take. Save all permissions for one
+ * manager together.
+ */
 export default function ManagerAccess({ managers, permissions }: { managers: Manager[]; permissions: Permission[] }) {
     const { t } = useTrans();
     const [selectedId, setSelectedId] = useState<number | null>(managers[0]?.id ?? null);
@@ -147,6 +151,10 @@ export default function ManagerAccess({ managers, permissions }: { managers: Man
         document.getElementById('manager-access-editor')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     };
 
+    /**
+     * Ask before switching managers when the current permissions have unsaved edits.
+     * Staying on the same manager keeps the draft intact.
+     */
     const select = (id: number) => {
         if (id === selected?.id) {
             return;

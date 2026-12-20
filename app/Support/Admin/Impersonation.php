@@ -7,8 +7,8 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Auth;
 
 /**
- * Lets platform admins see the app as an organizer to help them. The admin's
- * ID stays in the session so they can switch back; every switch is logged.
+ * Temporarily switch to another user's account for support. Save the admin's ID in the
+ * session so they can return, and log both switches.
  */
 class Impersonation
 {

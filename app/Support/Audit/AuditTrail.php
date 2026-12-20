@@ -82,6 +82,10 @@ final class AuditTrail
         return Activity::find($activity->id) ?? $activity;
     }
 
+    /**
+     * Group edits made within ten minutes only when the organization, editor, action and
+     * affected record all match.
+     */
     private static function recentAutosave(Organization $organization, ?User $user, string $action, ?Model $subject): ?Activity
     {
         return Activity::where('log_name', self::LOG_NAME)
@@ -110,6 +114,9 @@ final class AuditTrail
     }
 
     /**
+     * Remove secret fields at every level before logging. Keep file names for reviewers and
+     * limit the length of recorded values.
+     *
      * @param  array<string, mixed>  $details
      * @return array<string, mixed>
      */

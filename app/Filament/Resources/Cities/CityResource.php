@@ -17,6 +17,10 @@ use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 
+/**
+ * Manage the cities available in event search and the coordinates used for location-based
+ * browsing.
+ */
 class CityResource extends Resource
 {
     use RestrictedToSupportAdmins;

@@ -15,8 +15,8 @@ type TicketLinkProps = {
 };
 
 /**
- * The page behind the link in the ticket SMS and email. No sign-in needed:
- * the link itself is the key.
+ * Open a ticket from an email or SMS without signing in. Anyone with the link can view the
+ * ticket.
  */
 export default function TicketLink({ tickets, reference, pdfUrl }: TicketLinkProps) {
     const { t } = useTrans();

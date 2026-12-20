@@ -22,6 +22,10 @@ use Illuminate\Support\Str;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
 
+/**
+ * Group an organizer's events, team and billing settings. A person's role and permissions
+ * depend on their membership in this organization.
+ */
 #[Fillable(['slug', 'name', 'legal_name', 'bio', 'email', 'phone', 'website', 'trade_licence', 'tin', 'bin', 'kyc_status', 'kyc_submitted_at', 'kyc_notes', 'verified_at', 'service_charge', 'gateway_fee_bps'])]
 class Organization extends Model implements HasMedia
 {
@@ -201,6 +205,9 @@ class Organization extends Model implements HasMedia
     }
 
     /**
+     * Select the active period with the latest start date. When dates match, the higher
+     * subscription ID breaks the tie.
+     *
      * @return HasOne<Subscription, $this>
      */
     public function activeSubscription(): HasOne
@@ -244,6 +251,9 @@ class Organization extends Model implements HasMedia
     }
 
     /**
+     * Make the creator the first owner and select the new organization immediately. Clear
+     * cached memberships so access checks see the new role.
+     *
      * @param  array<string, mixed>  $attributes
      */
     public static function createOwnedBy(User $owner, array $attributes): self
@@ -353,6 +363,10 @@ class Organization extends Model implements HasMedia
         return $this->activeSubscription?->plan ?? Plan::where('slug', 'starter')->first();
     }
 
+    /**
+     * Submitting documents completes onboarding. Approval is a separate step checked by
+     * isVerified().
+     */
     public function hasCompletedOnboarding(): bool
     {
         return $this->hasSubmittedKyc();

@@ -36,6 +36,10 @@ class PlatformSetting extends Model
         return $stored ?? $default;
     }
 
+    /**
+     * Invalidate the cached setting after writing it. Reads cache the value indefinitely
+     * until this key is cleared.
+     */
     public static function put(string $key, mixed $value): void
     {
         self::query()->updateOrCreate(['key' => $key], ['value' => $value]);

@@ -10,8 +10,8 @@ use App\Support\Checkout\Refunds;
 use Illuminate\Contracts\Queue\ShouldQueue;
 
 /**
- * When an event is cancelled every buyer gets a full refund, fees included,
- * back to how they paid. Open checkouts are closed.
+ * Close pending checkouts and refund paid orders, including fees, when EventPublisher
+ * dispatches EventCancelled.
  */
 class RefundCancelledEventOrders implements ShouldQueue
 {
@@ -19,6 +19,10 @@ class RefundCancelledEventOrders implements ShouldQueue
 
     public function __construct(private Refunds $refunds, private Inventory $inventory) {}
 
+    /**
+     * Release unpaid reservations first. Refund the remaining balance of paid and partially
+     * refunded orders, including fees.
+     */
     public function handle(EventCancelled $cancelled): void
     {
         $event = $cancelled->event;

@@ -15,9 +15,8 @@ class CreateNewUser implements CreatesNewUsers
     use PasswordValidationRules;
 
     /**
-     * Register with a Bangladeshi mobile number (verified by SMS code next)
-     * and an optional email address. The password is optional too: sign-in
-     * also works by SMS code, and one can be added later in settings.
+     * Register with a Bangladeshi mobile number and verify it by SMS.
+     * Email and password are optional because users can sign in with an SMS code.
      *
      * @param  array<string, mixed>  $input
      *

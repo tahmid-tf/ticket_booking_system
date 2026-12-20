@@ -7,6 +7,10 @@ import { Field, Input } from '@/components/ui/input';
 import { useTrans } from '@/hooks/use-trans';
 import AuthLayout from '@/layouts/auth-layout';
 
+/**
+ * Let users correct an unverified number. Return to code entry only after the server
+ * accepts the replacement.
+ */
 function ChangeNumberForm({ onDone }: { onDone: () => void }) {
     const { t } = useTrans();
     const form = useForm({ phone: '' });
@@ -42,6 +46,10 @@ function ChangeNumberForm({ onDone }: { onDone: () => void }) {
     );
 }
 
+/**
+ * Verify the phone number by SMS. The user can correct a typing mistake before confirming
+ * it.
+ */
 export default function VerifyPhone({ phone }: { phone: string | null }) {
     const { t } = useTrans();
     const [changingNumber, setChangingNumber] = useState(false);

@@ -42,6 +42,9 @@ class StoreCustomEntriesRequest extends FormRequest
     }
 
     /**
+     * Prepare each guest for ticket creation using a normalized phone number and null for
+     * an omitted email address.
+     *
      * @return list<array{ticket_type_id: int, name: string, phone: string, email: ?string}>
      */
     public function entries(): array

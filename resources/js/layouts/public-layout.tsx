@@ -79,6 +79,10 @@ function MobileMenu({ nav }: { nav: { name: string; label: string }[] }) {
     );
 }
 
+/**
+ * Keep navigation, language and theme controls consistent across public pages on desktop
+ * and mobile.
+ */
 export default function PublicLayout({ children, hideBottomNav = false }: { children: ReactNode; hideBottomNav?: boolean }) {
     const { t } = useTrans();
     const { auth, brand, footer_pages, show_pricing } = usePage<SharedProps>().props;

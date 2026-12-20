@@ -24,6 +24,10 @@ export interface VerificationData {
     tin_certificate_file: File | null;
 }
 
+/**
+ * Reuse the saved business details when editing. Leave file inputs empty so existing
+ * documents stay in place until replacements are selected.
+ */
 export function initialVerificationData(kyc: KycDetails | null): VerificationData {
     return {
         legal_name: kyc?.legal_name ?? '',

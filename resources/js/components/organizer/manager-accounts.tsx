@@ -19,6 +19,10 @@ function randomPassword(): string {
     return Array.from(bytes, (byte) => alphabet[byte % alphabet.length]).join('');
 }
 
+/**
+ * Create a manager login and clear the form on close so the next account starts with an
+ * empty password field.
+ */
 function CreateManagerDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
     const { t } = useTrans();
     const form = useForm({ name: '', email: '', phone: '', password: '' });
@@ -78,6 +82,10 @@ function CreateManagerDialog({ open, onClose }: { open: boolean; onClose: () => 
     );
 }
 
+/**
+ * Create and manage team logins. Owners choose what each manager can change on the Manager
+ * access page.
+ */
 export function ManagerAccounts({ accounts, canManage }: { accounts: StaffAccount[]; canManage: boolean }) {
     const { t } = useTrans();
     const [creating, setCreating] = useState(false);

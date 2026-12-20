@@ -11,6 +11,10 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
+/**
+ * Track the organization's current billing period. A scheduled plan takes over at renewal
+ * so a downgrade preserves the time already paid for.
+ */
 #[Fillable(['organization_id', 'plan_id', 'scheduled_plan_id', 'status', 'current_period_start', 'current_period_end', 'cancelled_at', 'gateway', 'gateway_reference'])]
 class Subscription extends Model
 {

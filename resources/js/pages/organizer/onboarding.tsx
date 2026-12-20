@@ -82,6 +82,10 @@ function SetupForm({ organization, kyc }: Omit<Props, 'staffNotice'>) {
     );
 }
 
+/**
+ * Set up an organization for someone who already has an account. New organizers provide the
+ * same details during registration.
+ */
 export default function Onboarding({ staffNotice, organization, kyc }: Props) {
     const { t } = useTrans();
 

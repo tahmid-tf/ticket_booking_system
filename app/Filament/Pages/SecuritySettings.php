@@ -75,6 +75,10 @@ class SecuritySettings extends Page
         ]);
     }
 
+    /**
+     * Change the sign-in requirement for all admin staff and log who changed it. Each
+     * person's existing authenticator setup stays in place.
+     */
     public function togglePlatformTwoFactorAction(): Action
     {
         return Action::make('togglePlatformTwoFactor')

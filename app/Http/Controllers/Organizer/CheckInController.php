@@ -176,6 +176,10 @@ class CheckInController extends Controller
         return back()->with('success', __('Gate removed.'));
     }
 
+    /**
+     * Mark the device as revoked and remove its tokens so it can no longer download tickets
+     * or upload scans.
+     */
     public function revokeDevice(Request $request, ScannerDevice $device): RedirectResponse
     {
         $organization = $this->organization($request);
@@ -191,6 +195,9 @@ class CheckInController extends Controller
     }
 
     /**
+     * Count admissions from ticket status and scan attempts from the log. One ticket can
+     * produce several attempts at the gate.
+     *
      * @return array{tickets_total: int, checked_in: int, duplicates: int, invalid: int, by_type: list<array{name: string, total: int, checked_in: int}>, by_gate: list<array{name: string, count: int}>, rate: list<array{at: string, count: int}>, recent: list<array<string, mixed>>}
      */
     private function stats(Event $event): array
@@ -265,6 +272,9 @@ class CheckInController extends Controller
     }
 
     /**
+     * An empty selection in the form means all ticket types are welcome. Store null because
+     * Gate::admits treats an empty list as allowing none.
+     *
      * @return array{name: string, ticket_type_ids: list<int>|null}
      */
     private function gateAttributes(Request $request, Event $event): array
@@ -280,6 +290,10 @@ class CheckInController extends Controller
         return ['name' => trim($validated['name']), 'ticket_type_ids' => $types === [] ? null : $types];
     }
 
+    /**
+     * Check organization access first. Scanning also requires permission for this
+     * particular event, which matters for assigned gate staff.
+     */
     private function authorizeEvent(Request $request, Event $event, string $ability): Organization
     {
         $organization = $this->organization($request);

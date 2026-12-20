@@ -15,6 +15,10 @@ type SearchBarProps = {
     keep?: SearchFilters;
 };
 
+/**
+ * Search events by keyword and city. Pass the current filters through keep so changing
+ * the search preserves the rest of the browse page selections.
+ */
 export function SearchBar({ cities, className, defaultQuery = '', defaultCity = '', size = 'md', keep = {} }: SearchBarProps) {
     const { t } = useTrans();
     const [query, setQuery] = useState(defaultQuery);

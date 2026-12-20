@@ -11,6 +11,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
+/**
+ * Store a location and its seat maps. A venue with no organization_id is shared, while an
+ * organizer's own venues belong to that organization.
+ */
 #[Fillable(['city_id', 'organization_id', 'slug', 'name', 'address', 'latitude', 'longitude', 'map_place', 'map_url', 'capacity'])]
 class Venue extends Model
 {

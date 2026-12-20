@@ -11,6 +11,10 @@ use App\Models\Organization;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Cache;
 
+/**
+ * Cache the public sitemap for an hour. Keep recent ended and cancelled events
+ * discoverable alongside upcoming listings.
+ */
 class SitemapController extends Controller
 {
     public function __invoke(): Response

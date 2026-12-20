@@ -29,6 +29,10 @@ const DB_NAME = 'scanner';
 
 let opening: Promise<IDBDatabase> | null = null;
 
+/**
+ * Share one database connection across scanner operations. Index tickets by short code so
+ * barcode scans can find a ticket without reading the entire list.
+ */
 function db(): Promise<IDBDatabase> {
     opening ??= new Promise((resolve, reject) => {
         const request = indexedDB.open(DB_NAME, 1);
@@ -54,6 +58,10 @@ function done<T>(request: IDBRequest<T>): Promise<T> {
     });
 }
 
+/**
+ * Wait for the transaction to commit. A successful request alone cannot guarantee that
+ * later writes in the same transaction succeeded.
+ */
 function complete(transaction: IDBTransaction): Promise<void> {
     return new Promise((resolve, reject) => {
         transaction.oncomplete = () => resolve();
@@ -123,6 +131,10 @@ export async function mergeTickets(tickets: LocalTicket[], replaceAll: boolean):
     await complete(transaction);
 }
 
+/**
+ * Clear tickets and pending scans together. Sync the queue before switching events because
+ * these records share one device database.
+ */
 export async function clearTickets(): Promise<void> {
     const transaction = (await db()).transaction(['tickets', 'queue'], 'readwrite');
     transaction.objectStore('tickets').clear();
@@ -140,6 +152,10 @@ export async function queuedScans(): Promise<QueuedScan[]> {
     return done((await db()).transaction('queue').objectStore('queue').getAll());
 }
 
+/**
+ * Remove only the scans acknowledged in this batch. New scans may have joined the queue
+ * while the upload was in progress.
+ */
 export async function removeQueued(ulids: string[]): Promise<void> {
     const transaction = (await db()).transaction('queue', 'readwrite');
     ulids.forEach((id) => transaction.objectStore('queue').delete(id));

@@ -20,6 +20,10 @@ function RememberMe({ checked, onChange }: { checked: boolean; onChange: (checke
     );
 }
 
+/**
+ * Keep the phone number and sign-in preference across both steps. If verification fails,
+ * clear only the code so the user can try again.
+ */
 function PhoneCodeLogin() {
     const { t } = useTrans();
     const [step, setStep] = useState<'phone' | 'code'>('phone');
@@ -125,6 +129,10 @@ function PasswordLogin() {
     );
 }
 
+/**
+ * Offer two ways to sign in. An SMS code uses a phone number, while a password works with
+ * either a phone number or an email address.
+ */
 export default function Login({ status, forOrganizer }: { status?: string | null; forOrganizer: boolean }) {
     const { t } = useTrans();
 

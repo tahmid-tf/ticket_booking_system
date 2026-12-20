@@ -7,6 +7,10 @@ use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 
+/**
+ * Return expired reservations to inventory even when nobody opens another checkout for
+ * the event.
+ */
 #[Signature('holds:release')]
 #[Description('Release tickets and seats held by checkouts that ran out of time')]
 class ReleaseExpiredHolds extends Command

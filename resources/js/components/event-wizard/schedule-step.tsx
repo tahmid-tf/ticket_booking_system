@@ -25,6 +25,9 @@ type ScheduleForm = {
     doors_at: string;
 };
 
+/**
+ * Set the event dates and venue. Organizers can choose a saved venue or enter a new address.
+ */
 export function ScheduleStep({ event, venues, cities, canManage = true }: EditorProps & { event: EditorEvent }) {
     const { t } = useTrans();
     const saved = venues.find((item) => item.id === event.venue_id);
@@ -68,6 +71,10 @@ export function ScheduleStep({ event, venues, cities, canManage = true }: Editor
     /** Typing over a saved place turns it into a written address. */
     const writePlace = (patch: Partial<ScheduleForm>) => setData((current) => ({ ...current, venue_id: null, ...patch }));
 
+    /**
+     * Replace the venue and its map coordinates together so a new address cannot keep the
+     * previous venue's pin.
+     */
     const choosePlace = (place: VenueOption) => {
         setData((current) => ({
             ...current,

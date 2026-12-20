@@ -81,6 +81,10 @@ function PendingPayment() {
     ) : null;
 }
 
+/**
+ * Show the order after checkout. If the gateway has yet to confirm payment, keep checking
+ * before showing the tickets.
+ */
 export default function OrderShow({ order, event }: OrderPageProps) {
     const { t, locale } = useTrans();
     const heading = event.is_cancelled ? t('This event has been cancelled') : t("You're going!");

@@ -18,6 +18,7 @@ createInertiaApp({
             return;
         }
 
+        // Reuse the HTML from ssr.tsx when available. An empty root needs a fresh render.
         if (el.hasChildNodes()) {
             hydrateRoot(el, <App {...props} />);
             return;

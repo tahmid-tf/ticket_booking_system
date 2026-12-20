@@ -3,6 +3,9 @@ import { Languages } from 'lucide-react';
 import type { Locale, SharedProps } from '@/types';
 import { cn } from '@/lib/utils';
 
+/**
+ * Switch the site between English and Bangla while keeping the current page open.
+ */
 export function LocaleSwitcher({ className }: { className?: string }) {
     const { locale, locales } = usePage<SharedProps>().props;
     const next = (Object.keys(locales) as Locale[]).find((code) => code !== locale) ?? 'en';

@@ -7,6 +7,10 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
+/**
+ * Identify a place on a specific seat map. Its price zone connects it to the event's
+ * seated ticket type, and blocked seats stay off sale.
+ */
 #[Fillable(['seat_section_id', 'seat_map_id', 'row', 'number', 'label', 'x', 'y', 'price_zone', 'is_accessible', 'is_blocked'])]
 class Seat extends Model
 {

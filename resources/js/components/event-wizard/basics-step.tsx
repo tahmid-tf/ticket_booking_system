@@ -24,6 +24,10 @@ function ChipInput({ id, values, onChange, placeholder, max }: { id: string; val
     const { t } = useTrans();
     const [draft, setDraft] = useState('');
 
+    /**
+     * Accept a comma as the end of an entry and ignore duplicates or extra values beyond
+     * the field limit.
+     */
     const add = () => {
         const value = draft.trim().replace(/,$/, '');
 
@@ -65,6 +69,10 @@ function ChipInput({ id, values, onChange, placeholder, max }: { id: string; val
     );
 }
 
+/**
+ * Create the event draft first. Once it has an ID, edits to the basic details save
+ * automatically.
+ */
 export function BasicsStep({ event, categories, canManage = true }: EditorProps) {
     const { t } = useTrans();
     const form = useForm<BasicsForm>({

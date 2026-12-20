@@ -7,6 +7,10 @@ use App\Support\Seo\PageMeta;
 use Inertia\Inertia;
 use Inertia\Response;
 
+/**
+ * Render a published content page in the visitor's language. Return a 404 for unpublished
+ * pages, even when the visitor knows the URL.
+ */
 class PageController extends Controller
 {
     public function show(Page $page): Response

@@ -90,6 +90,10 @@ function xsrfToken(): string {
     return decodeURIComponent(document.cookie.split('; ').find((row) => row.startsWith('XSRF-TOKEN='))?.split('=')[1] ?? '');
 }
 
+/**
+ * Preview the audience size and cost before sending. Cancel the previous quote when the
+ * message changes so a slow response cannot replace a newer estimate.
+ */
 function MessageDialog({ event, open, onOpenChange }: { event: NonNullable<Props['event']>; open: boolean; onOpenChange: (open: boolean) => void }) {
     const { t, locale } = useTrans();
     const form = useForm<{ channel: Channel; audience: string; subject: string; body: string }>({ channel: 'email', audience: 'all', subject: '', body: '' });
@@ -221,6 +225,10 @@ function MessageDialog({ event, open, onOpenChange }: { event: NonNullable<Props
     );
 }
 
+/**
+ * Find ticket holders for an event, export the attendee list or send a message to the
+ * selected audience.
+ */
 export default function AttendeesIndex({ events, event, filters, tickets, checkIns, canMessage, messages }: Props) {
     const { t, locale } = useTrans();
     const [search, setSearch] = useState(filters.search);

@@ -6,6 +6,10 @@ import { Field, Input } from '@/components/ui/input';
 import { useTrans } from '@/hooks/use-trans';
 import AuthLayout from '@/layouts/auth-layout';
 
+/**
+ * Create a buyer account with a mobile number. Buyers can skip the password and sign in by
+ * SMS.
+ */
 export default function Register() {
     const { t } = useTrans();
     const form = useForm({ name: '', phone: '', email: '', password: '', password_confirmation: '' });

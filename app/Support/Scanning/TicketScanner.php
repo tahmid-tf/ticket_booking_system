@@ -15,9 +15,8 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The server's decision on a gate scan. Devices decide offline and sync later,
- * so the server is the referee: the earliest valid scan of a ticket wins and
- * every other scan of it becomes "already used", whichever arrives first.
+ * Reconcile scans from multiple gates by scan time. The earliest valid scan counts as entry
+ * even if another device syncs first.
  */
 class TicketScanner
 {
@@ -25,6 +24,9 @@ class TicketScanner
     private const MAX_CLOCK_SKEW_MINUTES = 5;
 
     /**
+     * Use the device's scan ID to recognize retries. Lock the ticket while reconciling this
+     * attempt with scans from other gates.
+     *
      * @param  array{ulid: string, code: string, scanned_at: string, gate_id?: int|null, offline?: bool}  $scan
      */
     public function record(ScannerDevice $device, Event $event, array $scan): ScanLog
@@ -109,6 +111,10 @@ class TicketScanner
         return $rotating !== null && RotatingCode::isCurrent($rotating['step'], $scannedAt);
     }
 
+    /**
+     * Compare entry times even when scans arrive out of order. An earlier admission
+     * replaces the recorded check-in and marks the later attempt as already used.
+     */
     private function decide(Event $event, ?Ticket $ticket, CarbonImmutable $scannedAt): ScanResult
     {
         if ($event->hasEnded($scannedAt)) {

@@ -33,9 +33,8 @@ use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 
 /**
- * Settings → VAT: the government VAT rate on our own fees, for the whole
- * platform, and whether it is charged at all. A change is a new rate with a
- * start date; old rates stay as history.
+ * Set the platform VAT rate on fees and choose whether to charge it. Each rate has a start
+ * date so earlier rates remain available for past sales.
  */
 class VatSettings extends Page implements HasTable
 {
@@ -101,6 +100,10 @@ class VatSettings extends Page implements HasTable
         ]);
     }
 
+    /**
+     * Show scheduled and historical rates alongside the current rate. A rate can be in
+     * effect by date while VAT collection is switched off.
+     */
     public function table(Table $table): Table
     {
         return $table
@@ -148,6 +151,10 @@ class VatSettings extends Page implements HasTable
             ]);
     }
 
+    /**
+     * Compare the proposed rate with the one that would apply on the selected start date. A
+     * future change may already be scheduled for that day.
+     */
     public function changeRateAction(): Action
     {
         return Action::make('changeRate')
@@ -238,6 +245,10 @@ class VatSettings extends Page implements HasTable
             });
     }
 
+    /**
+     * Convert the percentage entered by staff to basis points. For example, 1.25 percent is
+     * stored as 125.
+     */
     private static function typedBps(int|float|string|null $percent): int
     {
         return (int) round((float) $percent * 100);

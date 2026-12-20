@@ -9,6 +9,10 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+/**
+ * Record the plan, credit, VAT and amount due for one subscription bill. The invoice
+ * keeps its own payment reference and billing dates.
+ */
 #[Fillable(['number', 'subscription_id', 'organization_id', 'plan_id', 'description', 'subtotal', 'credit', 'vat', 'total', 'status', 'period_start', 'period_end', 'due_at', 'paid_at', 'gateway', 'gateway_reference', 'gateway_txn_id'])]
 class SubscriptionInvoice extends Model
 {

@@ -36,6 +36,10 @@ class OtpLoginController extends Controller
         return back()->with('status', 'code-sent');
     }
 
+    /**
+     * A valid SMS code proves ownership of the phone. If the account also uses an
+     * authenticator, keep the login pending until that challenge succeeds.
+     */
     public function store(Request $request, PhoneOtp $otp): SymfonyResponse
     {
         $request->validate([

@@ -6,6 +6,10 @@ use App\Support\Admin\Impersonation;
 use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\Response;
 
+/**
+ * End a support session that switched accounts. The original admin identity comes from
+ * the session.
+ */
 class ImpersonationController extends Controller
 {
     /**

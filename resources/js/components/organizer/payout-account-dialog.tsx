@@ -38,6 +38,10 @@ interface Props {
     onSaved?: () => void;
 }
 
+/**
+ * Check the bank or wallet details before asking for confirmation. After saving, the
+ * caller can continue a pending payout request.
+ */
 export function PayoutAccountDialog({ account, accountNameSuggestion, open, onOpenChange, onSaved }: Props) {
     const { t } = useTrans();
     const form = useForm({
@@ -64,6 +68,10 @@ export function PayoutAccountDialog({ account, accountNameSuggestion, open, onOp
         onOpenChange(next);
     };
 
+    /**
+     * Resume the payout request only after the account is saved. Bring the form back into
+     * view if the server rejects the details.
+     */
     const save = () => {
         form.post(route('organizer.payouts.account.store'), {
             preserveScroll: true,

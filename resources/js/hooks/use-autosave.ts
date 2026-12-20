@@ -12,9 +12,8 @@ interface AutosaveOptions {
 }
 
 /**
- * Saves an Inertia form with PUT a moment after the user stops typing, and before
- * they leave for another page. If that save fails they stay, so nothing is lost unseen.
- * Only the wizard props are reloaded, so the form keeps its local state.
+ * Save the current wizard step after a pause in typing. If the user tries to leave with
+ * unsaved changes, wait for a successful save before continuing.
  */
 export function useAutosave<T extends Record<string, any>>(form: InertiaFormProps<T>, url: string | null, { delay = 1200, enabled = true, onSaved }: AutosaveOptions = {}) {
     const serialized = JSON.stringify(form.data);
@@ -25,6 +24,10 @@ export function useAutosave<T extends Record<string, any>>(form: InertiaFormProp
     const saving = useRef(false);
     const leavingTo = useRef<URL | null>(null);
 
+    /**
+     * Track the exact form snapshot sent with this request so edits made while it runs
+     * still count as changes. Resume a deferred page visit only after a successful save.
+     */
     const save = (snapshot = serialized) => {
         if (!url) {
             return;
@@ -44,6 +47,8 @@ export function useAutosave<T extends Record<string, any>>(form: InertiaFormProp
                 onSavedRef.current?.(page.props as Record<string, unknown>);
             },
             onError: () => {
+                // Treat this version as attempted so the debounce timer waits
+                // for an edit before resubmitting the same invalid fields.
                 lastSaved.current = snapshot;
                 setStatus('error');
             },

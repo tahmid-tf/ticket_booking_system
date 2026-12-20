@@ -25,6 +25,9 @@ class PhoneOtp
     public function __construct(private SmsManager $sms) {}
 
     /**
+     * Share sending limits across all codes for a phone number. Store the code by purpose
+     * so a login code cannot also confirm a ticket lookup.
+     *
      * @throws ValidationException when the phone is sending too often
      */
     public function send(string $phone, string $purpose, string $field = 'phone'): void

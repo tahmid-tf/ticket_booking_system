@@ -10,6 +10,10 @@ use App\Models\User;
  */
 class EventPolicy
 {
+    /**
+     * Allow members to view their organization's events and let platform reviewers inspect
+     * submissions across organizations.
+     */
     public function view(User $user, Event $event): bool
     {
         return $user->belongsToOrganization($event->organization) || $user->hasAnyRole(['admin', 'support']);
@@ -20,6 +24,10 @@ class EventPolicy
         return $user->can('manageEvents', $event->organization);
     }
 
+    /**
+     * Event editors can remove only unsold drafts. Check for sales separately because draft
+     * status alone does not establish that no tickets were sold.
+     */
     public function delete(User $user, Event $event): bool
     {
         return $event->isDraft() && ! $event->hasSales() && $user->can('manageEvents', $event->organization);
@@ -33,6 +41,10 @@ class EventPolicy
         return $user->canScanAt($event);
     }
 
+    /**
+     * Keep moderation separate from event editing. Publishing decisions for submitted
+     * events require a platform reviewer role.
+     */
     public function review(User $user, Event $event): bool
     {
         return $user->hasAnyRole(['admin', 'support']);

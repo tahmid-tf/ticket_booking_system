@@ -12,9 +12,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Laravel\Sanctum\HasApiTokens;
 
 /**
- * A registered gate device. Authenticates to the scanner API with its own
- * Sanctum token (it is authenticatable for that alone: no password or
- * session), so a lost phone can be revoked without touching user accounts.
+ * Give each gate device its own Sanctum token so a lost phone can be revoked independently
+ * of staff accounts.
  */
 #[Fillable(['organization_id', 'user_id', 'name', 'platform', 'last_seen_at', 'last_synced_at', 'revoked_at'])]
 class ScannerDevice extends Model implements AuthenticatableContract

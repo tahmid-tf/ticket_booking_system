@@ -16,12 +16,16 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * The order confirmation page: tickets when paid, or what went wrong.
+ * Show tickets after payment and explain what happened if checkout failed.
  */
 class OrderController extends Controller
 {
     private const RECHECK_SECONDS = 15;
 
+    /**
+     * Show the latest payment state and schedule a follow-up check when confirmation is
+     * still pending. Only paid orders get ticket download links.
+     */
     public function show(Request $request, Order $order, PaymentProcessor $processor): Response
     {
         CheckoutAccess::authorize($request, $order);

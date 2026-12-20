@@ -30,6 +30,10 @@ class DashboardController extends Controller
     /** Orders that brought money in (refunds are reported separately). */
     private const SOLD_STATUSES = [OrderStatus::Paid, OrderStatus::PartiallyRefunded];
 
+    /**
+     * Route gate staff and users without sales access to check-in before loading financial
+     * data. Group sales by the organizer dashboard's local reporting day.
+     */
     public function __invoke(Request $request, PayoutLedger $ledger): Response|RedirectResponse
     {
         $organization = $this->organization($request);

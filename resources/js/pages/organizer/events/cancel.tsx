@@ -25,6 +25,10 @@ interface Props {
 
 const MIN_REASON = 10;
 
+/**
+ * Collect the cancellation reason and payout details for admin review. The organizer is
+ * responsible for returning the ticket money to buyers.
+ */
 export default function CancelEvent({ event, tickets, youReceive, owedToBuyers, sections, account, accountNameSuggestion }: Props) {
     const { t, locale } = useTrans();
     const form = useForm({ reason: '' });
@@ -38,6 +42,10 @@ export default function CancelEvent({ event, tickets, youReceive, owedToBuyers, 
     const needsAccount = youReceive > 0;
     const error = (form.errors as Record<string, string>).cancellation;
 
+    /**
+     * Check the cancellation reason before asking for payout details. If an account is
+     * missing, resume confirmation after the organizer adds one.
+     */
     const review = (submitEvent: FormEvent) => {
         submitEvent.preventDefault();
         form.clearErrors();

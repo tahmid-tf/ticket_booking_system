@@ -16,6 +16,10 @@ interface Props {
     canManage: boolean;
 }
 
+/**
+ * Suggest a public address using lowercase Latin letters, digits and hyphens. Names in
+ * other scripts can produce an empty suggestion.
+ */
 function slugify(value: string): string {
     return value
         .toLowerCase()
@@ -172,6 +176,9 @@ function VerificationCard({ kyc, canManage }: Pick<Props, 'kyc' | 'canManage'>) 
     );
 }
 
+/**
+ * Edit the organizer's public profile and update the documents used for verification.
+ */
 export default function OrganizerDetails({ profile, kyc, canManage }: Props) {
     const { t } = useTrans();
 

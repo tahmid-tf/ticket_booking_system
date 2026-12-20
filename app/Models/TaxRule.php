@@ -7,6 +7,10 @@ use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 
+/**
+ * Keep tax rates by effective date. The platform can pause VAT collection without
+ * removing the saved rate history.
+ */
 #[Fillable(['code', 'name', 'rate_bps', 'effective_from', 'effective_to'])]
 class TaxRule extends Model
 {

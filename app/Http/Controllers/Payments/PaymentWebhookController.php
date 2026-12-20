@@ -18,6 +18,10 @@ use Illuminate\Http\Request;
  */
 class PaymentWebhookController extends Controller
 {
+    /**
+     * Skip notices already processed. For a new notice, queue verification of the matching
+     * payment and record when the lookup found no match.
+     */
     public function __invoke(Request $request, PaymentGateway $gateway, PaymentManager $payments): JsonResponse
     {
         try {

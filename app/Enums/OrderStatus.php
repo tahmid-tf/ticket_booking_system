@@ -5,6 +5,9 @@ namespace App\Enums;
 use Filament\Support\Contracts\HasColor;
 use Filament\Support\Contracts\HasLabel;
 
+/**
+ * Track the order as a whole. Each attempt to pay for it has a separate PaymentStatus.
+ */
 enum OrderStatus: string implements HasColor, HasLabel
 {
     case Pending = 'pending';

@@ -160,6 +160,9 @@ export function LoginDetails({ account }: { account: StaffAccount }) {
     );
 }
 
+/**
+ * Update the person using a shared login while keeping the account's sign-in email fixed.
+ */
 export function EditDialog({ account, title, description, onClose }: { account: StaffAccount; title: string; description: string; onClose: () => void }) {
     const { t } = useTrans();
     const form = useForm({ name: account.name, phone: account.phone ?? '' });
@@ -196,6 +199,10 @@ export function EditDialog({ account, title, description, onClose }: { account: 
     );
 }
 
+/**
+ * Set a new password for the selected staff login without changing the organizer's own
+ * credentials.
+ */
 export function PasswordDialog({ account, onClose }: { account: StaffAccount; onClose: () => void }) {
     const { t } = useTrans();
     const form = useForm({ password: '' });
@@ -352,6 +359,10 @@ export function DeletedAccounts({ accounts, canManage, onRestore }: { accounts: 
     );
 }
 
+/**
+ * Manage shared logins for gate staff. Organizers can change who uses a login without
+ * creating a new account for each shift.
+ */
 export function ScannerAccounts({ accounts, newLogins, canManage }: { accounts: ScannerAccount[]; newLogins: ScannerLogin[]; canManage: boolean }) {
     const { t } = useTrans();
     const [editing, setEditing] = useState<ScannerAccount | null>(null);

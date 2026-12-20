@@ -18,18 +18,22 @@ use Illuminate\Support\Facades\DB;
 use Throwable;
 
 /**
- * Refunds go back to the original payment method.
- *
- * - Whole order: tickets are voided and their stock goes back on sale. The buyer
- *   gets the face value, plus the fees when $includeFees (always when the
- *   organizer cancels). The organizer's ledger gives back the whole sale.
- * - Partial amount: a goodwill refund; tickets stay valid and the organizer's
- *   ledger is debited by the amount.
+ * Return money through the original payment method. A whole-order refund releases unused
+ * tickets and reverses the remaining organizer proceeds. An amount-only refund leaves
+ * tickets in place.
  */
 class Refunds
 {
     public function __construct(private PaymentManager $payments, private Inventory $inventory) {}
 
+    /**
+     * Omit the amount to void unused tickets and return them to inventory.
+     * An explicit amount leaves ticket status unchanged even if it brings
+     * the order's remaining balance to zero.
+     *
+     * The first transaction reserves the amount as Processing. Other requests
+     * count it in refunded() while the gateway call runs outside the order lock.
+     */
     public function refundOrder(Order $order, string $reason, ?User $requestedBy = null, bool $includeFees = true, ?int $amount = null): Refund
     {
         $wholeOrder = $amount === null;
@@ -138,6 +142,10 @@ class Refunds
         $order->update(['status' => $wholeOrder || $this->refunded($order) >= $order->total ? OrderStatus::Refunded : OrderStatus::PartiallyRefunded]);
     }
 
+    /**
+     * A zero refund or an order without a payment needs no gateway call. Return success so
+     * the caller can still settle the ticket and ledger changes.
+     */
     private function sendToGateway(?Payment $payment, int $amount, string $reason): RefundResult
     {
         if ($payment === null || $amount === 0) {
@@ -161,6 +169,10 @@ class Refunds
         return (int) $order->refunds()->whereIn('status', [RefundStatus::Succeeded, RefundStatus::Pending, RefundStatus::Processing])->sum('amount');
     }
 
+    /**
+     * Refund entries are negative. Subtract earlier debits from the original organizer
+     * proceeds so a final refund cannot deduct the same money twice.
+     */
     private function remainingOrganizerNet(Order $order): int
     {
         $alreadyDebited = -1 * (int) LedgerEntry::where('order_id', $order->id)->where('type', LedgerEntryType::Refund)->sum('amount');

@@ -41,6 +41,9 @@ class GoogleMapsLink
     }
 
     /**
+     * Follow up to three short links, then read the coordinates from the full Maps URL.
+     * Fall back to the place ID when the URL has no coordinates.
+     *
      * @return array{latitude: float, longitude: float, map_place: ?string}|null null when the link has no location
      */
     public function locate(string $url): ?array

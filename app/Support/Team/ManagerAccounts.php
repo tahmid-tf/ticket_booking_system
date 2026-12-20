@@ -8,9 +8,8 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Manager logins an organizer creates by hand. Managers see everything except
- * money pages but change nothing; the organizer keeps their password on file,
- * like scanner logins, so it can be looked up and shared again.
+ * Create manager accounts that start with view-only access. Owners can grant permissions
+ * later and retrieve the saved password to share the login.
  */
 final class ManagerAccounts
 {

@@ -67,6 +67,10 @@ class AuditLogResource extends Resource
         return AuditEntries::query()->with(['causer', 'organization']);
     }
 
+    /**
+     * Use the actor name saved in the audit entry when the user record is unavailable so
+     * older changes can still be attributed.
+     */
     public static function table(Table $table): Table
     {
         return $table

@@ -59,6 +59,10 @@ function BuyerPreview({ event, venues, categories }: EditorProps & { event: Edit
     );
 }
 
+/**
+ * Show the organizer what buyers will see and which steps still need attention before
+ * publishing.
+ */
 export function PublishStep(props: EditorProps & { event: EditorEvent }) {
     const { event, checklist, canManage = true } = props;
     const { t } = useTrans();

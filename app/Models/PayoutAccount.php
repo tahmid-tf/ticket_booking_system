@@ -12,6 +12,10 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
+/**
+ * Store the bank or wallet details used to pay an organizer. Use display_hint wherever
+ * the full account number should stay private.
+ */
 #[Fillable(['organization_id', 'type', 'account_name', 'details', 'display_hint', 'is_default', 'verified_at'])]
 #[Hidden(['details'])]
 class PayoutAccount extends Model

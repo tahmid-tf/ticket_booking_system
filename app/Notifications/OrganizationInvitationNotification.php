@@ -7,6 +7,10 @@ use Illuminate\Bus\Queueable;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
+/**
+ * Email the invitation link so the recipient can review the organization and join its
+ * team.
+ */
 class OrganizationInvitationNotification extends Notification
 {
     use Queueable;

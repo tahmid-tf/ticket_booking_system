@@ -2,6 +2,9 @@ import { Check, Minus, Plus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { cn } from '@/lib/utils';
 
+/**
+ * Let buyers adjust the ticket count within the limits supplied by the parent form.
+ */
 export function QuantityStepper({ value, onChange, min = 0, max = 10, label }: { value: number; onChange: (value: number) => void; min?: number; max?: number; label: string }) {
     return (
         <div className="inline-flex items-center rounded-lg border" role="group" aria-label={label}>

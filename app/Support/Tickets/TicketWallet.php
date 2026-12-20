@@ -9,9 +9,8 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 
 /**
- * Which tickets belong to the person in front of us. A ticket belongs to the
- * phone number it was issued or transferred to, so it follows the holder, not
- * the account that paid.
+ * Find tickets by the current holder's phone number. After a transfer, the ticket moves to
+ * the recipient's wallet even though the original buyer paid.
  */
 final class TicketWallet
 {

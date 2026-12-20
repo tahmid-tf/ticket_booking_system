@@ -33,6 +33,9 @@ function shortDate(date: string, locale: 'en' | 'bn'): string {
     return new Intl.DateTimeFormat(locale === 'bn' ? 'bn-BD' : 'en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`));
 }
 
+/**
+ * Summarize sales and upcoming events for the current organization.
+ */
 export default function OrganizerDashboard({ kpis, daily, ticketTypes, upcoming, recentOrders, canAddCustomEntries }: Props) {
     const { t, locale } = useTrans();
     const showPayouts = usePage<SharedProps>().props.organization?.features.payouts;

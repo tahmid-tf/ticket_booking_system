@@ -17,6 +17,10 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class EnsureOrganizerOnboarded
 {
+    /**
+     * Send an organizer with incomplete setup to onboarding. If a platform admin opened
+     * that organization, leave admin mode and return to the staff dashboard instead.
+     */
     public function handle(Request $request, Closure $next): Response
     {
         $organization = $request->user()->resolveCurrentOrganization();

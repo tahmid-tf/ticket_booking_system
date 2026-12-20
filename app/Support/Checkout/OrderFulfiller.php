@@ -57,8 +57,8 @@ class OrderFulfiller
     }
 
     /**
-     * Waits for a cancellation being saved right now (it locks the organization
-     * too), so no sale is booked after its money was worked out.
+     * Wait for any cancellation holding the organization lock. Once the cancellation amount
+     * is calculated, a new sale would change what buyers are owed.
      */
     private function isBeingCancelled(Order $order): bool
     {
@@ -68,6 +68,10 @@ class OrderFulfiller
         return $event->status === EventStatus::Cancelled || $event->cancellation_requested_at !== null;
     }
 
+    /**
+     * Checkout stores names and answers by ticket position across the whole
+     * order. A line with three tickets consumes three consecutive positions.
+     */
     private function issueTickets(Order $order): void
     {
         $event = $order->event;

@@ -83,6 +83,10 @@ export function EventPoster({ title, hue, cover, className, size = 'md', priorit
     );
 }
 
+/**
+ * Show zero as free. Use the price prefix for a starting price and omit it when displaying
+ * the exact price of one ticket type.
+ */
 export function PriceTag({ paisa, className, prefix = true }: { paisa: number; className?: string; prefix?: boolean }) {
     const { t, locale } = useTrans();
 
@@ -126,6 +130,10 @@ export function EventPlace({ event }: { event: EventCardData }) {
     );
 }
 
+/**
+ * Link to an event from a listing. Show the lowest available buyer price and give
+ * sold-out status priority over the selling-fast label.
+ */
 export function EventCard({ event, priority = false }: { event: EventCardData; priority?: boolean }) {
     const { t, locale } = useTrans();
 

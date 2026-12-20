@@ -10,8 +10,8 @@ use Illuminate\Support\Facades\DB;
 use LogicException;
 
 /**
- * Append-only organizer ledger: entries are never updated or deleted.
- * Positive amounts credit the organizer, negative amounts debit.
+ * Keep a permanent history of the organizer's balance. Credits are positive and debits are
+ * negative. Record corrections as new entries.
  */
 #[Fillable(['organization_id', 'event_id', 'order_id', 'refund_id', 'payout_id', 'settlement_id', 'type', 'amount', 'balance_after', 'description'])]
 class LedgerEntry extends Model

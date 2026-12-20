@@ -100,7 +100,7 @@ Route::controller(TicketActionController::class)->prefix('tickets')->name('ticke
     Route::post('/{ticket}/transfer', 'transfer')->middleware(['feature:ticket_transfers', 'throttle:10,1'])->name('transfer');
 });
 
-// Ticket links from SMS and email: the token in the path is the key.
+// The token in an email or SMS link grants ticket access without signing in.
 Route::controller(TicketController::class)->middleware('throttle:60,1')->group(function () {
     Route::get('/t/{ticket}/{token}', 'show')->name('tickets.show');
     Route::get('/t/{ticket}/{token}/pdf', 'pdf')->name('tickets.pdf');

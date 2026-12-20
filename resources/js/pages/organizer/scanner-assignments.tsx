@@ -29,6 +29,10 @@ interface Scanner {
     busy_at: { ulid: string; title: string }[];
 }
 
+/**
+ * Start with assigned scanners who are still on the team. Save the complete selection
+ * because the server replaces the event's assignment list.
+ */
 function AssignDialog({ event, scanners, onClose }: { event: AssignmentEvent; scanners: Scanner[]; onClose: () => void }) {
     const { t } = useTrans();
     const form = useForm<{ scanner_ids: number[] }>({ scanner_ids: event.scanner_ids.filter((id) => scanners.some((scanner) => scanner.id === id)) });
@@ -125,6 +129,10 @@ function DetachDialog({ event, scanner, onClose }: { event: AssignmentEvent; sca
     );
 }
 
+/**
+ * Assign gate staff to events. Removing an assignment ends that scanner's access to the
+ * event.
+ */
 export default function ScannerAssignments({ events, scanners, canManage }: { events: AssignmentEvent[]; scanners: Scanner[]; canManage: boolean }) {
     const { t, locale } = useTrans();
     const [editing, setEditing] = useState<AssignmentEvent | null>(null);

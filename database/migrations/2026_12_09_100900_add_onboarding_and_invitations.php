@@ -20,7 +20,7 @@ return new class extends Migration
         });
 
         Schema::table('subscriptions', function (Blueprint $table) {
-            // "incomplete" = paid plan chosen, first payment not yet made (Phase 4).
+            // A subscription stays incomplete until the first payment for the chosen plan.
             $table->enum('status', SubscriptionStatus::values())->default(SubscriptionStatus::Active->value)->change();
         });
 

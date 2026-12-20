@@ -17,9 +17,8 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Asking to cancel an event: the reason, where to send the ticket money, and
- * what has to go back to buyers. An admin confirms or rejects it on the
- * Payouts page (see EventPayouts::requestCancellation).
+ * Collect the cancellation reason and payout account. Finance staff review the request
+ * before the organizer refunds buyers.
  */
 class EventCancellationController extends Controller
 {

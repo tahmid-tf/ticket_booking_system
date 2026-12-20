@@ -11,6 +11,10 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\Validator;
 
+/**
+ * Validate an organization-managed login. The email is the sign-in name and the phone
+ * number is optional.
+ */
 class StoreManagerAccountRequest extends FormRequest
 {
     public function authorize(): bool
@@ -40,6 +44,9 @@ class StoreManagerAccountRequest extends FormRequest
     }
 
     /**
+     * Include deleted accounts in the phone lookup so restoring a staff login cannot give
+     * two accounts the same number.
+     *
      * @return array<int, callable>
      */
     public function after(): array

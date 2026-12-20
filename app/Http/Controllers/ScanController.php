@@ -9,8 +9,8 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * The gate scanner app. The page itself is public so it opens offline and
- * after a session expires; registering a device needs a signed-in team member.
+ * Keep the scanner page available offline and after sign-out. Registering a new device still
+ * requires a signed-in team member.
  */
 class ScanController extends Controller
 {
@@ -23,6 +23,10 @@ class ScanController extends Controller
         ]);
     }
 
+    /**
+     * Issue a separate token for this gate device so staff can revoke its access without
+     * changing the user's login.
+     */
     public function register(Request $request): JsonResponse
     {
         $organization = $request->attributes->get('organization');

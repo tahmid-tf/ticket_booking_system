@@ -13,6 +13,10 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
+/**
+ * Build a fee quote from the public calculator. Reject inactive plans and unknown add-ons
+ * or payment methods before calculating prices.
+ */
 class CalculateFeesRequest extends FormRequest
 {
     public function authorize(): bool
@@ -41,6 +45,9 @@ class CalculateFeesRequest extends FormRequest
     }
 
     /**
+     * Check the submitted add-on and payment method keys against active pricing rules. A
+     * custom payment mix needs at least one method with a positive share.
+     *
      * @return array<int, callable(Validator): void>
      */
     public function after(): array
@@ -65,6 +72,10 @@ class CalculateFeesRequest extends FormRequest
         ];
     }
 
+    /**
+     * Build the calculator input from validated form values. Leave expected attendance
+     * unset when the calculator should count the tickets instead.
+     */
     public function toQuote(): FeeQuote
     {
         $plan = Plan::with('commissionTiers')->where('slug', $this->string('plan'))->firstOrFail();

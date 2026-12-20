@@ -8,8 +8,8 @@ use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 
 /**
- * An organizer or admin cancelled an event. Refunds and buyer notices
- * listen for this (Phase 7).
+ * Trigger platform refunds and release open holds after a direct cancellation. Cancellations
+ * settled through an organizer payout follow a separate process.
  */
 class EventCancelled
 {

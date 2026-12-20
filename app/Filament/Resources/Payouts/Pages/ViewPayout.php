@@ -33,8 +33,8 @@ use Illuminate\Support\Arr;
 use Livewire\Attributes\Locked;
 
 /**
- * One event's payout or cancellation under review: who gets the money, how
- * the amount is worked out, what to check, and everything that happened before.
+ * Review a payout or cancellation before sending money. Check the recipient, calculation and
+ * history of earlier requests.
  */
 class ViewPayout extends ViewRecord
 {
@@ -74,6 +74,10 @@ class ViewPayout extends ViewRecord
         return [$this->rejectAction(), $this->payAction(), $this->cancelEventAction()];
     }
 
+    /**
+     * Record a transfer that finance has already sent. Pass the reviewed figures to
+     * EventPayouts so a change during review can stop the payment record from being saved.
+     */
     public function payAction(): Action
     {
         return Action::make('pay')
@@ -176,6 +180,10 @@ class ViewPayout extends ViewRecord
             });
     }
 
+    /**
+     * Look up the open request again on submission because another reviewer may have
+     * answered it while the dialog was open.
+     */
     public function rejectAction(): Action
     {
         return Action::make('reject')
@@ -226,6 +234,9 @@ class ViewPayout extends ViewRecord
     }
 
     /**
+     * Show the open request separately from earlier decisions. For cancellations, include
+     * the amount the organizer must return to buyers.
+     *
      * @return array<string, mixed>
      */
     private function review(): array
@@ -255,6 +266,9 @@ class ViewPayout extends ViewRecord
     }
 
     /**
+     * Require a transaction reference and proof only when money changes hands. A
+     * cancellation with nothing due can still include remarks.
+     *
      * @return list<Component>
      */
     private function paymentFields(bool $hasMoney = true): array
@@ -283,6 +297,10 @@ class ViewPayout extends ViewRecord
         ];
     }
 
+    /**
+     * Check both the event's earnings and the amount left after adjustments. An event can
+     * earn money without leaving a balance to transfer.
+     */
     private function canPay(): bool
     {
         $breakdown = $this->breakdown();
@@ -318,6 +336,10 @@ class ViewPayout extends ViewRecord
         return $this->event()->payouts()->open()->latest('id')->first();
     }
 
+    /**
+     * Keep a fingerprint of the calculation and destination the reviewer saw. EventPayouts
+     * compares it with the current details before recording a transfer.
+     */
     private function rememberReviewed(): void
     {
         $this->reviewed = app(EventPayouts::class)->fingerprint($this->event(), $this->breakdown());
@@ -333,6 +355,10 @@ class ViewPayout extends ViewRecord
         $action->cancel();
     }
 
+    /**
+     * Drop the cached payout relationships before taking a fresh fingerprint so the next
+     * review includes the latest decision.
+     */
     private function refreshReview(): void
     {
         $this->event()->refresh()->unsetRelation('latestPayout')->unsetRelation('payouts');

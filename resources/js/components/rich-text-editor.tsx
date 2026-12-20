@@ -54,6 +54,10 @@ export function RichTextEditor({ id, value, onChange, placeholder, invalid }: Ri
 function Toolbar({ editor }: { editor: Editor }) {
     const { t } = useTrans();
 
+    /**
+     * Edit the entire link under the cursor. Cancel keeps the old address, while clearing
+     * the address removes the link.
+     */
     const setLink = () => {
         const previous = editor.getAttributes('link').href as string | undefined;
         const url = window.prompt(t('Link address'), previous ?? 'https://');

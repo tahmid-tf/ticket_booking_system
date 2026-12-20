@@ -17,6 +17,10 @@ use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 
+/**
+ * Manage the categories buyers use to browse events, including translated labels and
+ * display order.
+ */
 class CategoryResource extends Resource
 {
     use RestrictedToSupportAdmins;

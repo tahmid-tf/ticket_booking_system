@@ -6,6 +6,10 @@ use App\Http\Requests\Concerns\ValidatesKycDetails;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
+/**
+ * Use the same document rules as organizer registration while accounting for files
+ * already on record.
+ */
 class StoreVerificationRequest extends FormRequest
 {
     use ValidatesKycDetails;

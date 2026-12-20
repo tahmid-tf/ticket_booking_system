@@ -5,6 +5,10 @@ namespace App\Enums;
 use Filament\Support\Contracts\HasColor;
 use Filament\Support\Contracts\HasLabel;
 
+/**
+ * Track one payment attempt. A successful charge can still need a refund if the order was
+ * already paid or the tickets are unavailable.
+ */
 enum PaymentStatus: string implements HasColor, HasLabel
 {
     case Initiated = 'initiated';

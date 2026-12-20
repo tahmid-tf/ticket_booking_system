@@ -25,6 +25,10 @@ class EventController extends Controller
 {
     public function __construct(private EventCatalog $catalog, private EventPricing $pricing) {}
 
+    /**
+     * Use the validated filters for both the page heading and the event results as the
+     * visitor scrolls.
+     */
     public function index(Request $request): Response
     {
         $filters = $request->validate([
@@ -52,6 +56,10 @@ class EventController extends Controller
         ));
     }
 
+    /**
+     * Check visibility before loading the listing. Show the ticket types offered to buyers
+     * with prices that include any fees they pay.
+     */
     public function show(Request $request, Event $event, WaitingRoom $waitingRoom): Response
     {
         $viewer = $request->user();
@@ -106,7 +114,7 @@ class EventController extends Controller
                 'is_on_sale' => $onSale,
                 'waiting_room' => $waitingRoom->isActive($event) ? ['admitted' => $waitingRoom->admits($event, $request)] : null,
                 'max_per_buyer' => $event->max_per_buyer,
-                // Sales are closed for good while a cancellation is reviewed, so no start date.
+                // Hide the sales start time while a cancellation request is under review.
                 'sales_start_at' => $event->cancellation_requested_at === null ? $event->sales_start_at?->toIso8601String() : null,
                 'is_seated' => $event->ticketTypes->contains('is_seated', true),
                 'cancellation_reason' => $event->status === EventStatus::Cancelled ? $event->cancellation_reason : null,

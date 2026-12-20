@@ -6,11 +6,18 @@ import { Field, Input } from '@/components/ui/input';
 import { useTrans } from '@/hooks/use-trans';
 import AuthLayout from '@/layouts/auth-layout';
 
+/**
+ * Complete sign-in with an authenticator code or a recovery code.
+ */
 export default function TwoFactorChallenge() {
     const { t } = useTrans();
     const [useRecovery, setUseRecovery] = useState(false);
     const form = useForm({ code: '', recovery_code: '' });
 
+    /**
+     * Send only the credential for the selected challenge. Switching to a recovery code can
+     * leave a previous authenticator code in the form.
+     */
     const submit = (event: FormEvent) => {
         event.preventDefault();
         form.transform((data) => (useRecovery ? { recovery_code: data.recovery_code } : { code: data.code }));

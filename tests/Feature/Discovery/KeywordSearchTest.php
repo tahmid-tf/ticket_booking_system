@@ -8,8 +8,8 @@ use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 /**
- * Uses truncation, not transactions: InnoDB full-text indexes do not see
- * rows inserted in an uncommitted transaction.
+ * Commit test data so MySQL full-text searches can find it. Truncate the tables between
+ * tests to remove those committed rows.
  */
 class KeywordSearchTest extends TestCase
 {

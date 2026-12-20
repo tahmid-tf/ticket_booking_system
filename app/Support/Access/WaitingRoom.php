@@ -11,12 +11,9 @@ use Illuminate\Support\Str;
 use Random\Randomizer;
 
 /**
- * A fair queue for high-demand on-sales, kept in the database.
- *
- * Everyone who arrives before sales open is given a random place when they
- * open, so being first to the page gives no edge; later arrivals queue behind
- * in join order. Places are let in at the event's rate per minute, counted
- * from the opening time, so admission needs no background worker.
+ * Shuffle everyone waiting when sales open, then add later arrivals in order. Calculate
+ * admissions from elapsed minutes and the event's rate so the queue can advance without a
+ * background worker.
  */
 class WaitingRoom
 {
@@ -159,6 +156,8 @@ class WaitingRoom
         }
 
         DB::transaction(function () use ($event, $opensAt) {
+            // Two browsers can poll at the same time. Lock the event before reading
+            // the last position so each batch starts where the previous one ended.
             Event::whereKey($event->id)->lockForUpdate()->first();
 
             $unplaced = $event->waitingRoomEntries()->whereNull('position')->orderBy('id')->get(['id', 'joined_at']);
@@ -194,6 +193,10 @@ class WaitingRoom
         return WaitingRoomEntry::whereHas('event', fn ($query) => $query->where('starts_at', '<', now()))->delete();
     }
 
+    /**
+     * Start the buyer's admission window the first time their queue position qualifies.
+     * Later polls keep the original expiry.
+     */
     private function refresh(Event $event, WaitingRoomEntry $entry): WaitingRoomEntry
     {
         if ($entry->position === null) {

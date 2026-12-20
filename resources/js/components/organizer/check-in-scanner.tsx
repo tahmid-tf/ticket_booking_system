@@ -54,6 +54,10 @@ function useResultText() {
         })[answer.result];
 }
 
+/**
+ * Show the ticket details supplied by the server and explain what gate staff should do when
+ * a live code has expired.
+ */
 function TicketLines({ answer }: { answer: Answer }) {
     const { t, locale } = useTrans();
     const { ticket, result } = answer;
@@ -91,6 +95,10 @@ export function CheckInScanner({ eventUlid }: { eventUlid: string }) {
     const [busy, setBusy] = useState(false);
     const busyRef = useRef(false);
 
+    /**
+     * Allow only one scan request at a time. A confirmation prompt leaves the typed code in
+     * place until staff confirm the holder and receive a final result.
+     */
     const send = async (code: string, confirmed = false) => {
         if (busyRef.current || code.trim() === '') {
             return;

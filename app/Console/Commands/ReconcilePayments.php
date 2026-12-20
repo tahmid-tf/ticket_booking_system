@@ -10,8 +10,8 @@ use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 
 /**
- * Catches payments whose buyer paid but never came back to our return page
- * (closed the tab, lost signal). bKash and EPS send no webhooks.
+ * Recheck unfinished payments when a buyer closes the tab or loses signal. bKash and EPS can
+ * complete a payment without sending a webhook.
  */
 #[Signature('payments:reconcile')]
 #[Description('Re-check unfinished payments with their gateways')]

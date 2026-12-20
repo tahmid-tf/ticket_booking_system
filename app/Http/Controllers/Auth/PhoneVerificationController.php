@@ -20,6 +20,10 @@ use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
+/**
+ * Verify the account's phone number by SMS. Users can correct the number while
+ * verification is still pending.
+ */
 class PhoneVerificationController extends Controller
 {
     public function show(Request $request): Response|SymfonyResponse
@@ -70,6 +74,10 @@ class PhoneVerificationController extends Controller
         return back()->with('status', 'code-sent');
     }
 
+    /**
+     * Confirm the number on the account and resume the page the user was trying to reach
+     * before verification.
+     */
     public function store(Request $request, PhoneOtp $otp): SymfonyResponse
     {
         $request->validate(['code' => ['required', 'digits:6']]);

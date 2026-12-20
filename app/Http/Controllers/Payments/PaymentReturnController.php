@@ -12,11 +12,15 @@ use Illuminate\Http\Request;
 use Throwable;
 
 /**
- * Where gateways send the buyer back. Query parameters are never trusted: the
- * payment is verified server to server before anything changes.
+ * Handle the buyer's return from checkout. Verify the payment directly with the gateway
+ * before changing the order.
  */
 class PaymentReturnController extends Controller
 {
+    /**
+     * Send the buyer to the order page even if the gateway is temporarily unreachable. The
+     * payment can still be confirmed after the redirect.
+     */
     public function __invoke(Request $request, Payment $payment, PaymentProcessor $processor): RedirectResponse
     {
         // The payment ULID is only known to this checkout and the gateway, so it

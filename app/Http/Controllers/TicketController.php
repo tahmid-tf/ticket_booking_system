@@ -135,6 +135,10 @@ class TicketController extends Controller
             ->get();
     }
 
+    /**
+     * For wallet eligibility, a used ticket still counts as live. Voided and
+     * transferred tickets no longer qualify for a pass.
+     */
     private function isLive(Ticket $ticket): bool
     {
         return in_array($ticket->status, [TicketStatus::Valid, TicketStatus::Used], true);

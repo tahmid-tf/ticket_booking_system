@@ -125,6 +125,10 @@ class EventPublisher
         return $event;
     }
 
+    /**
+     * EventCancelled triggers RefundCancelledEventOrders for platform refunds.
+     * When the organizer handles refunds, use EventPayouts::confirmCancellation.
+     */
     public function cancel(Event $event, User $actor, string $reason): Event
     {
         if (! $event->isLive() || $event->cancellation_requested_at !== null) {
@@ -195,7 +199,8 @@ class EventPublisher
     }
 
     /**
-     * Mark published events whose end (or start + 6 hours) has passed as ended.
+     * Mark published events as ended after the listed end time, or six hours after the start
+     * when no end time is set. Skip events awaiting a cancellation decision.
      */
     public function markEnded(): int
     {
@@ -221,6 +226,10 @@ class EventPublisher
         return Str::limit($base, 70, '').'-'.Str::lower(Str::random(5));
     }
 
+    /**
+     * Save the selling plan and fee rules as the event goes live so checkout can reproduce
+     * the published prices.
+     */
     private function goLive(Event $event, User $actor): Event
     {
         $plan = $event->sellingPlan();

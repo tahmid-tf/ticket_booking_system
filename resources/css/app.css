@@ -9,8 +9,8 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Design tokens. Phase 1 refines the palette; components use these names only,
- * so a rebrand is a change here plus config/brand.php.
+ * Shared colors and design tokens for the public site and organizer dashboard. Keep the
+ * brand settings in config/brand.php in sync when changing the theme.
  */
 :root {
     --background: oklch(0.99 0 0);

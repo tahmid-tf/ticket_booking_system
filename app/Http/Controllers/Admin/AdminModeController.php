@@ -9,6 +9,10 @@ use App\Support\Http\LeaveInertia;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
+/**
+ * End admin mode for the current organization. The admin stays signed in under their own
+ * account throughout the visit.
+ */
 class AdminModeController extends Controller
 {
     /**

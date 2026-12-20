@@ -22,6 +22,10 @@ const sideClasses = {
     left: 'inset-y-0 left-0 w-full max-w-md data-[state=open]:slide-in-from-left data-[state=closed]:slide-out-to-left',
 };
 
+/**
+ * Use the same title and description for a centered dialog or a sheet. The side option
+ * controls where the panel opens.
+ */
 export function DialogContent({ title, description, side = 'center', className, children, ...props }: DialogContentProps) {
     return (
         <DialogPrimitive.Portal>

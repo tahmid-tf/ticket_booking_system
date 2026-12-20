@@ -131,6 +131,9 @@ class EventEditorProps
     }
 
     /**
+     * Give the ticket editor the sellable capacity of each price zone, including a zero
+     * count for zones with no available layout seats.
+     *
      * @return array<string, mixed>
      */
     public function seatMapSummary(SeatMap $seatMap): array

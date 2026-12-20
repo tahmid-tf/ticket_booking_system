@@ -1,7 +1,6 @@
 /*
- * Offline tickets and the gate scanner. Build assets are cached on first use (their names are
- * content-hashed, so they never go stale); My Tickets and ticket-link pages
- * are network-first with the last good copy kept for when there is no signal.
+ * Cache versioned assets on first use. For ticket and scanner pages, try the network first
+ * and keep the latest successful response so they can reopen offline.
  */
 const ASSETS = 'assets-v1';
 const PAGES = 'pages-v1';

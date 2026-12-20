@@ -16,8 +16,8 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 /**
- * The gate device API: which events it can scan, the offline ticket list
- * (full, then deltas), and syncing the scans it made.
+ * List events for a gate device, download tickets for offline use and sync scans back to the
+ * server.
  */
 class ScannerController extends Controller
 {
@@ -46,7 +46,7 @@ class ScannerController extends Controller
 
     /**
      * Everything needed to validate tickets with no signal. With ?since= only
-     * tickets changed after that time are sent.
+     * tickets updated at or after that time are sent.
      */
     public function manifest(Request $request, Event $event): JsonResponse
     {
@@ -54,6 +54,8 @@ class ScannerController extends Controller
         abort_unless($event->organization_id === $device->organization_id, 404);
 
         $since = $request->filled('since') ? CarbonImmutable::parse((string) $request->query('since')) : null;
+        // The next sync starts at this time, including the same second.
+        // Capture it before reading so changes during the query are picked up again.
         $serverTime = now();
 
         // Deleted tickets are included (as void) so offline scanners stop accepting them.
@@ -90,6 +92,10 @@ class ScannerController extends Controller
         ]);
     }
 
+    /**
+     * Replay the device's scans through TicketScanner. Flag a conflict when the device
+     * admitted someone but the server rejected that scan.
+     */
     public function sync(Request $request, Event $event, TicketScanner $scanner): JsonResponse
     {
         $device = $this->device($request);

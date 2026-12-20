@@ -116,6 +116,9 @@ class PlatformMetrics
     }
 
     /**
+     * Include the start of the reporting period and exclude its end so adjacent periods
+     * never count the same payment twice.
+     *
      * @return Builder<Order>
      */
     private function soldBetween(CarbonImmutable $from, CarbonImmutable $to): Builder

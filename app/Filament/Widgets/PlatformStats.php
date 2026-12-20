@@ -9,6 +9,9 @@ use Carbon\CarbonImmutable;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 
+/**
+ * Compare the last 30 days of platform activity with the preceding 30 days.
+ */
 class PlatformStats extends StatsOverviewWidget
 {
     protected static ?int $sort = 1;
@@ -46,6 +49,10 @@ class PlatformStats extends StatsOverviewWidget
         ];
     }
 
+    /**
+     * Show a message when the previous period had no sales because a percentage change from
+     * zero is undefined.
+     */
     private function change(int $current, int $previous): string
     {
         if ($previous === 0) {

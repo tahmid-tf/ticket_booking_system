@@ -49,6 +49,11 @@ class FeeCalculator
         );
     }
 
+    /**
+     * Choose the commission tier once for the event, then price each ticket type. VAT
+     * applies to commission and add-ons. The organizer also pays the gateway and commission
+     * fees when absorbing them.
+     */
     public function calculate(FeeQuote $quote): FeeBreakdown
     {
         $plan = $quote->plan;
@@ -120,6 +125,9 @@ class FeeCalculator
     }
 
     /**
+     * Free tickets carry no fees. When the buyer pays the fees, round the final price up to
+     * whole taka and include the difference in the service charge.
+     *
      * @param  array<string, int>  $paymentMix
      */
     private function priceTicket(TicketLine $ticket, Plan $plan, int $rateBps, FeeMode $feeMode, array $paymentMix): TicketFees
@@ -181,6 +189,9 @@ class FeeCalculator
     }
 
     /**
+     * Ignore methods with no positive share. Every remaining method needs a fee rule, and
+     * at least one method must contribute to the estimate.
+     *
      * @param  array<string, int>  $paymentMix
      * @return array<string, int>
      */

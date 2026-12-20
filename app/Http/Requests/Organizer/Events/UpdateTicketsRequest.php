@@ -26,6 +26,9 @@ class UpdateTicketsRequest extends FormRequest
     }
 
     /**
+     * Allow an empty ticket list while editing a draft. A new promo row can have a blank
+     * code during autosave, but an existing code must keep a value.
+     *
      * @return array<string, ValidationRule|array<mixed>|string>
      */
     public function rules(): array
@@ -52,6 +55,9 @@ class UpdateTicketsRequest extends FormRequest
     }
 
     /**
+     * Apply the 10,000 basis point limit only to percentage discounts. Fixed discounts use
+     * the same field to store paisa.
+     *
      * @return array<int, callable(Validator): void>
      */
     public function after(): array

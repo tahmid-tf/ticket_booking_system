@@ -18,6 +18,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Str;
 
+/**
+ * Keep the buyer's selection, totals and checkout details together from reservation
+ * through payment. One order can have several payment attempts.
+ */
 #[Fillable([
     'reference', 'event_id', 'organization_id', 'user_id', 'entered_by_id', 'remarks', 'entered_at', 'buyer_name', 'buyer_email', 'buyer_phone', 'status',
     'subtotal', 'discount', 'platform_fee', 'gateway_fee', 'vat', 'total', 'organizer_net', 'fee_snapshot', 'checkout_data', 'failure_reason',
@@ -31,6 +35,10 @@ class Order extends Model
     /** Unambiguous characters for buyer-facing order references (no 0/O, 1/I). */
     private const REFERENCE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
+    /**
+     * Give each order a reference for buyers and a separate key for identifying repeated
+     * requests.
+     */
     protected static function booted(): void
     {
         static::creating(function (Order $order) {
@@ -39,6 +47,10 @@ class Order extends Model
         });
     }
 
+    /**
+     * Check deleted orders too so a reference printed on an old receipt never points to a
+     * different order.
+     */
     public static function generateReference(): string
     {
         do {
@@ -213,6 +225,10 @@ class Order extends Model
         return max(0, $this->subtotal - $this->discount - $refunded);
     }
 
+    /**
+     * Partially refunded orders still count as paid. Keep this check aligned with the paid
+     * query scope.
+     */
     public function isPaid(): bool
     {
         return in_array($this->status, [OrderStatus::Paid, OrderStatus::PartiallyRefunded], true);

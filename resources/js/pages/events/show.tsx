@@ -58,6 +58,9 @@ type PublicEvent = {
     ticket_types: PublicTicketType[];
 };
 
+/**
+ * Show event details and direct buyers to the appropriate ticket selection or waiting room.
+ */
 export default function EventShow({ event, isPreview, related }: { event: PublicEvent; isPreview: boolean; related: EventCardData[] }) {
     const { t, locale } = useTrans();
     const [quantities, setQuantities] = useState<Record<number, number>>({});
@@ -90,6 +93,10 @@ export default function EventShow({ event, isPreview, related }: { event: Public
 
     const mustQueue = event.waiting_room !== null && !event.waiting_room.admitted;
 
+    /**
+     * Send buyers through the waiting room first when required. With no quantities
+     * selected, a seated event opens the map before checkout.
+     */
     const checkout = () => {
         if (mustQueue) {
             router.get(route('events.queue', event.slug));

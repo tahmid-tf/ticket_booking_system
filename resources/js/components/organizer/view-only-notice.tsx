@@ -3,7 +3,7 @@ import { useTrans } from '@/hooks/use-trans';
 import { cn } from '@/lib/utils';
 
 /**
- * Shown to managers, who can see everything an organization does but change nothing.
+ * Explain why this page is read-only for a manager who lacks permission to make changes.
  */
 export function ViewOnlyNotice({ className }: { className?: string }) {
     const { t } = useTrans();

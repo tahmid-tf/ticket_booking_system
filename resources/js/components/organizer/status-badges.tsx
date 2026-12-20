@@ -19,6 +19,10 @@ export function OrderStatusBadge({ status }: { status: string }) {
     return <Badge variant={variant}>{label}</Badge>;
 }
 
+/**
+ * Show a confirmed check-in as used even when the supplied ticket status still says
+ * valid.
+ */
 export function TicketStatusBadge({ status, checkedIn }: { status: string; checkedIn?: boolean }) {
     const { t } = useTrans();
     const map: Record<string, [string, Variant]> = {

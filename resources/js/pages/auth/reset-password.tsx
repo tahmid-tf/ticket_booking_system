@@ -5,6 +5,9 @@ import { Field, Input } from '@/components/ui/input';
 import { useTrans } from '@/hooks/use-trans';
 import AuthLayout from '@/layouts/auth-layout';
 
+/**
+ * Submit the new password with the token from the reset link.
+ */
 export default function ResetPassword({ token, email }: { token: string; email: string | null }) {
     const { t } = useTrans();
     const form = useForm({ token, email: email ?? '', password: '', password_confirmation: '' });

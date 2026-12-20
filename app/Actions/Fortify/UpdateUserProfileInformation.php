@@ -11,7 +11,7 @@ use Laravel\Fortify\Contracts\UpdatesUserProfileInformation;
 class UpdateUserProfileInformation implements UpdatesUserProfileInformation
 {
     /**
-     * Name, email and language. The phone number changes only through SMS verification.
+     * Update the name, email and language. Phone changes require SMS verification.
      *
      * @param  array<string, mixed>  $input
      *

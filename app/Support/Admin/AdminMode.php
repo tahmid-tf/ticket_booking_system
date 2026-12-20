@@ -8,10 +8,8 @@ use App\Support\Audit\AuditTrail;
 use Illuminate\Auth\Access\AuthorizationException;
 
 /**
- * A platform admin working inside one organization's organizer panel. The
- * admin stays signed in as themselves and counts as that organization's
- * owner, so every page, permission and audit entry works without copies of
- * the organizer screens in the admin panel.
+ * Let platform admins work in one organization with owner access while staying signed in as
+ * themselves. Audit entries keep the admin's identity.
  */
 class AdminMode
 {
@@ -73,6 +71,10 @@ class AdminMode
         return $this->organizationId($user) !== null;
     }
 
+    /**
+     * Only apply the admin's selected organization to the signed-in user. Other user
+     * records loaded during the same request keep their own access.
+     */
     private function organizationId(?User $user): ?int
     {
         if ($user === null || ! app()->bound('session')) {

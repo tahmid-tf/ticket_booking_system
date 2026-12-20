@@ -5,6 +5,9 @@ import { Field, Input } from '@/components/ui/input';
 import { useTrans } from '@/hooks/use-trans';
 import AuthLayout from '@/layouts/auth-layout';
 
+/**
+ * Confirm the signed-in user's password before continuing to a sensitive page.
+ */
 export default function ConfirmPassword() {
     const { t } = useTrans();
     const form = useForm({ password: '' });

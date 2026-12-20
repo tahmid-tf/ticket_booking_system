@@ -39,6 +39,10 @@ class SmsManager extends Manager
             && filled($this->config->get('services.sms.key'));
     }
 
+    /**
+     * Create the log before contacting the provider. A provider failure returns a failed
+     * log entry so callers can decide whether to retry.
+     */
     public function sendMessage(string $to, string $message, ?Model $related = null, ?Organization $billedTo = null): SmsLog
     {
         $log = SmsLog::create([

@@ -9,6 +9,10 @@ use Symfony\Component\HttpFoundation\Response;
 
 class EnsurePhoneIsVerified
 {
+    /**
+     * Verify personal accounts before continuing. Organization-managed logins and staff
+     * working in admin mode bypass this check.
+     */
     public function handle(Request $request, Closure $next): Response
     {
         // Shared scanner logins belong to the organizer, who keeps their details up to date.

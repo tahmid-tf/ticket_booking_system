@@ -41,6 +41,10 @@ class PageResource extends Resource
         return __('Site content');
     }
 
+    /**
+     * Keep one public address and publication status for both languages. Editors can add
+     * the Bangla translation after the English content.
+     */
     public static function form(Schema $schema): Schema
     {
         return $schema->columns(2)->components([

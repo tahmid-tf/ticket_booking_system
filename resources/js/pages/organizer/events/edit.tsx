@@ -68,6 +68,10 @@ function StepNav({ props }: { props: EditorProps }) {
     );
 }
 
+/**
+ * Start with the basics to create a draft. The remaining steps use that draft to save the
+ * schedule, tickets and publishing choices.
+ */
 export default function EventEditor(props: EditorProps) {
     const { t } = useTrans();
     const { event, step } = props;

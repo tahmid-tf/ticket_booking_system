@@ -15,6 +15,10 @@ final class CheckoutAccess
 
     private const VERIFIED_PHONES = 'checkout.verified_phones';
 
+    /**
+     * Keep at most twenty distinct order references in the browser session so guests can
+     * return to checkout without an account.
+     */
     public static function grant(Request $request, Order $order): void
     {
         $orders = array_slice(array_unique([...$request->session()->get(self::SESSION_KEY, []), $order->ulid]), -20);

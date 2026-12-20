@@ -13,9 +13,8 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Tickets an organizer adds by hand (guests, cash at the door). Each person
- * gets their own free paid order, so their tickets are issued and sent the
- * same way as a purchase. No money moves: nothing reaches the payout ledger.
+ * Issue tickets for guests or cash sales through the normal delivery process. Each person
+ * gets a zero-value order, so these tickets do not increase the organizer's payout.
  */
 class CustomEntries
 {
@@ -67,6 +66,9 @@ class CustomEntries
     }
 
     /**
+     * Group guests by ticket type before checking stock. Lock the requested general
+     * admission types together so the whole group can be accepted or rejected.
+     *
      * @param  list<array{ticket_type_id: int}>  $entries
      *
      * @throws CheckoutException

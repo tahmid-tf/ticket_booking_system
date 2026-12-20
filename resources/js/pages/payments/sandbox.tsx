@@ -16,6 +16,9 @@ interface SandboxProps {
 
 const GATEWAY_NAMES: Record<string, string> = { bkash: 'bKash', eps: 'EPS', stripe: 'Card' };
 
+/**
+ * Simulate a gateway payment or cancellation and return the result to the checkout flow.
+ */
 export default function SandboxCheckout({ reference, gateway, amount, description, status }: SandboxProps) {
     const { t, locale } = useTrans();
     const [busy, setBusy] = useState(false);

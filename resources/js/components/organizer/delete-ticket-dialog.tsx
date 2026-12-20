@@ -35,6 +35,10 @@ export function DeleteTicketDialog({ orderUlid, tickets: allTickets, open, onClo
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [open]);
 
+    /**
+     * Send the same reason through either workflow. A request leaves the ticket valid until
+     * a reviewer approves it.
+     */
     const submit = (e: FormEvent) => {
         e.preventDefault();
 

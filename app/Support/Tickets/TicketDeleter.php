@@ -12,17 +12,18 @@ use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 /**
- * Deletes a ticket an organizer no longer wants to honour. The ticket is voided
- * and soft deleted, so scanners refuse it, its history stays intact and it can
- * be restored; the place goes back on sale and the reason is logged for good.
- * A ticket that was ever let in cannot be deleted. No money moves: refunds are
- * a separate action.
+ * Void a ticket and release its place for resale. Keep the deletion reason and history so
+ * the ticket can be restored. Tickets already used for entry cannot be deleted. Refunds are
+ * handled separately.
  */
 class TicketDeleter
 {
     public function __construct(private Inventory $inventory) {}
 
     /**
+     * Check both the ticket and its scan history before releasing stock. A recorded
+     * admission prevents deletion even if the ticket currently appears valid.
+     *
      * @throws RuntimeException when the ticket is not valid any more
      */
     public function delete(Ticket $ticket, User $deletedBy, string $reason): TicketDeletion

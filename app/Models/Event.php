@@ -26,6 +26,10 @@ use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
+/**
+ * Bring together an event's schedule, ticket types and sale rules. EventPublisher manages
+ * publication and Inventory reserves tickets during checkout.
+ */
 #[Fillable([
     'organization_id', 'category_id', 'city_id', 'venue_id', 'seat_map_id', 'plan_id',
     'slug', 'title', 'summary', 'description', 'lineup', 'tags',
@@ -54,6 +58,10 @@ class Event extends Model implements HasMedia
         'rotating_qr' => false,
     ];
 
+    /**
+     * Give each new event its own ticket signing secret. Refresh cached listings when the
+     * event changes or is removed.
+     */
     protected static function booted(): void
     {
         static::creating(function (Event $event) {
@@ -211,6 +219,9 @@ class Event extends Model implements HasMedia
     }
 
     /**
+     * Keep the quantity and agreed price on the event so the cost can be read even after
+     * the add-on's catalog price changes.
+     *
      * @return BelongsToMany<Addon, $this>
      */
     public function addons(): BelongsToMany
@@ -388,6 +399,10 @@ class Event extends Model implements HasMedia
         return $this->status === EventStatus::Published && $this->cancellation_requested_at === null && ! $this->hasEnded();
     }
 
+    /**
+     * Sales can open exactly at the configured start time. They stop at the sales deadline,
+     * when the event begins, or while a cancellation is under review.
+     */
     public function isOnSale(?CarbonInterface $at = null): bool
     {
         $at ??= now();
@@ -420,6 +435,10 @@ class Event extends Model implements HasMedia
                         ->where('events.starts_at', '<', now(config('brand.display_timezone'))->startOfDay()->utc())))));
     }
 
+    /**
+     * Check the actual end time as well as status. The scheduled task may still be waiting
+     * to mark a finished event as ended.
+     */
     public function isPayable(): bool
     {
         return $this->cancellation_requested_at === null && in_array($this->status, [EventStatus::Published, EventStatus::Ended], true) && $this->hasEnded();

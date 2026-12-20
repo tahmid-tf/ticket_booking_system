@@ -21,6 +21,9 @@ use RuntimeException;
 class TicketRestorer
 {
     /**
+     * Check that the order is still paid and the event is running or upcoming.
+     * Lock the ticket type before checking whether its place is still available.
+     *
      * @throws RuntimeException when the ticket cannot come back
      */
     public function restore(TicketDeletion $deletion, User $restoredBy, string $reason): TicketRestoration

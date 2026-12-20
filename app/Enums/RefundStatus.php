@@ -5,6 +5,10 @@ namespace App\Enums;
 use Filament\Support\Contracts\HasColor;
 use Filament\Support\Contracts\HasLabel;
 
+/**
+ * Track whether money has reached the buyer. A manual refund can remain pending after the
+ * tickets have been voided.
+ */
 enum RefundStatus: string implements HasColor, HasLabel
 {
     case Pending = 'pending';

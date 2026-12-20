@@ -16,6 +16,10 @@ export function useRealtime(channel: string, event: string, onEvent: () => void,
     const { realtime } = usePage<{ realtime?: boolean }>().props;
     const [connected, setConnected] = useState(false);
     const handler = useRef(onEvent);
+    /**
+     * Keep the latest callback available to the existing subscription so a render can
+     * change what happens on a broadcast without rejoining the channel.
+     */
     handler.current = onEvent;
 
     useEffect(() => {

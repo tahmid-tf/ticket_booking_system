@@ -16,6 +16,10 @@ use Inertia\Response;
  */
 class AuditLogController extends Controller
 {
+    /**
+     * Limit the audit trail to this organization before filtering changes by team member or
+     * platform admin.
+     */
     public function __invoke(Request $request): Response
     {
         $organization = $this->organization($request);

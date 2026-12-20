@@ -17,6 +17,10 @@ class OrderPricer
 {
     public function __construct(private EventPricing $pricing) {}
 
+    /**
+     * Discounts and fee lines match order items by position. Keep one line
+     * per item, even when several seats share the same ticket type.
+     */
     public function price(Order $order, ?PromoCode $promo = null): Order
     {
         $event = $order->event()->with(['plan.commissionTiers', 'ticketTypes' => fn ($query) => $query->where('is_hidden', false)])->firstOrFail();

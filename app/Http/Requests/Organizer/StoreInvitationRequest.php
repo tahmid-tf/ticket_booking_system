@@ -9,6 +9,10 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
+/**
+ * Check that the sender can manage this team and that the requested role is valid
+ * before sending an invitation.
+ */
 class StoreInvitationRequest extends FormRequest
 {
     public function authorize(): bool
@@ -30,6 +34,9 @@ class StoreInvitationRequest extends FormRequest
     }
 
     /**
+     * Accept the single contact field when either the email or phone parser recognizes it.
+     * Report the error against that field if both fail.
+     *
      * @return array<int, callable>
      */
     public function after(): array

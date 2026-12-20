@@ -18,6 +18,10 @@ export function ScrollRow({ className, wrapperClassName, children, ...props }: S
     const ref = useRef<HTMLDivElement>(null);
     const [edges, setEdges] = useState({ start: false, end: false });
 
+    /**
+     * Check which edges still have content off screen. Ignore a one-pixel difference so
+     * rounding does not leave a scroll hint visible.
+     */
     const measure = useCallback(() => {
         const element = ref.current;
 

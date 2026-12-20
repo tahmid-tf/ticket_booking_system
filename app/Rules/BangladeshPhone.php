@@ -6,6 +6,9 @@ use App\Support\PhoneNumber;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 
+/**
+ * Use the same Bangladesh mobile number rules for form validation and account lookup.
+ */
 class BangladeshPhone implements ValidationRule
 {
     public function validate(string $attribute, mixed $value, Closure $fail): void

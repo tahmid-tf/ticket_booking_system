@@ -8,9 +8,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Crypt;
 
 /**
- * Like Laravel's "encrypted" cast, but a value saved with another APP_KEY reads
- * as empty instead of breaking every page that shows it, so it can be typed in
- * again. The stored value stays until then, and the problem is logged.
+ * If a value cannot be decrypted, log the failure and show an empty field.
+ * Keep the encrypted value in storage until the user replaces it.
  *
  * @implements CastsAttributes<string|null, string|null>
  */

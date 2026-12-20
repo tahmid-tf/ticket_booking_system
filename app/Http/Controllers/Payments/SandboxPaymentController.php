@@ -14,7 +14,7 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * The fake hosted checkout page used by the sandbox gateway (local and testing only).
+ * Simulate the hosted checkout when the payment sandbox is enabled.
  */
 class SandboxPaymentController extends Controller
 {
@@ -44,6 +44,8 @@ class SandboxPaymentController extends Controller
     }
 
     /**
+     * Return the same 404 for a disabled sandbox and an unknown checkout reference.
+     *
      * @return array{gateway: string, reference: string, amount: int, description: string, return_url: string, status: string}
      */
     private function checkout(string $reference): array

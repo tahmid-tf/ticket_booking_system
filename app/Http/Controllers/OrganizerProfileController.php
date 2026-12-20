@@ -13,7 +13,7 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Public organizer pages and following.
+ * Show the organizer's public profile and let signed-in visitors follow or unfollow it.
  */
 class OrganizerProfileController extends Controller
 {
@@ -56,6 +56,10 @@ class OrganizerProfileController extends Controller
         ));
     }
 
+    /**
+     * Add the signed-in follower without replacing existing followers. Repeating the
+     * request keeps a single membership in the follower list.
+     */
     public function follow(Request $request, Organization $organization): RedirectResponse
     {
         abort_unless($organization->hasCompletedOnboarding(), 404);

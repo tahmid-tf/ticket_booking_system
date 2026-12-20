@@ -30,7 +30,8 @@ use Inertia\Response;
 use Symfony\Component\HttpFoundation\Response as HttpResponse;
 
 /**
- * Guest-friendly checkout: hold tickets → details → (phone OTP) → pay.
+ * Hold tickets while a guest or signed-in buyer enters their details. Check the phone number
+ * when required, then start payment.
  */
 class CheckoutController extends Controller
 {
@@ -78,6 +79,10 @@ class CheckoutController extends Controller
         return redirect()->route('checkout.show', $order);
     }
 
+    /**
+     * Only reopen checkout for an active reservation. Release expired holds before sending
+     * the buyer to the order status page.
+     */
     public function show(Request $request, Order $order): Response|RedirectResponse
     {
         CheckoutAccess::authorize($request, $order);
@@ -152,6 +157,10 @@ class CheckoutController extends Controller
         ]);
     }
 
+    /**
+     * Check the buyer's limit again with the supplied phone and email. Keep attendee
+     * answers on the order until payment creates the tickets.
+     */
     public function updateDetails(UpdateCheckoutDetailsRequest $request, Order $order): RedirectResponse
     {
         $this->authorizePending($request, $order);
@@ -173,6 +182,10 @@ class CheckoutController extends Controller
         return redirect()->route('checkout.show', $order);
     }
 
+    /**
+     * Recalculate the order with an eligible event code so the discount and ticket fees
+     * reflect the same prices.
+     */
     public function applyPromo(Request $request, Order $order): RedirectResponse
     {
         $this->authorizePending($request, $order);
@@ -209,6 +222,10 @@ class CheckoutController extends Controller
         return redirect()->route('checkout.show', $order)->with('success', __('We sent a 6-digit code to your phone.'));
     }
 
+    /**
+     * Remember the verified phone in this checkout session. Changing the order to another
+     * number requires proof for that number.
+     */
     public function verifyOtp(Request $request, Order $order, PhoneOtp $otp): RedirectResponse
     {
         $this->authorizePending($request, $order);
@@ -223,6 +240,10 @@ class CheckoutController extends Controller
         return redirect()->route('checkout.show', $order);
     }
 
+    /**
+     * Recheck the hold, buyer limits and required verification before charging. Issue free
+     * tickets here and redirect paid orders to the selected gateway.
+     */
     public function pay(Request $request, Order $order, OrderFulfiller $fulfiller, Turnstile $turnstile): HttpResponse
     {
         $this->authorizePending($request, $order);
@@ -248,6 +269,8 @@ class CheckoutController extends Controller
             return redirect()->route('checkout.show', $order)->with('error', $exception->getMessage());
         }
 
+        // Free orders have no gateway callback. Use the same order lock and
+        // fulfillment path as PaymentProcessor so a second submit cannot issue tickets twice.
         if ($order->total === 0) {
             try {
                 DB::transaction(function () use ($order, $fulfiller) {
@@ -282,6 +305,9 @@ class CheckoutController extends Controller
         return Inertia::location($session->redirectUrl);
     }
 
+    /**
+     * Return the held tickets to inventory before sending the buyer back to the event.
+     */
     public function cancel(Request $request, Order $order): RedirectResponse
     {
         $this->authorizePending($request, $order);
@@ -296,6 +322,10 @@ class CheckoutController extends Controller
         abort_unless($order->isPending(), 409, __('This order is already closed.'));
     }
 
+    /**
+     * Require saved checkout data as well as contact details. A signed-in buyer may already
+     * have all three contact fields filled before submitting the form.
+     */
     private function detailsComplete(Order $order): bool
     {
         return filled($order->buyer_name) && filled($order->buyer_email) && filled($order->buyer_phone) && $order->checkout_data !== null;

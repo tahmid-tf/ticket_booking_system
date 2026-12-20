@@ -80,8 +80,8 @@ return [
     ],
 
     /*
-    | Which driver handles each gateway. "sandbox" is a local fake checkout
-    | (never available in production); live drivers arrive in Phase 7.
+    | Choose a driver for each gateway. The sandbox simulates checkout inside
+    | the app and defaults to disabled in production.
     */
     'payments' => [
         'sandbox' => env('PAYMENTS_SANDBOX', env('APP_ENV') !== 'production'),

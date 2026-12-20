@@ -45,6 +45,10 @@ class BkashGateway implements GatewayDriver
         return new CheckoutSession($response['paymentID'], $response['bkashURL']);
     }
 
+    /**
+     * Check the current payment state before executing an initiated payment. If execution
+     * fails, query again in case another request already completed it.
+     */
     public function verify(string $gatewayReference): PaymentResult
     {
         $status = $this->status($gatewayReference);

@@ -60,6 +60,10 @@ class OrganizationInvitation extends Model
         return hash('sha256', $token);
     }
 
+    /**
+     * Hash the token from the invitation link and match it only against unexpired
+     * invitations that nobody has accepted.
+     */
     public static function findPendingByToken(string $token): ?self
     {
         return self::query()->pending()->where('token', self::hashToken($token))->first();

@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils';
 import type { SharedProps } from '@/types';
 
 /**
- * Follow an organizer to hear about their new events. Guests are sent to log in first.
+ * Let buyers follow or unfollow an organizer. Guests go to sign-in before they can follow.
  */
 export function FollowButton({ slug, following, size = 'sm', className }: { slug: string; following: boolean; size?: 'sm' | 'default'; className?: string }) {
     const { t } = useTrans();
@@ -22,6 +22,10 @@ export function FollowButton({ slug, following, size = 'sm', className }: { slug
         );
     }
 
+    /**
+     * Use the current follow state to choose the request. Keep the button busy until the
+     * visit finishes so repeated clicks cannot send the same change twice.
+     */
     const toggle = () => {
         const options = { preserveScroll: true, onStart: () => setBusy(true), onFinish: () => setBusy(false) };
 

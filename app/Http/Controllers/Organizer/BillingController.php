@@ -23,6 +23,10 @@ use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\Response as HttpResponse;
 
+/**
+ * Handle plan changes and invoice payments for the current organization.
+ * SubscriptionBilling applies the billing rules after payment verification.
+ */
 class BillingController extends Controller
 {
     use Localizable;
@@ -110,6 +114,10 @@ class BillingController extends Controller
         ]);
     }
 
+    /**
+     * Save the gateway and its reference on the invoice so the returning payment can be
+     * matched to this checkout.
+     */
     public function checkout(Request $request, SubscriptionInvoice $invoice): HttpResponse
     {
         $this->authorizeInvoice($request, $invoice);
@@ -140,6 +148,10 @@ class BillingController extends Controller
         return Inertia::location($session->redirectUrl);
     }
 
+    /**
+     * Match the gateway and reference to the invoice before asking the provider to verify
+     * payment. SubscriptionBilling applies the verified result.
+     */
     public function handleReturn(Request $request, SubscriptionInvoice $invoice, PaymentGateway $gateway): RedirectResponse
     {
         $this->authorizeInvoice($request, $invoice);

@@ -49,6 +49,9 @@ interface BillingProps {
     vatPercent: number;
 }
 
+/**
+ * Compare plans and preview how a change affects the current subscription and the next bill.
+ */
 export default function Billing({ current, plans, invoices, vatPercent }: BillingProps) {
     const { t, locale } = useTrans();
     const money = (paisa: number) => formatMoney(paisa, { locale });
@@ -58,6 +61,10 @@ export default function Billing({ current, plans, invoices, vatPercent }: Billin
 
     const { confirm, confirmation } = useConfirm();
 
+    /**
+     * Confirm the effective date for a scheduled switch. Other choices go straight to the
+     * server, which decides whether an invoice is needed.
+     */
     const choose = (plan: BillingPlan) => {
         if (plan.outcome === 'scheduled') {
             confirm({

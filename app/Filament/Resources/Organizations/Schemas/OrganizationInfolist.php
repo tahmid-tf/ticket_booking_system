@@ -9,6 +9,10 @@ use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 
+/**
+ * Show organization details and balances together. Reuse one ledger summary for all
+ * balance fields on the page.
+ */
 class OrganizationInfolist
 {
     public static function configure(Schema $schema): Schema

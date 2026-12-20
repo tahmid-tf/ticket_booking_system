@@ -14,7 +14,7 @@ abstract class TestCase extends BaseTestCase
         // Feature tests render the Inertia root view without a Vite build.
         $this->withoutVite();
 
-        // Never let a test reach a real gateway or provider, whatever .env says.
+        // Block outgoing requests so tests cannot reach a live provider through local settings.
         Http::preventStrayRequests();
     }
 }

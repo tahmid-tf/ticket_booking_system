@@ -1,5 +1,6 @@
 /**
- * Public discovery shapes, mirroring App\Support\Discovery\EventCatalog.
+ * Keep event cards, location choices and filters in sync with the data returned by
+ * EventCatalog.
  */
 
 export type CoverImages = {

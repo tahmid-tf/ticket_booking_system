@@ -91,6 +91,10 @@ export async function scan(rawCode: string, event: ScannerEvent, gate: Gate | nu
     return { result, code, ticket, wrongGate, checkId: result === 'valid' && event.requires_id_check === true, scannedAt };
 }
 
+/**
+ * Send the device token with each scanner request. A 401 tells the caller to clear the
+ * registration, while other errors can leave offline data available for a retry.
+ */
 async function api<T>(token: string, path: string, init: RequestInit = {}): Promise<T> {
     const response = await fetch(`/api/scanner${path}`, {
         ...init,
@@ -156,6 +160,8 @@ export async function sync(token: string, eventUlid: string, full = false): Prom
             conflicts += outcome.conflict ? 1 : 0;
         }
 
+        // Keep the original scan IDs until the server replies. If the response
+        // is lost, TicketScanner can recognize the same scans on retry.
         await removeQueued(batch.map((item) => item.ulid));
         pushed += batch.length;
     }

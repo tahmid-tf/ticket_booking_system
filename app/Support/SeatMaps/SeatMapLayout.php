@@ -171,6 +171,10 @@ final class SeatMapLayout
         return $label;
     }
 
+    /**
+     * Two sections can reuse row names or seat numbers separately. Overlap in both ranges
+     * would give different seats the same label.
+     */
     private function assertSeatsAreUnique(): void
     {
         $owners = [];

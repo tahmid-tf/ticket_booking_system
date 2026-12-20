@@ -45,6 +45,9 @@ class Payout extends Model implements HasMedia
         ];
     }
 
+    /**
+     * Pending and processing requests both count as open while finance finishes the payout.
+     */
     public function isOpen(): bool
     {
         return in_array($this->status, [PayoutStatus::Pending, PayoutStatus::Processing], true);

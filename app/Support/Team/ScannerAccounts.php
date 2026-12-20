@@ -19,6 +19,9 @@ final class ScannerAccounts
     public const FIRST_BATCH = 6;
 
     /**
+     * Include deleted accounts when numbering new logins. Their sign-in addresses must
+     * remain available if the organizer restores them.
+     *
      * @return list<array{name: string, email: string, password: string}>
      */
     public static function generate(Organization $organization): array

@@ -35,6 +35,10 @@ class OrderController extends Controller
     /** Status filter value for orders an organizer added by hand. */
     private const CUSTOM_ENTRY_FILTER = 'custom_entry';
 
+    /**
+     * Include deleted tickets in order history. The custom entry filter checks how an order
+     * was created, independently of payment status.
+     */
     public function index(Request $request): Response
     {
         $organization = $this->organization($request);
@@ -163,6 +167,10 @@ class OrderController extends Controller
         ]);
     }
 
+    /**
+     * Pass partial amounts in paisa. A null amount tells Refunds to process the whole order
+     * and release unused tickets.
+     */
     public function refund(Request $request, Order $order, Refunds $refunds): RedirectResponse
     {
         $this->authorizeOrder($request, $order, 'refundOrders');

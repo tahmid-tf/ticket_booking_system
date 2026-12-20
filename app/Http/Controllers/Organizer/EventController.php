@@ -29,6 +29,10 @@ use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
+/**
+ * Save each step of the organizer's event editor. EventPublisher checks the completed
+ * draft and decides whether staff review is needed.
+ */
 class EventController extends Controller
 {
     public function __construct(private EventPublisher $publisher, private EventEditorProps $props) {}
@@ -72,6 +76,10 @@ class EventController extends Controller
         return Inertia::render('organizer/events/edit', ['step' => 'basics', 'event' => null, 'checklist' => []] + $this->props->options($organization));
     }
 
+    /**
+     * Create the draft under the current plan so subsequent wizard steps can save changes
+     * against the same event.
+     */
     public function store(UpdateBasicsRequest $request): RedirectResponse
     {
         $organization = $this->organization($request);
@@ -126,6 +134,10 @@ class EventController extends Controller
         return back();
     }
 
+    /**
+     * Keep dates, venue and seating consistent in one transaction. Moving a live seated
+     * event would invalidate the seats already assigned to it.
+     */
     public function updateSchedule(UpdateScheduleRequest $request, Event $event): RedirectResponse
     {
         $this->authorizeEvent($request, $event);
@@ -163,6 +175,10 @@ class EventController extends Controller
         return back();
     }
 
+    /**
+     * Derive seated capacity from the map and save ticket types and add-ons together. Leave
+     * promo codes alone if the editor omitted them.
+     */
     public function updateTickets(UpdateTicketsRequest $request, Event $event): RedirectResponse
     {
         $this->authorizeEvent($request, $event);
@@ -278,6 +294,9 @@ class EventController extends Controller
     }
 
     /**
+     * The editor sends the complete list on each save. An omitted ID removes
+     * that type, and the editor uses row order to match new types to their IDs.
+     *
      * @param  array<int, array<string, mixed>>  $rows
      * @param  array<string, int>  $zoneSeats  sellable seats per zone on the chosen seat map
      */
@@ -383,6 +402,10 @@ class EventController extends Controller
         }
     }
 
+    /**
+     * Allow duplication even when the original event is closed or awaiting cancellation.
+     * The copy becomes a separate draft.
+     */
     private function authorizeEvent(Request $request, Event $event, string $ability = 'update'): void
     {
         abort_unless($event->organization_id === $this->organization($request)->id, 404);

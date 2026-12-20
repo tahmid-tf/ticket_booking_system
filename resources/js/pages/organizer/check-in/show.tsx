@@ -100,6 +100,10 @@ function EntryRateChart({ rate }: { rate: Stats['rate'] }) {
     );
 }
 
+/**
+ * Use an empty selection for unrestricted entry. The server converts it to null so the gate
+ * accepts every ticket type.
+ */
 function GateForm({ eventUlid, ticketTypes, gate, onDone }: { eventUlid: string; ticketTypes: Props['ticketTypes']; gate?: GateRow; onDone?: () => void }) {
     const { t } = useTrans();
     const form = useForm<{ name: string; ticket_type_ids: number[] }>({ name: gate?.name ?? '', ticket_type_ids: gate?.ticket_type_ids ?? [] });
@@ -213,6 +217,10 @@ function GatesCard({ event, gates, ticketTypes, canManage }: Pick<Props, 'event'
     );
 }
 
+/**
+ * Track arrivals and check tickets for one event. Team members can view the counts even when
+ * they lack permission to scan.
+ */
 export default function CheckInShow({ event, gates, ticketTypes, stats, canManage, canScan, hasEnded, watchesOnly, scanUrl }: Props) {
     const { t, locale } = useTrans();
     useLiveReload({ only: ['stats'], channel: `organizer.event.${event.ulid}`, event: 'check-in.recorded', private: true, interval: REFRESH_MS });

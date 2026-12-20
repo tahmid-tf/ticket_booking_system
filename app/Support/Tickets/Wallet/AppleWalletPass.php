@@ -26,6 +26,10 @@ class AppleWalletPass
             && is_file((string) $this->config['certificate']) && is_file((string) $this->config['wwdr_certificate']);
     }
 
+    /**
+     * Finish the pass data and images before creating the manifest. Changing a file after
+     * signing would invalidate the pass.
+     */
     public function build(Ticket $ticket): string
     {
         $ticket->loadMissing(['event.venue', 'ticketType', 'seat']);

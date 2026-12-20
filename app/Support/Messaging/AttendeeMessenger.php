@@ -57,6 +57,9 @@ class AttendeeMessenger
     }
 
     /**
+     * Count SMS segments across all recipients before applying the monthly allowance. Email
+     * has no delivery charge.
+     *
      * @return array{recipients: int, segments: int, messages: int, free_messages: int, unit_price: int, cost: int, vat: int, total: int, allowance_left: int}
      */
     public function quote(Organization $organization, Event $event, string $channel, string $audience, string $body): array

@@ -8,6 +8,9 @@ interface Props {
     page: { title: string; html: string; updated_at: string };
 }
 
+/**
+ * Display a published content page using the HTML the server generated from Markdown.
+ */
 export default function PageShow({ page }: Props) {
     const { t, locale } = useTrans();
 

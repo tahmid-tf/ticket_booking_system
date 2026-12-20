@@ -25,7 +25,8 @@ use Inertia\Response;
 use RuntimeException;
 
 /**
- * Managers ask for tickets to be deleted; owners approve or reject.
+ * Let managers request a ticket deletion. An owner or a manager with deletion permission can
+ * review the request.
  */
 class TicketDeletionRequestController extends Controller
 {
@@ -63,6 +64,10 @@ class TicketDeletionRequestController extends Controller
         ]);
     }
 
+    /**
+     * Keep the ticket usable while the manager waits for a decision. Only one pending
+     * deletion request is allowed for the ticket.
+     */
     public function store(Request $request, Order $order, Ticket $ticket): RedirectResponse
     {
         $organization = $this->organization($request);
@@ -139,6 +144,10 @@ class TicketDeletionRequestController extends Controller
         return back()->with('success', __('Ticket :number deleted. It no longer scans, and its place is back on sale.', ['number' => $deletion->ticket_number]));
     }
 
+    /**
+     * Update only a pending request so a reviewer cannot overwrite a decision made while
+     * the page was open.
+     */
     public function reject(Request $request, TicketDeletionRequest $deletionRequest): RedirectResponse
     {
         $this->authorizeDecision($request, $deletionRequest);

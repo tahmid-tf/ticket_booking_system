@@ -6,6 +6,10 @@ use App\Support\Admin\PlatformMetrics;
 use Carbon\CarbonImmutable;
 use Filament\Widgets\ChartWidget;
 
+/**
+ * Chart gross ticket sales by local day. PlatformMetrics returns amounts in paisa and the
+ * chart displays taka.
+ */
 class GmvChart extends ChartWidget
 {
     protected static ?int $sort = 2;

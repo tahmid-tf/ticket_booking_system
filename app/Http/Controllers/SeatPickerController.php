@@ -18,6 +18,10 @@ use Inertia\Response;
  */
 class SeatPickerController extends Controller
 {
+    /**
+     * Match the venue's seat zones to the ticket prices for this event. Return to the
+     * listing if the map or seated ticket types are missing.
+     */
     public function show(Request $request, Event $event, Inventory $inventory, EventPricing $pricing): Response|RedirectResponse
     {
         $event->load(['seatMap', 'plan.commissionTiers', 'ticketTypes' => fn ($query) => $query->offered()->orderBy('sort_order')]);

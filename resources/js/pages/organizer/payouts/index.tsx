@@ -287,6 +287,10 @@ function EventCard({ event, hasAccount, isVerified, onRequest }: { event: Payout
     );
 }
 
+/**
+ * Show how each event's payout was calculated and track the organizer's requests through
+ * review and payment.
+ */
 export default function PayoutsIndex({ summary, account, accountNameSuggestion, isVerified, events }: Props) {
     const { t, locale } = useTrans();
     const [requesting, setRequesting] = useState<PayoutEvent | null>(null);
@@ -295,6 +299,10 @@ export default function PayoutsIndex({ summary, account, accountNameSuggestion, 
     const [requestAfterAccount, setRequestAfterAccount] = useState<PayoutEvent | null>(null);
     const money = (paisa: number) => formatMoney(paisa, { locale });
 
+    /**
+     * Remember which event the organizer selected while they add a payout account so the
+     * request can resume for the same event.
+     */
     const startRequest = (event: PayoutEvent) => {
         if (account) {
             setRequesting(event);

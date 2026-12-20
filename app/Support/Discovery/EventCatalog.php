@@ -61,6 +61,9 @@ class EventCatalog
     }
 
     /**
+     * Cache the home sections together for each city selection. The nearby section uses the
+     * selected city while featured events can come from anywhere.
+     *
      * @return array<string, mixed>
      */
     public function homeFeed(?City $city): array
@@ -254,6 +257,9 @@ class EventCatalog
     }
 
     /**
+     * Interpret date filters in the site's display time zone before converting the
+     * boundaries to UTC for the event query.
+     *
      * @param  array<string, mixed>  $filters
      * @return array{CarbonImmutable|null, CarbonImmutable|null}
      */
@@ -274,6 +280,9 @@ class EventCatalog
     }
 
     /**
+     * Include the language and catalog version in each cache key. A version change lets
+     * every listing refresh without enumerating all filter combinations.
+     *
      * @template T
      *
      * @param  callable(): T  $callback

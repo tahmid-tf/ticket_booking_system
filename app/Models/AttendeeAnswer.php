@@ -6,6 +6,10 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+/**
+ * Store one checkout answer. An empty ticket_id means the answer applies to the whole
+ * order. Attendee answers link to the ticket issued for that person.
+ */
 #[Fillable(['order_id', 'ticket_id', 'event_question_id', 'answer'])]
 class AttendeeAnswer extends Model
 {

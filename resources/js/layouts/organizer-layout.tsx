@@ -121,6 +121,10 @@ function VerificationBanner() {
     );
 }
 
+/**
+ * Build navigation for the current team role. The menu reflects available actions, while
+ * the server checks access on each request.
+ */
 export default function OrganizerLayout({ children, title }: { children: ReactNode; title: string }) {
     const { t } = useTrans();
     const { url, props } = usePage<SharedProps>();

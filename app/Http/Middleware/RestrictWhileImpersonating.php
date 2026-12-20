@@ -8,8 +8,8 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * While an admin is signed in as someone else, keep their hands off that
- * person's credentials, payout details, money and team.
+ * Block changes to credentials, payouts, money and team access while an admin is signed in
+ * as another user.
  */
 class RestrictWhileImpersonating
 {
@@ -34,6 +34,10 @@ class RestrictWhileImpersonating
 
     public function __construct(private Impersonation $impersonation) {}
 
+    /**
+     * Allow support staff to view protected pages while impersonating a user, but block
+     * changes through the listed routes.
+     */
     public function handle(Request $request, Closure $next): Response
     {
         if ($this->impersonation->isImpersonating() && ! $request->isMethodSafe() && $request->routeIs(...self::BLOCKED_ROUTES)) {

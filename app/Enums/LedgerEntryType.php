@@ -2,6 +2,10 @@
 
 namespace App\Enums;
 
+/**
+ * Identify why the organizer's balance changed so settlements can separate ticket
+ * revenue, fees, refunds and other adjustments.
+ */
 enum LedgerEntryType: string
 {
     case Sale = 'sale';

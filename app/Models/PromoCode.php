@@ -8,6 +8,10 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
+/**
+ * Define an event discount, its validity period and usage limit. Checkout applies the
+ * discount to each eligible ticket before calculating fees.
+ */
 #[Fillable(['event_id', 'code', 'discount_type', 'discount_value', 'max_uses', 'uses', 'ticket_type_ids', 'starts_at', 'ends_at', 'is_active'])]
 class PromoCode extends Model
 {
@@ -48,6 +52,10 @@ class PromoCode extends Model
         return min($price, $discount);
     }
 
+    /**
+     * Check the code's active dates and usage limit. OrderPricer separately checks which
+     * ticket types qualify for the discount.
+     */
     public function isUsable(): bool
     {
         return $this->is_active

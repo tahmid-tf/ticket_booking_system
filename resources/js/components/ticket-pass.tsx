@@ -37,6 +37,10 @@ export interface TicketPassData {
     links: { view: string; pdf: string; apple: string | null; google: string | null };
 }
 
+/**
+ * Draw the ticket's numeric code as a Code 128 barcode for handheld scanners. Redraw it
+ * when the buyer switches tickets.
+ */
 export function Barcode({ value, className }: { value: string; className?: string }) {
     const ref = useRef<SVGSVGElement>(null);
 

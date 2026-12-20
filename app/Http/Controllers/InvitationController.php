@@ -9,6 +9,10 @@ use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 
+/**
+ * Show a team invitation and accept it only when the signed-in user's email or phone
+ * matches the invitation.
+ */
 class InvitationController extends Controller
 {
     public function show(Request $request, string $token): Response
@@ -32,6 +36,10 @@ class InvitationController extends Controller
         ]);
     }
 
+    /**
+     * Match the invitation to the signed-in user, then switch to the invited organization.
+     * Existing members keep their current role.
+     */
     public function accept(Request $request, string $token): RedirectResponse
     {
         $invitation = OrganizationInvitation::findPendingByToken($token);

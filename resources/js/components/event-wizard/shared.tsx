@@ -23,6 +23,10 @@ export function SectionCard({ title, description, children, action }: { title: s
     );
 }
 
+/**
+ * Show the current autosave state so organizers can tell whether their latest edits
+ * reached the server.
+ */
 export function SaveIndicator({ status }: { status: AutosaveStatus }) {
     const { t } = useTrans();
 

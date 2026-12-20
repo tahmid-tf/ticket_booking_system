@@ -73,6 +73,10 @@ function RestoreDialog({ row, onClose }: { row: DeletionRow; onClose: () => void
     );
 }
 
+/**
+ * Review why tickets were deleted and restore eligible tickets when their places are still
+ * available.
+ */
 export default function DeletedTickets({ deletions, filters, events, canRestore }: Props) {
     const { t, locale } = useTrans();
     const [search, setSearch] = useState(filters.search);

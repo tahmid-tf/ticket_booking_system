@@ -51,6 +51,10 @@ class StaffResource extends Resource
         return __('Staff');
     }
 
+    /**
+     * List accounts with platform staff roles. A role on an organizer's team alone does not
+     * make someone a platform administrator.
+     */
     public static function getEloquentQuery(): Builder
     {
         return parent::getEloquentQuery()->whereHas('roles', fn (Builder $roles) => $roles->whereIn('name', User::ADMIN_ROLES))->with('roles');

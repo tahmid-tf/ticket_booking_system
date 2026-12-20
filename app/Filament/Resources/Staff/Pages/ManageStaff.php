@@ -12,10 +12,18 @@ use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ManageRecords;
 
+/**
+ * Grant platform roles to an existing account. Staff access to the panel also depends on
+ * the current two-factor setting.
+ */
 class ManageStaff extends ManageRecords
 {
     protected static string $resource = StaffResource::class;
 
+    /**
+     * Merge the selected roles with the account's existing staff roles so granting access
+     * to another area preserves earlier assignments.
+     */
     protected function getHeaderActions(): array
     {
         return [

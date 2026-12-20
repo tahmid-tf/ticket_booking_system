@@ -19,11 +19,8 @@ use App\Support\Billing\TicketLine;
 use Illuminate\Support\Collection;
 
 /**
- * All-in buyer prices for an event's tickets.
- *
- * Published events price from the rates frozen in fee_snapshot at publish
- * time, so later changes to plans or gateway fees never move a live price.
- * Drafts use the rates in force today.
+ * Calculate what buyers pay, including fees. Drafts use current rates. Published events use
+ * their saved fee_snapshot until an explicit fee update replaces it.
  */
 class EventPricing
 {
@@ -83,6 +80,9 @@ class EventPricing
     }
 
     /**
+     * Rebuild pricing rules from the event's saved rates when available. The platform VAT
+     * switch still applies even when the snapshot includes a VAT rate.
+     *
      * @return array{FeeCalculator, array<string, int>, Plan|null}
      */
     private function ratesFor(Event $event): array

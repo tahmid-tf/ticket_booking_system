@@ -62,6 +62,10 @@ class SubscriptionBilling
         return ['outcome' => PlanChange::AWAITING_PAYMENT, 'amount_due' => $subtotal + $this->vatOn($subtotal), 'credit' => $credit, 'effective_at' => null];
     }
 
+    /**
+     * Choosing the current plan cancels a scheduled switch. A downgrade waits for the paid
+     * period to end, while a paid upgrade creates an invoice before activation.
+     */
     public function changePlan(Organization $organization, Plan $plan, User $actor): PlanChange
     {
         if (! $plan->is_active || ! $plan->is_public || $plan->per_event_price !== null) {
@@ -129,6 +133,8 @@ class SubscriptionBilling
 
     /**
      * Record a verified payment. Safe to call more than once for the same payment.
+     * An upgrade starts its first month on payment. For an overdue renewal,
+     * renew() already set the dates, so paying late preserves the billing cycle.
      */
     public function markPaid(SubscriptionInvoice $invoice, PaymentGateway $gateway, PaymentResult $result): bool
     {
@@ -212,6 +218,10 @@ class SubscriptionBilling
         return ['renewed' => $renewed, 'past_due' => $pastDue];
     }
 
+    /**
+     * Start the next period at the previous end date so a delayed renewal job cannot shift
+     * the billing cycle. Apply any scheduled plan before invoicing.
+     */
     private function renew(Subscription $subscription): void
     {
         $periodStart = $subscription->current_period_end;
@@ -262,6 +272,10 @@ class SubscriptionBilling
         ]);
     }
 
+    /**
+     * The caller has already deducted any unused plan credit from the subtotal. Show the
+     * credit separately and calculate VAT on the reduced amount.
+     */
     private function raiseInvoice(Subscription $subscription, Plan $plan, int $subtotal, int $credit, CarbonInterface $dueAt): SubscriptionInvoice
     {
         $vat = $this->vatOn($subtotal);

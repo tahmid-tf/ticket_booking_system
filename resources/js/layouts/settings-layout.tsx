@@ -5,6 +5,10 @@ import { useTrans } from '@/hooks/use-trans';
 import PublicLayout from '@/layouts/public-layout';
 import { cn } from '@/lib/utils';
 
+/**
+ * Keep profile and security settings under the public site header with a shared account
+ * menu.
+ */
 export default function SettingsLayout({ title, children }: { title: string; children: ReactNode }) {
     const { t } = useTrans();
 

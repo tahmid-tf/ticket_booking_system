@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * A manager asking for a ticket to be deleted, and the owner's answer.
+ * Track a manager's request to delete a ticket and the reviewer's decision.
  */
 #[Fillable([
     'organization_id', 'order_id', 'ticket_id', 'requested_by_id', 'requested_by_name', 'reason', 'status',

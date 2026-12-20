@@ -5,8 +5,8 @@ namespace App\Support\Audit;
 use Illuminate\Support\Str;
 
 /**
- * Plain-language names for every organizer action that changes data, so the
- * audit log reads "Refunded an order" rather than a route name.
+ * Translate route names into actions people can recognize in the audit log, such as
+ * “Refunded an order”.
  */
 final class AuditActions
 {

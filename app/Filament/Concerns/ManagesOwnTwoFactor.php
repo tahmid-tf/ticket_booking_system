@@ -31,6 +31,9 @@ trait ManagesOwnTwoFactor
     public string $tfaCode = '';
 
     /**
+     * Show the pairing QR code only during an unfinished setup. Reveal recovery codes only
+     * when the admin reaches the recovery step.
+     *
      * @return array{enabled: bool, required: bool, hasPassword: bool, qrSvg: ?string, secret: ?string, recoveryCodes: list<string>}
      */
     public function twoFactorState(): array
@@ -48,6 +51,10 @@ trait ManagesOwnTwoFactor
         ];
     }
 
+    /**
+     * A second click during setup cancels pairing. Once pairing is complete, the admin can
+     * start disabling it only if platform settings allow that.
+     */
     public function toggleTwoFactor(): void
     {
         $user = $this->twoFactorUser();
@@ -80,6 +87,10 @@ trait ManagesOwnTwoFactor
         $this->tfaNext === 'off' ? $this->tfaMode = 'confirm-off' : $this->startTwoFactorSetup();
     }
 
+    /**
+     * Replace an unconfirmed setup key and clear the code entered for the previous one. An
+     * active authenticator stays paired.
+     */
     public function newTwoFactorKey(): void
     {
         $user = $this->twoFactorUser();
@@ -126,6 +137,10 @@ trait ManagesOwnTwoFactor
         $this->resetTwoFactorForm();
     }
 
+    /**
+     * Check the password timeout and platform requirement again when the admin confirms.
+     * Either can change while the dialog is open.
+     */
     public function turnOffTwoFactor(): void
     {
         $user = $this->twoFactorUser();
@@ -148,6 +163,10 @@ trait ManagesOwnTwoFactor
         $this->resetErrorBag();
     }
 
+    /**
+     * Remember whether the admin wants to pair or remove an authenticator so password
+     * confirmation can resume the correct step.
+     */
     private function beginTwoFactor(string $next): void
     {
         $this->tfaNext = $next;

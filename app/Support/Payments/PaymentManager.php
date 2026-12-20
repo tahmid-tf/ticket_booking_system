@@ -8,9 +8,8 @@ use InvalidArgumentException;
 use RuntimeException;
 
 /**
- * Resolves the driver for each gateway from services.payments.drivers:
- * "bkash", "eps" or "stripe" for the real APIs, "sandbox" for the local
- * stand-in (never available in production).
+ * Choose a driver for each gateway from services.payments.drivers. The sandbox driver
+ * requires services.payments.sandbox to be enabled.
  */
 class PaymentManager extends Manager
 {
@@ -64,6 +63,10 @@ class PaymentManager extends Manager
         return [PaymentGateway::Bkash, PaymentGateway::Eps, PaymentGateway::Stripe];
     }
 
+    /**
+     * Resolve the configured implementation for the selected gateway. Reject a sandbox
+     * mapping when simulated payments are disabled.
+     */
     protected function createDriver($driver): GatewayDriver
     {
         $gateway = PaymentGateway::tryFrom($driver) ?? throw new InvalidArgumentException("Unknown gateway [{$driver}].");

@@ -10,6 +10,9 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Filament\Widgets\TableWidget;
 
+/**
+ * Rank organizers by gross ticket sales over the last 30 days.
+ */
 class TopOrganizers extends TableWidget
 {
     protected static ?int $sort = 3;

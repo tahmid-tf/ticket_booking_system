@@ -15,8 +15,8 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Owners choose, manager by manager, what each one may change. Without any
- * permission a manager only views.
+ * Let owners grant permissions separately to each manager. New managers start with view-only
+ * access.
  */
 class ManagerAccessController extends Controller
 {
@@ -46,6 +46,10 @@ class ManagerAccessController extends Controller
         ]);
     }
 
+    /**
+     * Replace only permissions available in the editor. Keep grants for disabled features
+     * so they survive a temporary feature change.
+     */
     public function update(Request $request, User $member): RedirectResponse
     {
         $organization = $this->organization($request);

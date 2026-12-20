@@ -14,7 +14,10 @@ const ROW_LETTERS = 'ABCDEFGHIJKLMNOPQRST';
 export const SEAT_GAP = 26;
 export const SEATS_PER_ROW = 18;
 
-/** Mock layout: best (most expensive) zones nearest the stage. Phase 5 replaces with the designer's JSON. */
+/**
+ * Build sample seating with the highest-priced zones closest to the stage. Live events use
+ * the layout saved in the seat map designer.
+ */
 export function buildSeats(zones: TicketType[]): Seat[] {
     const ordered = [...zones].sort((a, b) => b.price - a.price);
     const seats: Seat[] = [];

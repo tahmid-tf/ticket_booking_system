@@ -13,6 +13,9 @@ use Symfony\Component\HttpFoundation\Response;
 class LogOutFrozenAccounts
 {
     /**
+     * Check existing sessions on each request so freezing an account also signs out a user
+     * who logged in before the freeze.
+     *
      * @param  Closure(Request): (Response)  $next
      */
     public function handle(Request $request, Closure $next): Response

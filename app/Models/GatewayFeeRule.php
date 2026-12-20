@@ -6,6 +6,10 @@ use App\Enums\PaymentGateway;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 
+/**
+ * Calculate the fee for a payment method using a percentage in basis points and a fixed
+ * amount in paisa.
+ */
 #[Fillable(['gateway', 'method', 'percent_bps', 'fixed', 'is_active'])]
 class GatewayFeeRule extends Model
 {

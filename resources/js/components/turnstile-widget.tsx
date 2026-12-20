@@ -15,6 +15,10 @@ declare global {
 const SCRIPT_SRC = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
 let scriptPromise: Promise<TurnstileApi> | null = null;
 
+/**
+ * Share one script download across widgets. If the download fails, clear the saved promise
+ * so another attempt can try again.
+ */
 function loadTurnstile(): Promise<TurnstileApi> {
     scriptPromise ??= new Promise((resolve, reject) => {
         if (window.turnstile) {

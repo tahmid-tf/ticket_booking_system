@@ -29,8 +29,7 @@ use Inertia\Response;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 /**
- * The organizer's payouts: what each finished event earned, requesting the
- * money, cancellations, and what came of every request.
+ * Show earnings for each finished event and track payout and cancellation requests.
  */
 class PayoutController extends Controller
 {
@@ -59,7 +58,7 @@ class PayoutController extends Controller
     }
 
     /**
-     * Ask for one finished event's money.
+     * Request a payout for one finished event.
      */
     public function store(Request $request, Event $event): RedirectResponse
     {
@@ -154,6 +153,9 @@ class PayoutController extends Controller
     }
 
     /**
+     * Build the payout figures and available actions together. A cancellation also needs
+     * the amount the organizer owes buyers.
+     *
      * @return array<string, mixed>
      */
     private function presentEvent(Event $event): array

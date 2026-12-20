@@ -8,6 +8,10 @@ use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
+/**
+ * Check the user's permission to edit the current organization before validating its
+ * profile details.
+ */
 class StoreOrganizationRequest extends FormRequest
 {
     public function authorize(): bool
@@ -18,6 +22,9 @@ class StoreOrganizationRequest extends FormRequest
     }
 
     /**
+     * Allow the organization to keep its current public address while preventing it from
+     * taking another organizer's slug.
+     *
      * @return array<string, ValidationRule|array<mixed>|string>
      */
     public function rules(): array

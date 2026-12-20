@@ -187,6 +187,9 @@ class AttendeeController extends Controller
     }
 
     /**
+     * Load answers once per batch of tickets. Prefer the attendee's answer and fall back to
+     * the answer shared by everyone on the order.
+     *
      * @param  array{search: string, status: string, event: string}  $filters
      * @param  Collection<int, EventQuestion>  $questions
      * @return Generator<int, list<string|null>>
@@ -267,6 +270,9 @@ class AttendeeController extends Controller
     }
 
     /**
+     * Use the same filters for the attendee list and exports. Active tickets include people
+     * already checked in.
+     *
      * @param  array{search: string, status: string, event: string}  $filters
      * @return Builder<Ticket>
      */

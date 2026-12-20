@@ -12,6 +12,10 @@ use Filament\Tables\Columns\TextColumn;
  */
 final class BillingFields
 {
+    /**
+     * Show taka in the form and save integer paisa. Preserve blank values as null so an
+     * optional amount can be distinguished from zero.
+     */
     public static function money(string $name): TextInput
     {
         return TextInput::make($name)
@@ -23,6 +27,10 @@ final class BillingFields
             ->dehydrateStateUsing(fn (mixed $state) => $state === null || $state === '' ? null : Money::fromTaka(number_format((float) $state, 2, '.', '')));
     }
 
+    /**
+     * Edit a rate as a percentage and save whole basis points. Keep an empty field unset so
+     * it can inherit a default.
+     */
     public static function percent(string $name): TextInput
     {
         return TextInput::make($name)

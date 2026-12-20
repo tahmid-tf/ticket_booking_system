@@ -68,6 +68,10 @@ class SeatMapWriter
         return $seatMap->events()->where('status', '!=', EventStatus::Draft)->exists();
     }
 
+    /**
+     * Map the designer's section IDs to database IDs before inserting seats in batches. The
+     * saved seat count includes blocked seats.
+     */
     private function writeSeats(SeatMap $seatMap, SeatMapLayout $layout): void
     {
         $sectionIds = [];

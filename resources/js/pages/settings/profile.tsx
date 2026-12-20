@@ -15,6 +15,9 @@ interface Profile {
     locale: Locale;
 }
 
+/**
+ * Update personal details. The sign-in phone number has a separate verification step.
+ */
 export default function ProfileSettings({ profile }: { profile: Profile }) {
     const { t } = useTrans();
     const form = useForm({ name: profile.name, email: profile.email ?? '', locale: profile.locale });

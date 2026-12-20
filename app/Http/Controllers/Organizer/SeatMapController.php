@@ -59,6 +59,10 @@ class SeatMapController extends Controller
         ]);
     }
 
+    /**
+     * Save edits through SeatMapWriter and use the returned map because a locked layout
+     * produces a new version with its own ID.
+     */
     public function update(Request $request, Venue $venue, SeatMap $seatMap): RedirectResponse
     {
         $this->authorizeVenue($request, $venue);
@@ -83,6 +87,10 @@ class SeatMapController extends Controller
         ]);
     }
 
+    /**
+     * Attach the saved map to a draft or an event without a map. Keep an existing map on a
+     * published event so issued tickets still point to the right seats.
+     */
     private function afterSave(Request $request, SeatMap $seatMap, string $message): RedirectResponse
     {
         $event = $this->returnEvent($request);

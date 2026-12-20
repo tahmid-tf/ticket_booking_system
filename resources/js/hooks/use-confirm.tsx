@@ -33,6 +33,10 @@ export function useConfirm() {
         setOpen(true);
     };
 
+    /**
+     * Keep the dialog open while an Inertia visit runs. For a local action, close it first
+     * so the action can open another dialog.
+     */
     const accept = () => {
         if (request?.visit) {
             request.visit({

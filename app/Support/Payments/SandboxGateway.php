@@ -9,8 +9,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
 /**
- * A local stand-in for real gateways. Checkouts open a page in this app where
- * you choose to pay or cancel. Never available in production.
+ * Simulate payment and cancellation inside the app. PaymentManager checks that the sandbox
+ * is enabled before creating this driver.
  */
 class SandboxGateway implements GatewayDriver
 {
@@ -34,6 +34,10 @@ class SandboxGateway implements GatewayDriver
         return new CheckoutSession($gatewayReference, route('payments.sandbox.show', $gatewayReference));
     }
 
+    /**
+     * Look up the simulated checkout by reference and check its gateway so a test payment
+     * cannot be confirmed through a different provider.
+     */
     public function verify(string $gatewayReference): PaymentResult
     {
         $checkout = $this->cache->get(self::key($gatewayReference));

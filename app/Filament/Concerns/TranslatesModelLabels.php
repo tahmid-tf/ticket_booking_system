@@ -18,6 +18,10 @@ trait TranslatesModelLabels
         return __(static::englishModelLabel());
     }
 
+    /**
+     * Build the plural in English before translating it so the lookup matches the plural
+     * key in the language file.
+     */
     public static function getPluralModelLabel(): string
     {
         return __(static::$pluralModelLabel ?? Str::plural(static::englishModelLabel()));

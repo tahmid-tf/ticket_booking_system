@@ -18,13 +18,9 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Holds stock for a buyer while they check out, so two people can never pay for
- * the same last ticket or seat.
- *
- * General admission: the ticket type rows are locked (SELECT ... FOR UPDATE)
- * while remaining stock is checked and quantity_held is raised.
- * Seats: one hold per seat is enforced by a unique index, and sold seats by the
- * tickets table's one-live-ticket-per-seat index.
+ * Reserve tickets during checkout. Lock each ticket type while checking general admission
+ * stock. Unique indexes prevent two active holds or two live tickets for the same seat at an
+ * event.
  */
 class Inventory
 {
@@ -207,6 +203,9 @@ class Inventory
     }
 
     /**
+     * Lock ticket types in ID order before checking remaining quantities. Keep the stock
+     * check and hold creation in the same reservation transaction.
+     *
      * @param  array<int, int>  $quantities
      * @param  array<string, mixed>  $hold
      */
@@ -238,6 +237,9 @@ class Inventory
     }
 
     /**
+     * Match seats to ticket types by price zone. Check capacity for the whole zone
+     * selection, then create a separate hold and order item for each seat.
+     *
      * @param  list<int>  $seatIds
      * @param  array<string, mixed>  $hold
      */
@@ -295,6 +297,10 @@ class Inventory
 
     /**
      * The order lost its holds (expired). Take the same stock again if it is still free.
+     *
+     * Check every ticket type before creating any holds. Returning false lets
+     * PaymentProcessor commit the payment and arrange a refund, so any partial
+     * holds created before that return would also be committed.
      */
     private function retake(Order $order): bool
     {
@@ -324,6 +330,10 @@ class Inventory
         return true;
     }
 
+    /**
+     * Use the remaining holds to decide how much stock to release. Group seats by ticket
+     * type so each held counter is reduced once.
+     */
     private function returnHeldStock(Order $order): void
     {
         $allHolds = $order->holds()->get();
@@ -341,6 +351,10 @@ class Inventory
         $order->holds()->delete();
     }
 
+    /**
+     * Replace earlier pending reservations for this event in the same browser session.
+     * Leave the buyer's reservations for other events alone.
+     */
     private function releaseSessionOrders(Event $event, string $sessionId): void
     {
         $orderIds = InventoryHold::where('event_id', $event->id)->where('session_id', $sessionId)->distinct()->pluck('order_id')->filter();

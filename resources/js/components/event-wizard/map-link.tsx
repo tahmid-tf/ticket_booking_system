@@ -60,6 +60,10 @@ export function MapLink({ value, onChange, error, readOnly = false }: MapLinkPro
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [url]);
 
+    /**
+     * Cancel the previous lookup as soon as the link changes. Clearing the field also
+     * removes the selected map location.
+     */
     const changeUrl = (next: string) => {
         http.cancel();
         http.clearErrors();

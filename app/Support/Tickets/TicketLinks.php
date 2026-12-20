@@ -6,9 +6,8 @@ use App\Models\Order;
 use App\Models\Ticket;
 
 /**
- * Short, unguessable links sent by SMS and email. Anyone with the link can view
- * and download the ticket (it is the ticket, like a paper one), but only the
- * holder's verified phone can transfer it.
+ * Create links for email and SMS. Anyone with the link can view and download the ticket.
+ * Transferring it requires proof of the holder's phone number.
  */
 final class TicketLinks
 {

@@ -15,6 +15,10 @@ export function initials(name: string): string {
         .join('');
 }
 
+/**
+ * Offer sign-in to guests. Signed-in users get account actions and a link to their
+ * dashboard or organizer setup.
+ */
 export function UserMenu() {
     const { t } = useTrans();
     const { auth } = usePage<SharedProps>().props;

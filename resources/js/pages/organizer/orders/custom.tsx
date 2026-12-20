@@ -36,6 +36,10 @@ interface Props {
 
 const blankEntry = (ticketTypeId = ''): Entry => ({ ticket_type_id: ticketTypeId, name: '', phone: '', email: '' });
 
+/**
+ * Add guests or cash sales without charging the buyer online. Each person gets a separate
+ * order.
+ */
 export default function CustomEntries({ events, selected, maxEntries }: Props) {
     const { t, locale } = useTrans();
     const initialEvent = events.find((event) => event.ulid === selected) ?? events[0];
@@ -51,6 +55,10 @@ export default function CustomEntries({ events, selected, maxEntries }: Props) {
     const addEntry = () => form.setData('entries', [...form.data.entries, blankEntry(form.data.entries.at(-1)?.ticket_type_id ?? String(event?.ticket_types[0]?.id ?? ''))]);
     const removeEntry = (index: number) => form.setData('entries', form.data.entries.filter((_, position) => position !== index));
 
+    /**
+     * Keep the guest details when switching events, but reset every ticket type because the
+     * previous IDs belong to a different event.
+     */
     const chooseEvent = (ulid: string) => {
         const firstType = String(events.find((option) => option.ulid === ulid)?.ticket_types[0]?.id ?? '');
         form.setData((data) => ({ ...data, event: ulid, entries: data.entries.map((entry) => ({ ...entry, ticket_type_id: firstType })) }));

@@ -99,6 +99,9 @@ interface TeamProps {
 /** Gate staff use the generated scanner accounts, so inviting people by email or phone is hidden for now. */
 const SHOW_INVITE_FORM = false;
 
+/**
+ * Manage the organization's team and the shared accounts used by managers and gate staff.
+ */
 export default function Team({ members, invitations, scannerAccounts, managerAccounts, newScannerLogins, canManage }: TeamProps) {
     const { t, locale } = useTrans();
     const roles = useRoleText();

@@ -32,6 +32,8 @@ class PayoutCalculator
 
     /**
      * The figures behind a payout already made.
+     * Recover the balance carried into this payout from the amount paid
+     * minus the event's net. Today's balance may include later settlements.
      */
     public function forSettlement(Settlement $settlement): PayoutBreakdown
     {
@@ -67,6 +69,10 @@ class PayoutCalculator
     }
 
     /**
+     * Use sale entries to find the orders in this settlement. Keep separate lines when
+     * buyers paid different prices or received different discounts for the same ticket
+     * type.
+     *
      * @param  Collection<int, LedgerEntry>  $entries
      */
     private function breakdown(Collection $entries, int $carriedOver): PayoutBreakdown
@@ -154,6 +160,9 @@ class PayoutCalculator
     }
 
     /**
+     * Group orders by their saved VAT rate. Keep both the tax calculated on the combined
+     * fees and the sum charged per order to explain rounding differences.
+     *
      * @param  Collection<int, Order>  $orders
      * @return list<array{bps: int, base: int, exact: int, amount: int}>
      */

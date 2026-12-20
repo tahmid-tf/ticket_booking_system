@@ -64,6 +64,10 @@ class RefundResource extends Resource
         return $waiting > 0 ? (string) $waiting : null;
     }
 
+    /**
+     * Let finance record the reference for a pending manual refund after sending the money.
+     * This action records the transfer without sending a second refund.
+     */
     public static function table(Table $table): Table
     {
         return $table

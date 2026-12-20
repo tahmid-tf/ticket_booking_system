@@ -10,6 +10,10 @@ import { cn } from '@/lib/utils';
  */
 type Day = { year: number; month: number; day: number };
 
+/**
+ * Read the calendar date directly from the form value. Convert the month to the zero-based
+ * index used by JavaScript dates.
+ */
 const toDay = (value: string): Day | null => {
     const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
 
@@ -24,6 +28,10 @@ const fromDate = (date: Date): Day => ({ year: date.getUTCFullYear(), month: dat
 
 const addDays = (day: Day, amount: number) => fromDate(new Date(asDate(day).getTime() + amount * 86_400_000));
 
+/**
+ * Keep the same day when changing months, or use the last available day. Moving forward
+ * from January 31 should stay in February.
+ */
 const addMonths = (day: Day, amount: number): Day => {
     const first = new Date(Date.UTC(day.year, day.month + amount, 1));
     const lastDay = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
@@ -105,6 +113,10 @@ export function DatePicker({ id, value, onChange, min, placeholder, className }:
         }
     };
 
+    /**
+     * Move keyboard focus through the calendar without committing a new date. Home and End
+     * move to the edges of the current week.
+     */
     const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
         const moves: Record<string, () => Day> = {
             ArrowLeft: () => addDays(focused, -1),

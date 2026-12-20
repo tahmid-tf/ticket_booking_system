@@ -17,6 +17,10 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class RecordAuditTrail
 {
+    /**
+     * Wait for the action to finish before logging it. Use the resolved organization and
+     * route name to identify the change.
+     */
     public function handle(Request $request, Closure $next): Response
     {
         $response = $next($request);
@@ -37,6 +41,10 @@ class RecordAuditTrail
         return $response;
     }
 
+    /**
+     * A redirect can send someone back to a form with validation errors. Check the session
+     * as well as the HTTP status before recording a successful change.
+     */
     private function succeeded(Request $request, Response $response): bool
     {
         if ($response->getStatusCode() >= 400) {

@@ -25,9 +25,8 @@ use UnitEnum;
 use WeakMap;
 
 /**
- * Payouts by event: requests to review, events that ended without one, and
- * events an organizer wants to cancel. Opening an event shows the full calculation to check before
- * paying or rejecting.
+ * Review payout and cancellation requests by event. Finance staff can also pay a finished
+ * event without waiting for a request. The organizer_payouts feature controls access.
  */
 class PayoutResource extends Resource
 {
@@ -78,6 +77,10 @@ class PayoutResource extends Resource
         return __('Payouts');
     }
 
+    /**
+     * Count payout and cancellation requests awaiting a decision. Finished events without a
+     * request stay off the badge.
+     */
     public static function getNavigationBadge(): ?string
     {
         $requests = EventPayouts::events(EventPayoutState::Requested)->count() + EventPayouts::events(EventPayoutState::CancellationRequested)->count();

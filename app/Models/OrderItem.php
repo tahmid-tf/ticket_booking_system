@@ -7,6 +7,10 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
+/**
+ * Capture the price, discount and fee for a ticket selection. General admission tickets
+ * can share a line, while each assigned seat needs its own line.
+ */
 #[Fillable(['order_id', 'ticket_type_id', 'seat_id', 'quantity', 'unit_price', 'unit_fee', 'unit_discount', 'total'])]
 class OrderItem extends Model
 {

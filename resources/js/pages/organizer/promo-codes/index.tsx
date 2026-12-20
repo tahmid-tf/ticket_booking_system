@@ -22,6 +22,9 @@ interface Code {
     ends_at: string | null;
 }
 
+/**
+ * Show how often each promo code was used. Organizers create codes in the event editor.
+ */
 export default function PromoCodesIndex({ codes, canManage }: { codes: Code[]; canManage: boolean }) {
     const { t, locale } = useTrans();
     const money = (paisa: number) => formatMoney(paisa, { locale });

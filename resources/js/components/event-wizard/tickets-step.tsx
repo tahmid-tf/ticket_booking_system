@@ -80,6 +80,10 @@ function withPromoIds(rows: PromoCodeForm[], saved: PromoCodeForm[]): PromoCodeF
     return rows.map((row) => (row.id === null ? { ...row, id: saved.find((item) => item.code === row.code)?.id ?? null } : row));
 }
 
+/**
+ * Edit ticket types and promo codes together. Each save returns IDs for new rows so later
+ * edits update the same records.
+ */
 export function TicketsStep({ event, venues, canManage = true }: EditorProps & { event: EditorEvent }) {
     const { t } = useTrans();
     const form = useForm<TicketsForm>({
@@ -111,6 +115,10 @@ export function TicketsStep({ event, venues, canManage = true }: EditorProps & {
     /** The server works out the fees, so they show once the typed price is saved. */
     const savedPrice = (ticket: TicketTypeForm) => event.ticket_types.find((row) => row.id !== null && row.id === ticket.id && row.price === ticket.price);
 
+    /**
+     * Open the ticket's details when validation fails on a field the organizer would
+     * otherwise have to expand to see.
+     */
     const rowHasHiddenError = (index: number) => ['description', 'min_per_order', 'max_per_order'].some((field) => fieldError(errors, `ticket_types.${index}.${field}`));
 
     return (

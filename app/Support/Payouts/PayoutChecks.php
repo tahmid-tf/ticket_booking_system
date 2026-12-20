@@ -16,12 +16,15 @@ use App\Models\Ticket;
 use App\Support\Money;
 
 /**
- * What an admin should look at before paying: the ledger against the orders,
- * the orders against the money the gateways confirmed, and loose ends.
+ * Compare the ledger with orders and confirmed gateway payments. Flag differences for
+ * finance staff to investigate before paying the organizer.
  */
 class PayoutChecks
 {
     /**
+     * Compare paid orders with ledger entries and gateway receipts before a payout. Exclude
+     * manual entries because the platform collected no payment for them.
+     *
      * @return list<array{ok: bool, label: string, detail: string|null}>
      */
     public function for(Event $event, PayoutBreakdown $breakdown, ?PayoutAccount $account): array

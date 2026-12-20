@@ -5,6 +5,9 @@ import { cn } from '@/lib/utils';
 export const Menu = MenuPrimitive.Root;
 export const MenuTrigger = MenuPrimitive.Trigger;
 
+/**
+ * Render the dropdown outside its parent so a scrolling container cannot clip the menu.
+ */
 export function MenuContent({ className, align = 'end', sideOffset = 8, ...props }: ComponentProps<typeof MenuPrimitive.Content>) {
     return (
         <MenuPrimitive.Portal>

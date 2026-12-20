@@ -24,6 +24,10 @@ type SeatsProps = {
     maxSeats: number;
 };
 
+/**
+ * Let buyers select seats while availability changes. Remove a selected seat if another
+ * buyer reserves it first.
+ */
 export default function EventSeats({ event, map, zones, seats, taken, maxSeats }: SeatsProps) {
     const { t, locale } = useTrans();
     const [selected, setSelected] = useState<number[]>([]);
@@ -39,6 +43,10 @@ export default function EventSeats({ event, map, zones, seats, taken, maxSeats }
     // Drop selections that were just taken by someone else.
     const activeSelection = selected.filter((id) => !takenSet.has(id));
 
+    /**
+     * Check availability again at click time. Buyers at the selection limit can still
+     * remove a seat to make room for another.
+     */
     const toggle = (seat: Seat) => {
         if (!isAvailable(seat)) {
             return;

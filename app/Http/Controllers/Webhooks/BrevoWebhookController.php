@@ -24,6 +24,10 @@ class BrevoWebhookController extends Controller
         'error' => MessageStatus::Failed,
     ];
 
+    /**
+     * Handle a single delivery notice or a batch. Preserve a recorded bounce even if a
+     * later notification reports delivery.
+     */
     public function __invoke(Request $request): JsonResponse
     {
         $secret = (string) config('services.brevo.webhook_secret');

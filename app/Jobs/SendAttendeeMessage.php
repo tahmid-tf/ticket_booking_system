@@ -15,9 +15,8 @@ use Illuminate\Support\Facades\Mail;
 use Throwable;
 
 /**
- * Sends an attendee message to each recipient. Runs once: a retry would
- * message (and charge for) people who already got it, so individual failures
- * are counted and logged instead.
+ * Send each recipient the organizer's message once. Log individual failures because retrying
+ * the whole list would charge for duplicate messages.
  */
 #[Queue('notifications')]
 class SendAttendeeMessage implements ShouldQueue
@@ -30,6 +29,10 @@ class SendAttendeeMessage implements ShouldQueue
 
     public function __construct(public AttendeeMessage $attendeeMessage) {}
 
+    /**
+     * Count successful and failed recipients separately. A partially delivered message
+     * keeps its sent status, with the failed count available for review.
+     */
     public function handle(AttendeeMessenger $messenger, SmsManager $sms): void
     {
         $message = $this->attendeeMessage;
@@ -47,11 +50,19 @@ class SendAttendeeMessage implements ShouldQueue
         $message->update(['sent' => $sent, 'failed' => $failed, 'status' => $sent === 0 && $failed > 0 ? MessageStatus::Failed : MessageStatus::Sent]);
     }
 
+    /**
+     * Mark the whole message as failed if the job stops before it can save the recipient
+     * totals.
+     */
     public function failed(?Throwable $exception): void
     {
         $this->attendeeMessage->update(['status' => MessageStatus::Failed]);
     }
 
+    /**
+     * Log a failed address and return false so the job can continue sending to the
+     * remaining recipients.
+     */
     private function email(AttendeeMessage $message, string $to): bool
     {
         $log = EmailLog::create([

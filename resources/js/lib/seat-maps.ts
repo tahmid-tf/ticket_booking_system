@@ -63,6 +63,10 @@ export function rowLabel(first: string, offset: number): string {
     return label;
 }
 
+/**
+ * Generate the seats for the editor preview. Keep row labels and seat numbering consistent
+ * with SeatMapLayout on the server.
+ */
 export function sectionSeats(section: LayoutSection): GeneratedSeat[] {
     const seats: GeneratedSeat[] = [];
 
@@ -79,6 +83,10 @@ export function sectionSeats(section: LayoutSection): GeneratedSeat[] {
     return seats;
 }
 
+/**
+ * Seat coordinates mark their centers. Extend the section by half the spacing around the
+ * outer seats to include the full grid.
+ */
 export function sectionBounds(section: LayoutSection) {
     return {
         x: section.x - section.seat_spacing / 2,
@@ -88,6 +96,10 @@ export function sectionBounds(section: LayoutSection) {
     };
 }
 
+/**
+ * Start the next section after the highest row label already used. Compare length first so
+ * AA follows Z.
+ */
 export function nextRowAfter(sections: LayoutSection[]): string {
     const last = sections.reduce<string | null>((latest, section) => {
         const end = rowLabel(section.first_row, section.rows - 1);

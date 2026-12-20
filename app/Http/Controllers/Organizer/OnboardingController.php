@@ -41,6 +41,10 @@ class OnboardingController extends Controller
         ]);
     }
 
+    /**
+     * Reuse an organization started during an earlier visit, or create one for the owner.
+     * Submit the verification documents in the same transaction.
+     */
     public function store(StoreOnboardingRequest $request): RedirectResponse
     {
         $user = $request->user();

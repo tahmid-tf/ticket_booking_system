@@ -14,6 +14,10 @@ use Illuminate\Http\JsonResponse;
 use Inertia\Inertia;
 use Inertia\Response;
 
+/**
+ * Use the same fee calculator for the initial pricing example and for estimates requested
+ * as visitors edit their ticket mix.
+ */
 class PricingController extends Controller
 {
     /**

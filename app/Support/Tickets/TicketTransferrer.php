@@ -31,6 +31,9 @@ class TicketTransferrer
     }
 
     /**
+     * Replace the ticket and record the transfer together. Queue delivery after the
+     * transaction so the recipient receives a code for a saved ticket.
+     *
      * @param  array{name: string, phone: string, email: string|null}  $recipient
      */
     public function transfer(Ticket $ticket, array $recipient, ?User $by = null): Ticket

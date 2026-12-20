@@ -8,8 +8,8 @@ use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
 
 /**
- * Platform staff roles. Organization roles (owner, manager, finance, scanner)
- * are scoped per organization and arrive in Phase 3.
+ * Seed platform staff roles. Each organization assigns its own owner, manager, finance and
+ * scanner roles through team memberships.
  */
 class RoleSeeder extends Seeder
 {

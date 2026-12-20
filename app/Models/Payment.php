@@ -11,6 +11,10 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
+/**
+ * Track one attempt to pay for an order. The gateway reference lets callbacks and
+ * background checks identify the same attempt.
+ */
 #[Fillable(['order_id', 'gateway', 'method', 'gateway_txn_id', 'gateway_payment_id', 'amount', 'currency', 'status', 'payload', 'failure_reason', 'succeeded_at'])]
 #[Hidden(['payload'])]
 class Payment extends Model

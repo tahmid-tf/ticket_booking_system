@@ -11,6 +11,10 @@ use Filament\Resources\Pages\Page as ResourcePage;
  */
 final class AdminPageTitle
 {
+    /**
+     * Use the parent resource label for record pages so the header keeps the same section
+     * name when staff open an individual record.
+     */
     public static function forCurrentRoute(): string
     {
         $page = request()->route()?->getAction('controller');

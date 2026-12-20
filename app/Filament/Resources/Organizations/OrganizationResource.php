@@ -24,8 +24,8 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 
 /**
- * The starting point for running any organization: find it, then open its
- * organizer panel, set its fees or review its verification.
+ * Find an organization, open its dashboard, set its fees or review its verification
+ * documents.
  */
 class OrganizationResource extends Resource
 {
@@ -128,6 +128,10 @@ class OrganizationResource extends Resource
         ];
     }
 
+    /**
+     * Allow the admin details page to find a soft-deleted organization when staff open its
+     * record directly.
+     */
     public static function getRecordRouteBindingEloquentQuery(): Builder
     {
         return parent::getRecordRouteBindingEloquentQuery()->withoutGlobalScopes([SoftDeletingScope::class]);

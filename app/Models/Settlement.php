@@ -9,6 +9,10 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
+/**
+ * Record the earnings and deductions included in a payout calculation. The last ledger
+ * entry marks where the next settlement should begin.
+ */
 #[Fillable(['organization_id', 'event_id', 'last_ledger_entry_id', 'period_start', 'period_end', 'gross', 'platform_fee', 'gateway_fee', 'vat', 'addons', 'refunds', 'adjustments', 'net', 'status', 'approved_by', 'approved_at'])]
 class Settlement extends Model
 {

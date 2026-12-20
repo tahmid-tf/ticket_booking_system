@@ -87,6 +87,10 @@ function SetPasswordCard() {
     );
 }
 
+/**
+ * Pair the authenticator first, then confirm it with a code. Refresh the security settings
+ * and shared account state together after each change.
+ */
 function TwoFactorCard({ twoFactor }: { twoFactor: TwoFactor }) {
     const { t } = useTrans();
     const confirmForm = useForm({ code: '' });
@@ -182,6 +186,10 @@ function TwoFactorCard({ twoFactor }: { twoFactor: TwoFactor }) {
     );
 }
 
+/**
+ * Manage passwords and two-factor authentication. Accounts created by SMS need a password
+ * before setting up an authenticator.
+ */
 export default function SecuritySettings({ twoFactor, hasPassword }: { twoFactor: TwoFactor | null; hasPassword: boolean }) {
     const { t } = useTrans();
 

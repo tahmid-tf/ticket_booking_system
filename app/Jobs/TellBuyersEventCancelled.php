@@ -24,6 +24,10 @@ class TellBuyersEventCancelled implements ShouldQueue
 
     public function __construct(public Event $event) {}
 
+    /**
+     * Notify buyers with paid or partially refunded orders that still have a contact email.
+     * Fully refunded orders are excluded.
+     */
     public function handle(): void
     {
         Order::where('event_id', $this->event->id)

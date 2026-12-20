@@ -5,6 +5,9 @@ import { Field, Input } from '@/components/ui/input';
 import { useTrans } from '@/hooks/use-trans';
 import AuthLayout from '@/layouts/auth-layout';
 
+/**
+ * Request a password reset link for the email address on the account.
+ */
 export default function ForgotPassword({ status }: { status?: string | null }) {
     const { t } = useTrans();
     const form = useForm({ email: '' });

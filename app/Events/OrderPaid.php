@@ -8,8 +8,8 @@ use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 
 /**
- * Tickets for an order were issued. Ticket delivery (email, SMS, wallet)
- * listens for this in Phase 8.
+ * Notify SendTicketsAfterPayment after the order commits so delivery jobs can read the
+ * issued tickets.
  */
 class OrderPaid implements ShouldDispatchAfterCommit
 {

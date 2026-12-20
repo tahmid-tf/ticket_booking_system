@@ -8,6 +8,10 @@ use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
+/**
+ * Validate the payout destination for the current organization. Bank transfers and mobile
+ * wallets require different account details.
+ */
 class StorePayoutAccountRequest extends FormRequest
 {
     public function authorize(): bool
@@ -18,6 +22,9 @@ class StorePayoutAccountRequest extends FormRequest
     }
 
     /**
+     * Choose the required account details by destination. Bank transfers need routing and
+     * branch information, while mobile wallets use a phone number.
+     *
      * @return array<string, ValidationRule|array<mixed>|string>
      */
     public function rules(): array

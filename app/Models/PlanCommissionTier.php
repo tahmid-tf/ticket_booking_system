@@ -6,6 +6,10 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+/**
+ * Set the commission rate for an attendance range on a plan. Event pricing uses capacity
+ * to choose the tier across orders of different sizes.
+ */
 #[Fillable(['plan_id', 'min_attendees', 'max_attendees', 'commission_bps'])]
 class PlanCommissionTier extends Model
 {

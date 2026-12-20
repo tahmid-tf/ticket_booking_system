@@ -9,6 +9,10 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+/**
+ * Reserve stock for an order until checkout expires. A general admission hold can cover
+ * several tickets, while each reserved seat has its own hold.
+ */
 #[Fillable(['event_id', 'order_id', 'ticket_type_id', 'seat_id', 'user_id', 'session_id', 'quantity', 'expires_at'])]
 class InventoryHold extends Model
 {

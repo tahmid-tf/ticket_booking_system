@@ -32,6 +32,10 @@ class TicketActionController extends Controller
         return back()->with('success', __('We sent a 6-digit code to your phone.'));
     }
 
+    /**
+     * Verify the number saved when the code was sent. On success, add it to the wallet for
+     * this browser and clear the pending lookup.
+     */
     public function verifyLookupCode(Request $request, PhoneOtp $otp): RedirectResponse
     {
         $code = (string) $request->validate(['code' => ['required', 'digits:6']])['code'];
@@ -77,6 +81,10 @@ class TicketActionController extends Controller
         return back()->with('success', __('Ticket sent again to :phone.', ['phone' => PhoneNumber::mask((string) $ticket->holder_phone)]));
     }
 
+    /**
+     * Check current wallet ownership before issuing a replacement to the recipient. The
+     * original buyer may have already passed the ticket on.
+     */
     public function transfer(Request $request, Ticket $ticket, TicketTransferrer $transferrer): RedirectResponse
     {
         abort_unless(TicketWallet::owns($request, $ticket), 404);

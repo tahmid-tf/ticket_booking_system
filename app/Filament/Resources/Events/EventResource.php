@@ -24,7 +24,7 @@ use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 
 /**
- * Event moderation: review queue, featuring and cancelling.
+ * Review, feature or cancel events from the admin panel.
  */
 class EventResource extends Resource
 {
@@ -56,6 +56,10 @@ class EventResource extends Resource
         return $inReview > 0 ? (string) $inReview : null;
     }
 
+    /**
+     * Open the moderation queue on events awaiting review. Recheck the reviewer's
+     * permission when they approve or reject a submission.
+     */
     public static function table(Table $table): Table
     {
         return $table

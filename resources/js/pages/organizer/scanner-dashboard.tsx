@@ -25,6 +25,9 @@ interface Stats {
     scans_today: number;
 }
 
+/**
+ * Show gate staff their assigned events and how many people they checked in today.
+ */
 export default function ScannerDashboard({ events, stats }: { events: GateEvent[]; stats: Stats }) {
     const { t, locale } = useTrans();
     const { auth } = usePage<SharedProps>().props;

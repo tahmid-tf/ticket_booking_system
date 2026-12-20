@@ -80,6 +80,9 @@ class HandleInertiaRequests extends Middleware
     }
 
     /**
+     * Return an empty dictionary when this locale has no JSON file. The frontend then
+     * displays each original translation key.
+     *
      * @return array<string, string>
      */
     protected function translations(string $locale): array

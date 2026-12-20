@@ -11,6 +11,10 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
+/**
+ * Connect venues and events to a city. Search filters use its slug so switching languages
+ * keeps the same selection.
+ */
 #[Fillable(['slug', 'name', 'name_bn', 'division', 'latitude', 'longitude', 'sort_order', 'is_active'])]
 class City extends Model
 {

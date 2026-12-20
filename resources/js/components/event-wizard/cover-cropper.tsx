@@ -11,6 +11,10 @@ const OUTPUT_WIDTH = 1600;
 const OUTPUT_HEIGHT = 900;
 const MAX_BYTES = 15 * 1024 * 1024;
 
+/**
+ * Draw just the selected area at the final cover dimensions and encode it as a JPEG before
+ * uploading.
+ */
 async function cropToBlob(source: string, area: Area): Promise<Blob> {
     const image = await new Promise<HTMLImageElement>((resolve, reject) => {
         const element = new Image();
@@ -60,6 +64,10 @@ export function CoverCropper({ eventUlid, coverUrl, title, hue, error, disabled 
         setSource(URL.createObjectURL(file));
     };
 
+    /**
+     * Release the preview URL and clear the file input so choosing the same image again
+     * triggers a new selection.
+     */
     const close = () => {
         if (source) {
             URL.revokeObjectURL(source);
@@ -72,6 +80,10 @@ export function CoverCropper({ eventUlid, coverUrl, title, hue, error, disabled 
         }
     };
 
+    /**
+     * Upload the cropped cover separately from the draft. Refresh the event and publish
+     * checklist without resetting the rest of the form.
+     */
     const upload = async () => {
         if (!source || !area) {
             return;

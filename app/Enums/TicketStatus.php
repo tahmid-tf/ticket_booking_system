@@ -5,6 +5,10 @@ namespace App\Enums;
 use Filament\Support\Contracts\HasColor;
 use Filament\Support\Contracts\HasLabel;
 
+/**
+ * Track whether a ticket can be used at the gate. A transfer retires the old ticket and
+ * creates a replacement for the recipient.
+ */
 enum TicketStatus: string implements HasColor, HasLabel
 {
     case Valid = 'valid';

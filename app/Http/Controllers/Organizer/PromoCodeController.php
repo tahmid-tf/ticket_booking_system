@@ -17,6 +17,10 @@ use Inertia\Response;
  */
 class PromoCodeController extends Controller
 {
+    /**
+     * Include refunded orders when reporting how often a code was used. Pending checkouts
+     * do not count as redemptions.
+     */
     public function index(Request $request): Response
     {
         $organization = $this->organization($request);

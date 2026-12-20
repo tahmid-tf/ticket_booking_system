@@ -3,7 +3,7 @@
 namespace App\Filament\Concerns;
 
 /**
- * Role checks for individual actions inside resources that several roles can open.
+ * Check individual actions when several staff roles can open the same admin page.
  */
 final class ChecksStaffRoles
 {

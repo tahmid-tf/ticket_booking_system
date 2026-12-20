@@ -30,6 +30,10 @@ class PaymentProcessor
         private Refunds $refunds,
     ) {}
 
+    /**
+     * Extend the reservation and record the amount for this attempt before opening
+     * checkout. Save the gateway's reference for the return page and reconciliation job.
+     */
     public function begin(Order $order, PaymentGateway $gateway): CheckoutSession
     {
         if (! $order->isPending() || $order->isExpired()) {
@@ -93,6 +97,11 @@ class PaymentProcessor
         return $this->apply($payment, $this->payments->gateway($payment->gateway)->verify($payment->gateway_payment_id));
     }
 
+    /**
+     * A repeated confirmation for the same payment needs no action. A second
+     * successful payment for the same order is a separate charge to refund.
+     * Lock the order first so competing attempts agree on which one paid for it.
+     */
     public function apply(Payment $payment, PaymentResult $result): Order
     {
         $refundReason = null;
@@ -132,6 +141,8 @@ class PaymentProcessor
                 return $order;
             }
 
+            // A hold can expire while the buyer pays. For a cancelled order,
+            // Inventory::retake checks whether the original selection is still available.
             if (! in_array($order->status, [OrderStatus::Pending, OrderStatus::Cancelled], true) || ! $this->fulfiller->fulfil($order)) {
                 $refundReason = 'tickets_unavailable';
                 $order->update(['status' => OrderStatus::Failed, 'failure_reason' => 'tickets_unavailable_after_payment']);

@@ -16,6 +16,10 @@ use Inertia\Response;
  */
 class SecurityController extends Controller
 {
+    /**
+     * Distinguish an authenticator setup in progress from a confirmed one. Show the QR code
+     * only while the user still needs to pair the device.
+     */
     public function show(Request $request): Response
     {
         $user = $request->user();

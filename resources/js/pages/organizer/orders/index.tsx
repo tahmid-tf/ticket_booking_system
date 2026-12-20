@@ -40,6 +40,10 @@ interface Props {
     canRequestDeletion: boolean;
 }
 
+/**
+ * Find orders by buyer, ticket or reference. Organizers can also filter for entries added by
+ * hand.
+ */
 export default function OrdersIndex({ orders, filters, events, canAddCustomEntries, canDeleteTickets, canRequestDeletion }: Props) {
     const showsTicketActions = canDeleteTickets || canRequestDeletion;
     const { t, locale } = useTrans();

@@ -35,6 +35,10 @@ function NumberField({ id, label, value, onChange, min, max }: { id: string; lab
     );
 }
 
+/**
+ * Design a venue's seating layout. Saving a locked map creates a new version so existing
+ * tickets keep their seat references.
+ */
 export default function SeatMapDesigner({ venue, seatMap, returnTo, locked }: DesignerProps) {
     const { t } = useTrans();
     const { errors } = usePage<{ errors: Record<string, string> }>().props;
@@ -53,6 +57,10 @@ export default function SeatMapDesigner({ venue, seatMap, returnTo, locked }: De
     const selected = layout.sections.find((section) => section.id === selectedId) ?? null;
     const zoneColor = (key: string) => layout.zones.find((zone) => zone.key === key)?.color ?? '#888';
 
+    /**
+     * Accessible seats count toward sellable capacity. Blocked seats remain on the map,
+     * while removed positions are gaps and count toward neither total.
+     */
     const counts = useMemo(() => {
         let sellable = 0;
         let accessible = 0;
@@ -72,6 +80,10 @@ export default function SeatMapDesigner({ venue, seatMap, returnTo, locked }: De
 
     const updateSection = (id: string, patch: Partial<LayoutSection>) => setLayout((current) => ({ ...current, sections: current.sections.map((section) => (section.id === id ? { ...section, ...patch } : section)) }));
 
+    /**
+     * Place the new block below the stage and existing sections. Continue row labels from
+     * the last section to avoid duplicate seat numbers.
+     */
     const addSection = () => {
         const id = `s${Date.now().toString(36)}`;
         const lowest = layout.sections.reduce((max, section) => Math.max(max, section.y + section.rows * section.row_spacing), (layout.stage?.y ?? 0) + (layout.stage?.h ?? 0) + 40);
@@ -99,6 +111,10 @@ export default function SeatMapDesigner({ venue, seatMap, returnTo, locked }: De
         setLayout((current) => ({ ...current, zones: [...current.zones, { key: `zone-${index + 1}`, name: t('Zone :number', { number: index + 1 }), color: ZONE_COLORS[index % ZONE_COLORS.length] }] }));
     };
 
+    /**
+     * Convert screen coordinates into the seat map's coordinate system so dragging still
+     * follows the pointer when the SVG is scaled.
+     */
     const toPoint = (event: ReactPointerEvent) => {
         const matrix = svg.current!.getScreenCTM()!.inverse();
         const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix);
@@ -106,6 +122,10 @@ export default function SeatMapDesigner({ venue, seatMap, returnTo, locked }: De
         return { x: point.x, y: point.y };
     };
 
+    /**
+     * Remember where the pointer grabbed the stage or section. Subtracting this offset
+     * during movement keeps the object from jumping to the pointer.
+     */
     const startDrag = (event: ReactPointerEvent, target: Drag['kind'], section?: LayoutSection) => {
         if (tool !== 'select') return;
         event.stopPropagation();
@@ -134,6 +154,10 @@ export default function SeatMapDesigner({ venue, seatMap, returnTo, locked }: De
         }
     };
 
+    /**
+     * Store only exceptions to the section's regular layout. Applying the same tool again
+     * removes the exception and restores the default seat.
+     */
     const toggleSeat = (section: LayoutSection, label: string) => {
         if (tool === 'select') return;
         const seats = { ...(section.seats ?? {}) };

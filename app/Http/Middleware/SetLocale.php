@@ -11,6 +11,10 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class SetLocale
 {
+    /**
+     * A language picked in this session takes priority over the account preference. Consult
+     * the browser only when both are missing.
+     */
     public function handle(Request $request, Closure $next): Response
     {
         $supported = array_keys(config('brand.locales'));

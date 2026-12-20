@@ -22,6 +22,9 @@ type Organizer = {
     member_since: string;
 };
 
+/**
+ * Show an organizer's public profile and events, with the option to follow or unfollow them.
+ */
 export default function OrganizerShow({ organizer, events }: { organizer: Organizer; events: EventCardData[] }) {
     const { t, locale } = useTrans();
     const host = organizer.website ? organizer.website.replace(/^https?:\/\//, '').replace(/\/$/, '') : null;

@@ -28,9 +28,16 @@ const WHEN = ['today', 'weekend', 'week', 'month'] as const;
 /** `reset` makes a visit partial, so the filters must be requested too or the controls keep showing the old values. */
 const RELOADED = ['events', 'filters'];
 
+/**
+ * Browse events with filters and load more results without losing the current search.
+ */
 export default function EventsIndex({ filters, events, cities, categories }: EventsIndexProps) {
     const { t } = useTrans();
 
+    /**
+     * Keep preset dates and custom ranges mutually exclusive. Clear the previous date
+     * choice before requesting the filtered events.
+     */
     const apply = (changes: Partial<SearchFilters>) => {
         const next: SearchFilters = { ...filters, ...changes };
 

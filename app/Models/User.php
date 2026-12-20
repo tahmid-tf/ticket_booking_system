@@ -21,6 +21,10 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
 use Laravel\Sanctum\HasApiTokens;
 use Spatie\Permission\Traits\HasRoles;
 
+/**
+ * Represent a personal or organization-managed login. Platform roles control admin
+ * access, while team memberships determine permissions within each organization.
+ */
 #[Fillable(['name', 'email', 'phone', 'locale', 'password', 'current_organization_id'])]
 #[Hidden(['password', 'scanner_password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes'])]
 class User extends Authenticatable implements FilamentUser
@@ -136,6 +140,9 @@ class User extends Authenticatable implements FilamentUser
     }
 
     /**
+     * Owners have every manager permission. For managers, skip stored values that no longer
+     * match a permission the application recognizes.
+     *
      * @return list<ManagerPermission>
      */
     public function organizationPermissions(Organization $organization): array
@@ -221,6 +228,10 @@ class User extends Authenticatable implements FilamentUser
             ->each(fn (Organization $organization) => $organization->submitKyc($this));
     }
 
+    /**
+     * Wait for the first successful authenticator confirmation. Generating a setup secret
+     * alone leaves two-factor sign-in disabled.
+     */
     public function hasTwoFactorEnabled(): bool
     {
         return $this->two_factor_confirmed_at !== null;

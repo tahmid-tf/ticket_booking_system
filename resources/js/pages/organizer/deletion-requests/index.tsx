@@ -99,6 +99,9 @@ function RejectDialog({ row, onClose }: { row: RequestRow; onClose: () => void }
     );
 }
 
+/**
+ * Review requests to delete tickets. Approving a request also deletes the ticket.
+ */
 export default function DeletionRequests({ requests, canDecide }: Props) {
     const { t, locale } = useTrans();
     const [approving, setApproving] = useState<RequestRow | null>(null);

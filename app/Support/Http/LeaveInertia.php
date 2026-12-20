@@ -8,10 +8,8 @@ use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Redirects that may land outside the Inertia app. The admin panel is a
- * separate (Filament) app: following a plain redirect there from an Inertia
- * request shows the panel inside a popup over the old page, so those visits
- * need a full page load.
+ * Use a full page load when leaving Inertia for the Filament admin panel. A regular Inertia
+ * redirect would open the admin response in a dialog.
  */
 final class LeaveInertia
 {

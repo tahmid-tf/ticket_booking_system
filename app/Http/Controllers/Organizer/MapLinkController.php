@@ -9,8 +9,8 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Finds the place behind a pasted Google Maps link, for the event wizard's map preview.
- * Nothing is saved here; the wizard saves the location with the event.
+ * Preview a pasted Google Maps link. The event editor saves the location when the organizer
+ * saves the schedule.
  */
 class MapLinkController extends Controller
 {
